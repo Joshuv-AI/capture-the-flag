@@ -1,17 +1,28 @@
 #include "alert_io.h"
 
+#include "features/led/led_service.h"
+
 namespace {
 
 const BlueAlertSink *g_sink = nullptr;
 uint8_t g_level = ALERT_NONE;
-bool g_led_on_phase = false;
 uint8_t g_last_backlight = 0xFF;
 
-void emit_led(bool on) {
-    if (g_sink == nullptr || g_sink->led == nullptr) return;
-    const LedPattern p = blue_led_pattern(g_level);
-    if (on) g_sink->led(p.r, p.g, p.b);
-    else g_sink->led(0, 0, 0);
+// The LED half of this layer is SUBSUMED by the LED service
+// (src/features/led/, the semantic colour language in
+// docs/SPEC-LOCKED.md): alert levels map to semantic LED states and
+// the service owns colour/pattern/brightness/priority from there.
+// blue_led_pattern() below stays as the legacy level->colour table
+// for compatibility; nothing drives pins from it any more. Speaker
+// and backlight halves are unchanged and still live here.
+LedState led_state_for_level(uint8_t level) {
+    switch (level) {
+        case ALERT_INFO: return LED_STATE_LOCATE;          // locate active / sentry scanning
+        case ALERT_NOTICE: return LED_STATE_CAUTION;       // follower flag, new persistent
+        case ALERT_URGENT: return LED_STATE_WATCHLIST_HIT; // watchlist hit / attack detected
+        case ALERT_CRITICAL: return LED_STATE_OUTAGE;      // confirmed outage (never strobe)
+        default: return LED_STATE_OFF;
+    }
 }
 
 }  // namespace
@@ -54,12 +65,18 @@ uint8_t blue_backlight_pct(float lux) {
     return 100;
 }
 
-void blue_alert_bind(const BlueAlertSink *sink) { g_sink = sink; }
+void blue_alert_bind(const BlueAlertSink *sink) {
+    g_sink = sink;
+    // The LED service emits through the same bound sink's LED member
+    // (one physical LED, one binding layer — alert_bind).
+    static LedSink led_sink;
+    led_sink.led = sink != nullptr ? sink->led : nullptr;
+    led_bind_sink(sink != nullptr ? &led_sink : nullptr);
+}
 
 void blue_alert_set_level(uint8_t level) {
     g_level = level;
-    g_led_on_phase = level != ALERT_NONE;
-    emit_led(g_led_on_phase);
+    led_alert_state(led_state_for_level(level));
 }
 
 uint8_t blue_alert_level() { return g_level; }
@@ -72,14 +89,10 @@ void blue_alert_play(uint8_t tone_kind) {
 }
 
 void blue_alert_tick(uint32_t now_ms, float lux) {
-    const LedPattern p = blue_led_pattern(g_level);
-    if (p.period_ms > 0) {
-        const bool on = (now_ms % p.period_ms) < (p.period_ms * p.duty_pct / 100);
-        if (on != g_led_on_phase) {
-            g_led_on_phase = on;
-            emit_led(on);
-        }
-    }
+    // LED: the LED service's engine (pattern phase, priority,
+    // auto-dim on the same lux input this layer's curve uses).
+    led_tick(now_ms, lux);
+    // Backlight: unchanged — ambient dimming on band change only.
     if (lux >= 0.0f && g_sink != nullptr && g_sink->backlight != nullptr) {
         const uint8_t pct = blue_backlight_pct(lux);
         if (g_last_backlight == 0xFF ||

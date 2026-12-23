@@ -32,7 +32,7 @@ Command per env: `PLATFORMIO_CORE_DIR=~/.platformio pio run -e <env>`
 
 | Env | Result | Notes |
 |-----|--------|-------|
-| `cyd_2432s028` | **SUCCESS** | RAM 22.7%, Flash 40.2% of the 3 MB huge_app partition. Board #1 builds exactly as before; this lane's CYD-header change only added capability flags it already satisfied (display=1, keyboard=0, 802.15.4=0). |
+| `cyd_2432s028` | **SUCCESS** | Flash 69.8% / RAM 34.3% of the 3 MB huge_app partition at HEAD 7848878 (wave-final gate numbers — updated Dec 23, 2026; the earlier RAM 22.7% / Flash 40.2% figures were the pre-lane-merge scaffold build, per WAVE-FINAL-COVERAGE.md §6 disagreement #3). Board #1 builds exactly as before; this lane's CYD-header change only added capability flags it already satisfied (display=1, keyboard=0, 802.15.4=0). |
 | `esp32_devkit` | config-only | Stops at `src/hal/lgfx_config.h:91` `#error "No LovyanGFX config for the selected board yet."` — headless; needs a no-display HAL path, not a panel config. |
 | `m5stack_core2` | config-only | Same HAL gate. Owed: ILI9342C + FT6336 (I2C) LovyanGFX config. |
 | `m5stack_cores3` | config-only | Same HAL gate. Owed: ILI9342C + FT6336 (I2C) LovyanGFX config. |

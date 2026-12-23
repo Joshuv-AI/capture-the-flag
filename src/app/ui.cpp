@@ -69,6 +69,12 @@ void go_home_cb(lv_event_t *) { load(scr_home); }
 void go_blue_cb(lv_event_t *) { load(scr_blue); }
 void go_red_cb(lv_event_t *) { load(scr_red); }
 void go_feed_cb(lv_event_t *) { load(scr_feed); }
+// Re-pointed Dec 23, 2026 (wave-final debt #6): both screens already
+// exist — Overwatch (M29) lives on the Red dashboard, Replay Lab
+// (M52) in the self-test hub — so the tiles load them instead of
+// sitting inert as "planned".
+void go_overwatch_cb(lv_event_t *) { shell_show_red_dashboard(); }
+void go_replay_lab_cb(lv_event_t *) { load(feature_screen("replay_lab")); }
 
 // Feed row tap -> tap-a-device detail view (S9). DECIDED in
 // docs/FUNCTIONAL-TEST-CASES.md FT-15 (gap #5): the tap was inert
@@ -523,8 +529,8 @@ const FeatureTile kCoreTiles[] = {
     // Dec 23, 2026: the planned "Camera Census" tile (Red, order 20)
     // is REMOVED from kCoreTiles — Lane 3's module provides the real
     // tile at the same name/grid/order.
-    {"Overwatch", "planned", nullptr, false, FEATURE_GRID_RED, 40},
-    {"Replay Lab", "planned", nullptr, false, FEATURE_GRID_RED, 60},
+    {"Overwatch", "working", go_overwatch_cb, false, FEATURE_GRID_RED, 40},
+    {"Replay Lab", "working", go_replay_lab_cb, false, FEATURE_GRID_RED, 60},
 };
 const ScreenDef kCoreScreens[] = {
     {"home", &scr_home, nullptr},  // built by ui_init directly

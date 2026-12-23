@@ -353,6 +353,28 @@ const char *kSkinOpts[] = {"NEWSROOM", "Retro-OS", "Dark (default)"};
 const char *kIdleOpts[] = {"Off", "On - cycle 9 animations"};
 const char *kRfOpts[] = {"None fitted", "CC1101", "RX5808"};
 
+// ------------------------------------------------------- settings store
+// The state ints above are the live settings store. Every change made
+// through entry_cb() is written through to g_saved_values (the
+// persisted copy); shell_settings_reinit() reloads the live values
+// from that copy and re-renders every entry — the same save/reload
+// round-trip a reboot performs once the NVS backing lands. In this
+// build the persisted copy is in-memory only: the sim exercises the
+// round-trip honestly, but persistence across a REAL reboot/NVS is
+// bench-owed (WAVE-FINAL-COVERAGE §4 item 11) and is not claimed here.
+constexpr std::size_t kValueCap = 16;
+int *g_value_slots[kValueCap];
+std::size_t g_value_count = 0;
+int g_saved_values[kValueCap];
+
+void settings_track(int *slot) {
+    if (slot == nullptr || g_value_count >= kValueCap) return;
+    g_value_slots[g_value_count++] = slot;
+}
+void settings_save() {
+    for (std::size_t i = 0; i < g_value_count; ++i) g_saved_values[i] = *g_value_slots[i];
+}
+
 void entry_refresh(Entry &e) {
     char buf[96];
     if (e.kind == 1) {
@@ -370,6 +392,7 @@ void entry_cb(lv_event_t *ev) {
     if (e->kind == 1) {
         *e->state = *e->state ? 0 : 1;
         entry_refresh(*e);
+        settings_save();
         // Status Light entry drives the onboard RGB LED alert channel
         // directly (Lane 2 alert_io decision layer; HAL binds the pin).
         if (e->state == &st_statuslight) {
@@ -378,6 +401,7 @@ void entry_cb(lv_event_t *ev) {
     } else if (e->kind == 2) {
         *e->state = (*e->state + 1) % e->opt_count;
         entry_refresh(*e);
+        settings_save();
     } else if (e->kind == 3 && e->target != nullptr && *e->target != nullptr) {
         load(*e->target);
     } else {
@@ -395,14 +419,18 @@ void add_entry(int g, const char *label, int kind, int *state, const char *const
     Entry &e = g_entries[g][g_entry_counts[g]++];
     e.label = label; e.kind = kind; e.state = state; e.options = opts;
     e.opt_count = nopts; e.target = target; e.msg_body = msg_body; e.btn = nullptr;
+    settings_track(state);
 }
 
 void build_settings_data() {
     // S1 Updates (M57 nav, M63, M179)
     add_entry(0, "Definition Updates", 3, nullptr, nullptr, 0, &scr_defupd, nullptr);
     add_entry(0, "UPDATE SQUAD", 1, &st_squad, nullptr, 0, nullptr, nullptr);
-    add_entry(0, "Firmware: v0.1 scaffold", 0, nullptr, nullptr, 0, nullptr,
-              "No OTA package staged. Firmware updates are labeled separately from definition packs.");
+    add_entry(0, "Update Firmware (USB only)", 0, nullptr, nullptr, 0, nullptr,
+              "Board #1 firmware updates are plug-in only: connect USB and flash over serial. "
+              "OTA is deferred to larger-flash boards - this board's partition layout has no OTA "
+              "slots, so no OTA package is accepted here. Definition packs update separately "
+              "(Definition Updates above).");
     // S2 Identity & Privacy (M62 nav, M165, M469, M535, M564)
     add_entry(1, "Duress PIN", 3, nullptr, nullptr, 0, &scr_duress, nullptr);
     add_entry(1, "Set MACs", 2, &st_mac, kMacOpts, 3, nullptr, nullptr);
@@ -447,6 +475,7 @@ void group_cb(lv_event_t *e) {
 
 void build_settings() {
     build_settings_data();
+    settings_save();  // defaults become the persisted copy
     scr_settings = lv_obj_create(nullptr);
     style_screen(scr_settings);
     make_header(scr_settings, "Settings", kColBlue, go_home_cb);
@@ -1127,10 +1156,17 @@ void build_tools() {
         lv_obj_set_style_bg_opa(grid, LV_OPA_TRANSP, 0);
         lv_obj_set_style_border_width(grid, 0, 0);
         lv_obj_set_style_pad_all(grid, 0, 0);
-        lv_obj_set_layout(grid, LV_LAYOUT_GRID);
-        static const lv_coord_t cols[] = {108, 108, LV_GRID_TEMPLATE_LAST};
-        static const lv_coord_t rows[] = {64, 64, 64, 64, LV_GRID_TEMPLATE_LAST};
-        lv_obj_set_grid_dsc_array(grid, cols, rows);
+        // Flex row-wrap, same as the Blue/Red grids (ui.cpp make_grid).
+        // The previous LV_LAYOUT_GRID setup never assigned grid cells
+        // in ui_build_grid_tiles, so every tile stacked at cell (0,0)
+        // and only the topmost was tappable (Lane 4 residual finding,
+        // Dec 23, 2026; fixed at integration).
+        lv_obj_set_flex_flow(grid, LV_FLEX_FLOW_ROW_WRAP);
+        lv_obj_set_flex_align(grid, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+        // The column is the one scroll surface: the grid itself must
+        // not capture scrolling, or tiles below the fold can never be
+        // scrolled into reach (they live in the column's overflow).
+        lv_obj_clear_flag(grid, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_set_style_pad_column(grid, 4, 0);
         lv_obj_set_style_pad_row(grid, 4, 0);
         ui_build_grid_tiles(grid, FEATURE_GRID_TOOLS, false);
@@ -1219,3 +1255,29 @@ void shell_log_event(const char *kind, const char *detail) {
 }
 bool shell_overwatch_enabled() { return g_overwatch; }
 bool shell_duress_wiped() { return g_duress_wiped; }
+
+// Settings store access for the sim gate (see the store comment above
+// build_settings_data's entries): get() reads the live value of the
+// toggle/cycle entry with this exact label (-1 = no such value entry);
+// reinit reloads every live value from the persisted copy and
+// re-renders the entries, i.e. a simulated settings-store re-init.
+int shell_setting_value(const char *label) {
+    for (std::size_t g = 0; g < 6; ++g) {
+        for (std::size_t i = 0; i < g_entry_counts[g]; ++i) {
+            const Entry &e = g_entries[g][i];
+            if (e.state != nullptr && std::strcmp(e.label, label) == 0) return *e.state;
+        }
+    }
+    return -1;
+}
+void shell_settings_reinit() {
+    for (std::size_t i = 0; i < g_value_count; ++i) *g_value_slots[i] = g_saved_values[i];
+    for (std::size_t g = 0; g < 6; ++g) {
+        for (std::size_t i = 0; i < g_entry_counts[g]; ++i) {
+            Entry &e = g_entries[g][i];
+            if (e.btn != nullptr && e.state != nullptr) entry_refresh(e);
+        }
+    }
+    // Re-apply the one entry with a live side effect (Status Light).
+    blue_alert_set_level(st_statuslight ? ALERT_INFO : ALERT_NONE);
+}

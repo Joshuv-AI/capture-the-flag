@@ -103,3 +103,19 @@ struct DoorGrade {
 DoorGrade door_grade(const DoorChecks &checks, bool is_doorbell);
 
 void door_summary(char *buf, std::size_t n);
+
+// M374 (flow-step of this hub, Lane 2 residual): camera motion
+// detection with SD snapshot capture + Discord webhook alerts. The
+// motion/snapshot bookkeeping is pure and host-tested here; the SD
+// write and the webhook send are platform surfaces — this engine
+// records that a snapshot was captured and that an alert is queued,
+// and the counts are what the screen shows. The real camera-motion
+// source (ONVIF events / frame diff on a paired camera) is
+// bench-owed. No door command of any kind is added by this step.
+void door_motion_reset();
+void door_motion_event(uint32_t now_s);  // one motion event + snapshot
+uint32_t door_motion_events();
+uint32_t door_motion_snapshots();
+uint32_t door_motion_alerts_queued();
+uint32_t door_motion_last_s();
+void door_motion_summary(char *buf, std::size_t n);

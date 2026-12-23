@@ -67,3 +67,25 @@
 #define BOARD_FPV_RX_CLK 22
 #define BOARD_FPV_RX_LE (-1) // no GPIO — derived on the adapter, never pinMode/write this
 #define BOARD_FPV_RX_RSSI 35
+
+// RGB LED pin->colour mapping — BENCH-VERIFY CONFIG, not a hard-coded
+// assumption (datasheet audit open item 19, docs/DATASHEET-AUDIT.md).
+// GPIO17 is RESERVED for this LED (Joshua, Dec 23, 2026) and is never
+// an adapter line. Defaults follow DS-AJ001 §5.1 (R=GPIO4, G=GPIO16,
+// B=GPIO17, active-low), but the sources DISAGREE on which colour
+// GPIO17 drives: DS-AJ001 attributes blue to GPIO17 while project
+// ground truth called GPIO17 green, and DS-AJ001 itself notes the
+// colour names come from community board files, not the schematic.
+// The bench settles it with the LED Test screen (registry screen
+// "led_test", src/features/led/): light each channel, record which
+// colour each pin actually drives, and correct THIS table — feature
+// code never names a pin. Until the bench records it, treat
+// BOARD_LED_GPIO17_COLOUR as provisional.
+#define BOARD_LED_COLOUR_RED 1
+#define BOARD_LED_COLOUR_GREEN 2
+#define BOARD_LED_COLOUR_BLUE 3
+#define BOARD_LED_PIN_R 4
+#define BOARD_LED_PIN_G 16
+#define BOARD_LED_PIN_B 17
+#define BOARD_LED_GPIO17_COLOUR BOARD_LED_COLOUR_BLUE // per DS-AJ001; bench-verify (audit #19)
+#define BOARD_LED_ACTIVE_LOW 1

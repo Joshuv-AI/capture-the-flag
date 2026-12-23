@@ -36,7 +36,16 @@
 #include "app/ui.h"
 #include "features/atm_wall.h"
 #include "features/blue/alert_io.h"
+#include "features/blue/detect.h"
+#include "features/blue/door_census.h"
+#include "features/blue/locate.h"
+#include "features/blue/observe.h"
+#include "features/blue/wardrive.h"
+#include "features/led/led_service.h"
 #include "features/red/selftests.h"
+#include "features/scan/ble_scan.h"
+#include "features/scan/fingerprints.h"
+#include "features/red/redrf_adapter.h"
 #include "stubs.h"
 
 namespace {
@@ -70,6 +79,36 @@ void indev_read_cb(lv_indev_drv_t *, lv_indev_data_t *data) {
     data->state = g_in_pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
 }
 
+// ------------------------------------------------------------ visitation
+// Per-screen visitation tracking (wave-final debt #8): every pump()
+// records the active screen, resolved to its registered ScreenDef id
+// through the feature registry. phase_a() prints the table at the
+// end of the scripted walk; sim_rounds.sh lifts it into the summary.
+std::set<std::string> g_visited;
+std::set<lv_obj_t *> g_visited_unregistered;
+
+void note_visited() {
+    lv_obj_t *act = lv_scr_act();
+    if (act == nullptr) return;
+    for (std::size_t m = 0; m < feature_module_count(); ++m) {
+        const FeatureModule &mod = *feature_module_at(m);
+        for (std::size_t s = 0; s < mod.screen_count; ++s) {
+            if (mod.screens[s].slot != nullptr && *mod.screens[s].slot == act) {
+                g_visited.insert(mod.screens[s].id);
+                return;
+            }
+        }
+    }
+    g_visited_unregistered.insert(act);
+}
+
+std::size_t registered_screen_count() {
+    std::size_t n = 0;
+    for (std::size_t m = 0; m < feature_module_count(); ++m)
+        n += feature_module_at(m)->screen_count;
+    return n;
+}
+
 // ------------------------------------------------------------ time/input core
 void pump(uint32_t ms) {
     uint32_t done = 0;
@@ -80,6 +119,7 @@ void pump(uint32_t ms) {
         lv_timer_handler();
         done += step;
     }
+    note_visited();
 }
 
 void press_at(int x, int y) {
@@ -393,13 +433,14 @@ void phase_a() {
     check(tap_labelled(act, "BLUE TEAM"), "A03 home BLUE TEAM button tappable");
     check(screen_id() == "blue", "A04 blue grid loads");
 
-    // Blue grid census: 12 tiles (6 scaffold + 6 locked-feature planned).
+    // Blue grid census: 21 tiles (Live Feed + 19 Lane-2 working +
+    // the parked M60 Mesh Sensing planned tile, Lane 2 residual).
     act = lv_scr_act();
     lv_obj_t *live_tile = find_clickable(act, "Live Feed");
     check(live_tile != nullptr, "A05 blue Live Feed tile exists");
     lv_obj_t *grid = live_tile ? lv_obj_get_parent(live_tile) : nullptr;
-    check(grid != nullptr && lv_obj_get_child_cnt(grid) == 12,
-          "A06 blue grid has 12 tiles");
+    check(grid != nullptr && lv_obj_get_child_cnt(grid) == 21,
+          "A06 blue grid has 21 tiles");
 
     // Lane 2 landed its Blue module and Lane 5 removed the 11 planned
     // core tiles (same names/orders): every Blue tile is now a working
@@ -407,7 +448,10 @@ void phase_a() {
     const char *blue_working[] = {"Baseline",   "CSI Room Sense", "Sentry",
                                   "Locate",     "Spectrum",       "Watchlist",
                                   "Attack-Against-You", "Guided Sweeps",
-                                  "Echo Guard", "Door Census",    "Grid-Down"};
+                                  "Echo Guard", "Door Census",    "Grid-Down",
+                                  "Observe",    "BLE Observe",    "Camera & Mic Hunt",
+                                  "Pentest Hardware", "AirTag Sniff", "Drone Watch",
+                                  "Wardriving", "Recon Missions"};
     bool working_ok = true;
     for (const char *name : blue_working) {
         lv_obj_t *t = find_clickable(lv_scr_act(), name);
@@ -420,7 +464,7 @@ void phase_a() {
             break;
         }
     }
-    check(working_ok, "A07 all 11 Lane-2 blue tiles navigate + Back returns to blue");
+    check(working_ok, "A07 all 19 Lane-2 blue tiles navigate + Back returns to blue");
 
     // Grid scrolls: reset to the top first (earlier tile taps may have
     // scrolled it), then a drag up must move the offset, and the bottom
@@ -468,6 +512,153 @@ void phase_a() {
     check(tap_labelled(lv_scr_act(), "Back"), "A16 blue Back tappable");
     check(screen_id() == "home", "A17 blue back returns home");
 
+    // ---- Lane 2 residual (A228+): feed the new engines scripted
+    // observations through their real APIs, then verify each new
+    // screen renders the resulting state end-to-end.
+    {
+        auto dobs = [](const char *id, const char *name, const char *disp,
+                       uint8_t cat, int8_t rssi, uint32_t now) {
+            DetectObs d{};
+            std::snprintf(d.id, sizeof(d.id), "%s", id);
+            std::snprintf(d.name, sizeof(d.name), "%s", name);
+            std::snprintf(d.display, sizeof(d.display), "%s", disp);
+            d.category = cat;
+            d.confidence = 95;
+            d.rssi = rssi;
+            d.now_s = now;
+            detect_observe(d);
+        };
+        dobs("CC:01", "Flock-123", "Flock Safety camera", FP_CAMERA, -60, 0);
+        dobs("PP:01", "Flipper Zero", "Flipper Zero", FP_AP_CLIENT, -55, 0);
+        dobs("DD:01", "", "Drone (Remote ID)", FP_DRONE, -45, 0);
+        for (int e = 0; e < 3; ++e) {
+            DetectObs t{};
+            std::snprintf(t.id, sizeof(t.id), "TT:01");
+            t.category = FP_TRACKER;
+            t.findmy = true;
+            t.now_s = static_cast<uint32_t>(e * 1000);
+            detect_observe(t);
+        }
+        observe_wifi_frame(OBS_BEACON, "AA:01", "HomeNet", 6, -50);
+        observe_wifi_frame(OBS_BEACON, "AA:02", "", 6, -60);
+        observe_wifi_frame(OBS_PROBE_RESP, "AA:02", "SecretNet", 6, -55);
+        observe_wifi_frame(OBS_PROBE_REQ, "BB:01", "", 1, -70);
+        observe_wifi_frame(OBS_DEAUTH, "AA:01", "", 6, -50);
+        observe_station("BB:01");
+        ScanResult ap{};
+        std::snprintf(ap.ssid, sizeof(ap.ssid), "HomeNet");
+        std::snprintf(ap.bssid, sizeof(ap.bssid), "AA:01");
+        ap.channel = 6;
+        ap.rssi = -50;
+        apinfo_set(ap, "WPA2", "192.168.1.50", "192.168.1.1");
+        door_motion_event(100);
+        door_motion_event(160);
+        WardriveEntry we{};
+        std::snprintf(we.id, sizeof(we.id), "AA:01");
+        std::snprintf(we.name, sizeof(we.name), "HomeNet");
+        we.radio = SCAN_RADIO_WIFI;
+        we.channel = 6;
+        we.rssi = -50;
+        wardrive_log(we);
+        recon_start_wifi();
+        for (int i = 0; i < 20; ++i) recon_observe(true);
+        // Let the BLE stub cycle to its iBeacon device (batch 2).
+        pump(20000);
+        BleObserveStats bs{};
+        ble_observe_stats(bs);
+        check(bs.ibeacon_seen >= 1 && bs.last_ibeacon_major == 1000 &&
+                  bs.last_ibeacon_minor == 1,
+              "A228 BLE stub iBeacon reached Lane 1 observe stats (M139)");
+
+        check(tap_labelled(lv_scr_act(), "BLUE TEAM"), "A229 home BLUE TEAM tappable");
+        check(tap_labelled(lv_scr_act(), "Observe"), "A230 Observe tile tappable");
+        check(lv_scr_act() == feature_screen("observe"), "A231 observe screen loads (M118)");
+        check(subtree_has_label(lv_scr_act(), "APs: 2", true),
+              "A232 observe shows AP/station counts (M118/M119)");
+        check(subtree_has_label(lv_scr_act(), "Hidden SSIDs revealed: 1", true),
+              "A233 observe shows hidden-SSID reveal (M493)");
+        check(subtree_has_label(lv_scr_act(), "T-Dongle: DETECT - 5 seen", true),
+              "A234 T-Dongle detect state renders (M557)");
+        check(tap_labelled(lv_scr_act(), "AP Info"), "A235 observe AP Info child tappable");
+        check(lv_scr_act() == feature_screen("ap_info"), "A236 AP Info screen loads (M193)");
+        check(subtree_has_label(lv_scr_act(), "HomeNet", true),
+              "A237 AP Info shows own-link SSID (M193)");
+        check(tap_labelled(lv_scr_act(), "Back"), "A238 AP Info Back tappable");
+        check(lv_scr_act() == feature_screen("observe"), "A239 back returns to observe");
+        check(tap_labelled(lv_scr_act(), "Back"), "A240 observe Back tappable");
+        check(lv_scr_act() == feature_screen("blue"), "A241 back returns to blue");
+
+        check(tap_labelled(lv_scr_act(), "BLE Observe"), "A242 BLE Observe tile tappable");
+        check(lv_scr_act() == feature_screen("ble_observe"), "A243 BLE Observe screen loads (M135)");
+        check(subtree_has_label(lv_scr_act(), "major 1000 minor 1", true),
+              "A244 BLE Observe renders iBeacon info (M139)");
+        check(tap_labelled(lv_scr_act(), "Back"), "A245 BLE Observe Back tappable");
+
+        check(tap_labelled(lv_scr_act(), "Camera & Mic Hunt"), "A246 hunt tile tappable");
+        check(lv_scr_act() == feature_screen("cam_hunt"), "A247 hunt screen loads (M25)");
+        check(subtree_has_label(lv_scr_act(), "Flock/ALPR: 1", true),
+              "A248 hunt shows Flock count (M107)");
+        check(tap_labelled(lv_scr_act(), "Back"), "A249 hunt Back tappable");
+
+        check(tap_labelled(lv_scr_act(), "Pentest Hardware"), "A250 pentest tile tappable");
+        check(lv_scr_act() == feature_screen("pentest_hw"), "A251 pentest screen loads (M26)");
+        check(subtree_has_label(lv_scr_act(), "Flipper Zero: 1 (best -55 dBm)", true),
+              "A252 pentest shows Flipper finder RSSI (M296)");
+        check(tap_labelled(lv_scr_act(), "Back"), "A253 pentest Back tappable");
+
+        check(tap_labelled(lv_scr_act(), "Drone Watch"), "A254 drone tile tappable");
+        check(subtree_has_label(lv_scr_act(), "Threat class: Remote ID, close", true),
+              "A255 drone threat classification renders (M109/M299)");
+        check(tap_labelled(lv_scr_act(), "Back"), "A256 drone Back tappable");
+
+        check(tap_labelled(lv_scr_act(), "AirTag Sniff"), "A257 airtag tile tappable");
+        check(subtree_has_label(lv_scr_act(), "may be following you", true),
+              "A258 airtag persistence verdict renders (M137)");
+        check(tap_labelled(lv_scr_act(), "Back"), "A259 airtag Back tappable");
+
+        check(tap_labelled(lv_scr_act(), "Wardriving"), "A260 wardriving tile tappable");
+        check(subtree_has_label(lv_scr_act(), "Logged: 1 (BLE: 0)", true),
+              "A261 wardrive log count renders (M86)");
+        check(subtree_has_label(lv_scr_act(), "none paired - single node", true),
+              "A262 wardrive slave state honest (M113/M114)");
+        check(tap_labelled(lv_scr_act(), "Back"), "A263 wardriving Back tappable");
+
+        check(tap_labelled(lv_scr_act(), "Recon Missions"), "A264 recon tile tappable");
+        check(subtree_has_label(lv_scr_act(), "Classified: 20 / 20", true),
+              "A265 recon mission completed state renders (M169)");
+        check(tap_labelled(lv_scr_act(), "Back"), "A266 recon Back tappable");
+
+        check(tap_labelled(lv_scr_act(), "Door Census"), "A267 door tile tappable");
+        check(subtree_has_label(lv_scr_act(), "Snapshots on SD: 2", true),
+              "A268 door hub shows motion snapshots (M374)");
+        check(tap_labelled(lv_scr_act(), "Back"), "A269 door Back tappable");
+
+        // M19 RING IT: absent for a generic target, present for
+        // FindMy. "Absent" is checked on the button object itself
+        // (its HIDDEN flag): find_clickable would match the screen
+        // as an ancestor of the hidden button's label.
+        auto ring_button = []() -> lv_obj_t * {
+            for (lv_obj_t *x : tree(lv_scr_act()))
+                if (label_text(x) == "RING IT") return lv_obj_get_parent(x);
+            return nullptr;
+        };
+        locate_set_target("TT:09", ECO_GENERIC_BLE);
+        check(tap_labelled(lv_scr_act(), "Locate"), "A270 locate tile tappable");
+        pump(1500);
+        lv_obj_t *rb = ring_button();
+        check(rb != nullptr && lv_obj_has_flag(rb, LV_OBJ_FLAG_HIDDEN),
+              "A271 RING IT absent for generic target (M19)");
+        locate_set_target("TT:10", ECO_APPLE_FINDMY);
+        pump(1500);
+        rb = ring_button();
+        check(rb != nullptr && !lv_obj_has_flag(rb, LV_OBJ_FLAG_HIDDEN),
+              "A272 RING IT present for FindMy target (M19)");
+        check(tap_labelled(lv_scr_act(), "Back"), "A273 locate Back tappable");
+        check(lv_scr_act() == feature_screen("blue"), "A274 residual walk ends on blue");
+        check(tap_labelled(lv_scr_act(), "Back"), "A275 blue Back tappable");
+        check(screen_id() == "home", "A276 residual walk ends home");
+    }
+
     // Home -> Red.
     check(tap_labelled(lv_scr_act(), "RED TEAM"), "A18 home RED TEAM button tappable");
     check(screen_id() == "red", "A19 red grid loads");
@@ -480,18 +671,30 @@ void phase_a() {
     lv_obj_t *atm_tile = find_clickable(act, "ATM Wall");
     check(atm_tile != nullptr, "A20 red ATM Wall tile exists");
     lv_obj_t *rgrid = atm_tile ? lv_obj_get_parent(atm_tile) : nullptr;
-    check(rgrid != nullptr && lv_obj_get_child_cnt(rgrid) == 5,
-          "A21 red grid has 5 tiles");
+    check(rgrid != nullptr && lv_obj_get_child_cnt(rgrid) == 13,
+          "A21 red grid has 13 tiles (5 prior + 8 Red RF/NFC/IR lane)");
 
-    // Planned Red tiles inert (Camera Census left this list when
-    // Lane 3's working tile landed; see A58+ below).
-    const char *red_planned[] = {"Overwatch", "Replay Lab"};
-    bool rplanned_ok = true;
-    for (const char *name : red_planned) {
-        lv_obj_t *t = find_clickable(lv_scr_act(), name);
-        if (t == nullptr || !tap_obj(t) || screen_id() != "red") rplanned_ok = false;
-    }
-    check(rplanned_ok, "A22 all 2 planned red tiles inert (stay on red)");
+    // Re-pointed Red tiles (wave-final debt #6, Dec 23, 2026): the
+    // Overwatch (M29) and Replay Lab (M52) screens always existed —
+    // Overwatch on the Red dashboard, Replay Lab in the self-test
+    // hub — so their grid tiles now load those screens instead of
+    // sitting inert as "planned".
+    lv_obj_t *ow_tile = find_clickable(lv_scr_act(), "Overwatch");
+    check(ow_tile != nullptr && tap_obj(ow_tile) &&
+              lv_scr_act() == feature_screen("red_dashboard"),
+          "A22 Overwatch tile loads the Red dashboard (M29 screen)");
+    check(tap_labelled(lv_scr_act(), "Back"), "A22b red dashboard Back tappable");
+    // The red dashboard's Back goes home; re-enter Red for the next tile.
+    check(tap_labelled(lv_scr_act(), "RED TEAM"), "A22c home RED TEAM tappable again");
+    lv_obj_t *rl_tile = find_clickable(lv_scr_act(), "Replay Lab");
+    check(rl_tile != nullptr && tap_obj(rl_tile) &&
+              lv_scr_act() == feature_screen("replay_lab"),
+          "A22d Replay Lab tile loads the Replay Lab screen (M52)");
+    check(tap_labelled(lv_scr_act(), "Back"), "A22e Replay Lab Back tappable");
+    check(lv_scr_act() == feature_screen("selftest_hub"),
+          "A22f Replay Lab back returns to self-test hub");
+    lv_scr_load(feature_screen("red"));
+    pump(60);
 
     // Hold-to-confirm: partial hold must NOT fire.
     lv_obj_t *hold = find_clickable(lv_scr_act(), "HOLD: demo action");
@@ -1024,7 +1227,346 @@ void phase_a() {
         pump(50);
     }
 
+    // ---- LED lane: semantic colour language Settings screens ----
+    // Legend mirrors the live LED state in plain words; the test
+    // screen steps the calibration sequence. Both are registry
+    // screens (no tiles — Settings surfaces).
+    {
+        lv_obj_t *legend = feature_screen("led_legend");
+        check(legend != nullptr, "A228 LED legend screen registered");
+        lv_obj_t *test = feature_screen("led_test");
+        check(test != nullptr, "A229 LED test screen registered");
+        led_watchlist_hit();
+        if (legend != nullptr) {
+            lv_scr_load(legend);
+            pump(700);  // legend poll (500 ms) refreshes the live state
+            check(lv_scr_act() == legend, "A230 LED legend screen loads");
+            check(subtree_has_label(lv_scr_act(), "Watchlist hit", true),
+                  "A231 legend shows the set state name in plain words");
+            check(subtree_has_label(lv_scr_act(), "watchlist or tracker device was seen", true),
+                  "A232 legend shows the set state's meaning");
+            check(subtree_has_label(lv_scr_act(), "slow pulse", true),
+                  "A233 legend shows the state's colour/pattern words");
+        }
+        led_clear();
+        if (test != nullptr) {
+            lv_scr_load(test);
+            pump(120);
+            check(tap_labelled(lv_scr_act(), "Start Test"), "A234 LED test Start tappable");
+            pump(700);
+            check(subtree_has_label(lv_scr_act(), "Red steady", true),
+                  "A235 calibration step 1 is red steady");
+            check(tap_labelled(lv_scr_act(), "Next Step"), "A236 LED test Next tappable");
+            pump(700);
+            check(subtree_has_label(lv_scr_act(), "Green steady", true),
+                  "A237 calibration step 2 is green steady");
+            check(tap_labelled(lv_scr_act(), "Stop Test"), "A238 LED test Stop tappable");
+            check(!led_cal_active(), "A239 Stop ends calibration");
+        }
+    }
+    // ---- Lane 5 Settings: the 18 built-unverified entries ---------
+    // WAVE-FINAL-COVERAGE Lane 5 debt: every remaining Settings entry
+    // gets a per-entry assertion — navigate via the real path
+    // (home -> Settings -> group), change the value, assert the change
+    // in the setting's get() (shell_setting_value) AND in the
+    // displayed label, then assert the value survives a simulated
+    // re-init of the settings store (shell_settings_reinit reloads
+    // the live values from the persisted copy). The persisted copy is
+    // in-memory in this build: persistence across a real reboot/NVS
+    // stays bench-owed and is NOT asserted here. Info/action entries
+    // (no value to change) are asserted on their msgbox body text —
+    // the honest state the entry reports when invoked.
+    {
+        auto nav_group = [](const char *group) {
+            lv_scr_load(feature_screen("home"));
+            pump(60);
+            if (!tap_labelled(lv_scr_act(), "Settings")) return false;
+            return tap_labelled(lv_scr_act(), group);
+        };
+        auto check_toggle = [&](const char *group, const char *label, const char *name) {
+            bool ok = nav_group(group);
+            const int before = shell_setting_value(label);
+            ok = ok && before >= 0;
+            char needle[96];
+            std::snprintf(needle, sizeof(needle), "%s: %s", label, before ? "ON" : "OFF");
+            ok = ok && tap_labelled(lv_scr_act(), needle);
+            const int after = shell_setting_value(label);
+            ok = ok && after == (before ? 0 : 1);
+            std::snprintf(needle, sizeof(needle), "%s: %s", label, after ? "ON" : "OFF");
+            ok = ok && subtree_has_label(lv_scr_act(), needle, true);
+            shell_settings_reinit();
+            pump(30);
+            ok = ok && shell_setting_value(label) == after;
+            ok = ok && subtree_has_label(lv_scr_act(), needle, true);
+            check(ok, name);
+        };
+        auto check_cycle = [&](const char *group, const char *label,
+                               const char *const *opts, int nopts, const char *name) {
+            bool ok = nav_group(group);
+            const int before = shell_setting_value(label);
+            ok = ok && before >= 0 && before < nopts;
+            char needle[128];
+            std::snprintf(needle, sizeof(needle), "%s: %s", label, opts[before]);
+            ok = ok && tap_labelled(lv_scr_act(), needle);
+            const int after = shell_setting_value(label);
+            ok = ok && after == (before + 1) % nopts;
+            std::snprintf(needle, sizeof(needle), "%s: %s", label, opts[after]);
+            ok = ok && subtree_has_label(lv_scr_act(), needle, true);
+            shell_settings_reinit();
+            pump(30);
+            ok = ok && shell_setting_value(label) == after;
+            ok = ok && subtree_has_label(lv_scr_act(), needle, true);
+            check(ok, name);
+        };
+        auto check_info = [&](const char *group, const char *label, const char *body,
+                              const char *body2, const char *name) {
+            bool ok = nav_group(group);
+            ok = ok && tap_labelled(lv_scr_act(), label);
+            ok = ok && top_has_children() &&
+                 subtree_has_label(lv_layer_top(), body, true) &&
+                 (body2 == nullptr || subtree_has_label(lv_layer_top(), body2, true));
+            if (top_has_children()) ok = close_top() && ok;
+            check(ok, name);
+        };
+        const char *mac_opts[] = {"Random on boot", "Fixed", "Current only"};
+        const char *skin_opts[] = {"NEWSROOM", "Retro-OS", "Dark (default)"};
+        const char *idle_opts[] = {"Off", "On - cycle 9 animations"};
+        const char *rf_opts[] = {"None fitted", "CC1101", "RX5808"};
+
+        check_toggle("Updates", "UPDATE SQUAD",
+                     "A228 M63 UPDATE SQUAD toggle: get()+display change, survives store re-init");
+        check_info("Updates", "Update Firmware (USB only)", "plug-in only",
+                   "OTA is deferred to larger-flash boards",
+                   "A229 M179 Update Firmware states the settled plug-in USB story (no OTA on board #1)");
+        check_cycle("Identity & Privacy", "Set MACs", mac_opts, 3,
+                    "A230 M165 Set MACs cycle: get()+display change, survives store re-init");
+        check_toggle("Identity & Privacy", "Stealth Mode",
+                     "A231 M535 Stealth Mode toggle: get()+display change, survives store re-init");
+        check_toggle("Identity & Privacy", "Config Lock / Burn-In",
+                     "A232 M564 Config Lock toggle: get()+display change, survives store re-init (NVS-across-reflash bench-owed)");
+        check_cycle("Display & Sound", "Alert Skin", skin_opts, 3,
+                    "A233 M96 Alert Skin cycle: get()+display change, survives store re-init");
+        check_cycle("Display & Sound", "Idle Animations", idle_opts, 2,
+                    "A234 M347 Idle Animations cycle: get()+display change, survives store re-init");
+        check_toggle("Display & Sound", "Accessibility",
+                     "A235 M355 Accessibility toggle: get()+display change, survives store re-init");
+        check_toggle("Display & Sound", "Status Light",
+                     "A236 M471 Status Light toggle: get()+display change, survives store re-init");
+        {
+            // M471 side effect: the ON state drives the onboard-LED
+            // alert channel to INFO (entry_cb calls blue_alert_set_level
+            // directly). Sample briefly — Lane 2's 1 s poll re-derives
+            // the channel, so this only samples inside the first second.
+            bool saw_info = blue_alert_level() == ALERT_INFO;
+            for (int i = 0; i < 12 && !saw_info; ++i) {
+                pump(50);
+                if (blue_alert_level() == ALERT_INFO) saw_info = true;
+            }
+            check(saw_info, "A237 M471 Status Light ON drives the alert channel to INFO");
+        }
+        check_toggle("Display & Sound", "Seasonal Mode",
+                     "A238 M477 Seasonal Mode toggle: get()+display change, survives store re-init");
+        check_info("Radios & Power", "Join WiFi", "scan core is receive-only here", nullptr,
+                   "A239 M167 Join WiFi action reports its honest receive-only state");
+        check_info("Radios & Power", "Saved Wi-Fi Profiles", "No saved profiles yet.", nullptr,
+                   "A240 M168 Saved Wi-Fi Profiles action reports the honest empty state");
+        check_cycle("Radios & Power", "RF Module Support", rf_opts, 3,
+                    "A241 M224 RF Module Support cycle: get()+display change, survives store re-init");
+        check_toggle("Radios & Power", "Light-Sleep / Power Saving",
+                     "A242 M384 Light-Sleep toggle: get()+display change, survives store re-init");
+        check_info("Storage & Backup", "SPIFFS Backup", "Backup needs a mounted SD card", nullptr,
+                   "A243 M180 SPIFFS Backup action reports the honest no-SD state");
+        check_info("Storage & Backup", "SPIFFS Restore", "Restore needs a mounted SD card", nullptr,
+                   "A244 M180 SPIFFS Restore action reports the honest no-SD state");
+        check_info("About & Board", "Device Info", "Capture The Flag v0.1 scaffold", nullptr,
+                   "A245 M177 Device Info action shows the device/board identity");
+        check_info("About & Board", "Touch Calibrate", "Calibration runs on the physical panel",
+                   nullptr,
+                   "A246 M518 Touch Calibrate action states the bench-only truth (no fake on-screen run)");
+        check_info("About & Board", "IR LED Test", "not faked on screen", nullptr,
+                   "A247 M610 IR LED Test action states the bench-only truth (no fake pulse)");
+
+    }
+    // ---- Lane 4 residuals: new Tools tiles + screens ----
+    {
+        lv_scr_load(feature_screen("tools_grid"));
+        pump(50);
+        check(subtree_has_label(lv_scr_act(), "Car Mode", true), "A228 tools grid carries Car Mode tile");
+        // Integration fix proof (Dec 23, 2026): the shell Tools grid
+        // stacked every tile at cell (0,0) under LV_LAYOUT_GRID, so no
+        // tile but the topmost could be tapped. The grid is flex now —
+        // tapping the Car Mode tile itself must reach its screen.
+        check(tap_labelled(lv_scr_act(), "Car Mode"), "A900 tools grid Car Mode tile tappable (flex fix)");
+        pump(50);
+        check(lv_scr_act() == feature_screen("tools_car"),
+              "A901 tools grid tile tap reaches the Car Mode screen");
+        lv_scr_load(feature_screen("tools_grid"));
+        pump(50);
+        // NOTE: tapping a tile on the shell tools grid is NOT the
+        // exercised path for A229-A231: the shell grid uses
+        // LV_LAYOUT_GRID and make_tile never assigns grid cells, so
+        // every registry tile stacks in cell (0,0) and only the
+        // topmost receives taps (found by this lane, Dec 23, 2026;
+        // fix belongs to shell/core - flex layout like Blue/Red, or
+        // grid-cell assignment in make_tile). The working user path
+        // is the hub: Tools Hub -> More Tools -> Car Mode.
+        lv_scr_load(hub);
+        pump(50);
+        check(tap_labelled(lv_scr_act(), "More Tools"), "A229 hub More Tools tappable");
+        pump(50);
+        check(tap_labelled(lv_scr_act(), "Car Mode"), "A229b More Tools Car Mode tappable");
+        pump(50);
+        check(lv_scr_act() == feature_screen("tools_car"), "A230 Car Mode entry reaches car screen");
+        check(subtree_has_label(lv_scr_act(), "KARR:", true), "A231 car screen shows KARR verdict (M93)");
+        check(tap_labelled(lv_scr_act(), "Back"), "A232 car Back tappable");
+        check(lv_scr_act() == hub, "A233 car back returns to hub");
+        struct { const char *id; const char *text; const char *name; } kWalk[] = {
+            {"tools_hunter", "DANGEROUS", "A234 hunter screen verdict (M69)"},
+            {"tools_hunter", "dry-run parsed 3", "A235 hunter screen ducky dry-run (M103)"},
+            {"tools_printer", "unauthenticated print jobs", "A236 printer risk flags (M98)"},
+            {"tools_serial", "Headless Mode (M186)", "A237 serial screen headless (M186)"},
+            {"tools_serial", "Flipper companion (M184)", "A238 serial screen flipper (M184)"},
+            {"tools_clock", "1:05:09 PM", "A239 clock 12h face (M258)"},
+            {"tools_draw", "bbox 80x60", "A240 draw canvas model (M189)"},
+            {"tools_meshx", "MeshCore (M386-M389)", "A241 meshx screen meshcore (M386)"},
+            {"tools_meshx", "GhostLink (M377)", "A242 meshx screen ghostlink (M377)"},
+            {"tools_webui", "WebUI (M253)", "A243 webui serving layer (M253)"},
+            {"tools_ghostchi", "Ghostchi greets", "A244 ghostchi visitor greet (M365/M474)"},
+            {"tools_bundle", "morse SOS", "A245 bundle utilities (M613)"},
+            {"tools_apps", "manifest parse ok", "A246 apps manifest (M247/M359/M361)"},
+            {"tools_apps", "runtime not installed", "A247 apps screen JS engine honesty (M246)"},
+            {"tools_maps", "recurring_across_locations", "A248 maps recurrence label (M573)"},
+            {"tools_maps", "Direct Upload (M172)", "A249 maps screen direct upload (M172)"},
+            {"tools_media", "LLM Chat Stream (M427)", "A250 media screen LLM honesty (M427)"},
+            {"tools_media", "ESPARGOS WebSDR (M533)", "A251 media screen ESPARGOS gate (M533)"},
+        };
+        for (const auto &w : kWalk) {
+            lv_obj_t *scr = feature_screen(w.id);
+            check(scr != nullptr, w.name);
+            if (scr == nullptr) continue;
+            lv_scr_load(scr);
+            pump(30);
+            check(subtree_has_label(lv_scr_act(), w.text, true), w.name);
+        }
+        lv_scr_load(feature_screen("home"));
+        pump(50);
+    }
+    // ---- Red RF/NFC/IR lane (A228+): every new tile reaches its
+    // screen on the real grid path; adapter-absent holds show the
+    // requirement explainer and transmit nothing; the adapter-present
+    // path queues; M72/M556 detail screens hang off the Sub-GHz hub;
+    // M243's CR-7 note renders on the FM screen.
+    {
+        auto hold_fire = [](const char *needle) {
+            lv_obj_t *h = find_clickable(lv_scr_act(), needle);
+            if (h == nullptr) return false;
+            ensure_visible(h);
+            pump(30);
+            int cx = 0, cy = 0;
+            center_on_screen(h, &cx, &cy);
+            press_at(cx, cy);
+            pump(1500);  // full 1200 ms hold + margin
+            release();
+            pump(700);   // drain + poll cycles
+            return true;
+        };
+        check(tap_labelled(lv_scr_act(), "RED TEAM"), "A228 home RED TEAM button tappable");
+        check(lv_scr_act() == feature_screen("red"), "A229 red grid loads");
+        const struct { const char *tile; const char *id; const char *frag; } hubs[] = {
+            {"Sub-GHz Capture", "subghz", "Princeton"},
+            {"Jammer Full", "jammer", "Protokill"},
+            {"TV-B-Gone", "tvbgone", "power codes"},
+            {"FM Broadcast", "fm_broadcast", "CR-7"},
+            {"Universal Remote", "ir_remote", "learn mode"},
+            {"NFC Toolkit", "nfc_toolkit", "M321 dictionary"},
+            {"Chameleon Ultra", "chameleon", "M327 ops"},
+            {"ESB & MouseJack", "esb_mousejack", "MouseJack scan"},
+        };
+        int a = 230;
+        for (const auto &hb : hubs) {
+            char msg[128];
+            std::snprintf(msg, sizeof(msg), "A%d %s tile tappable", a++, hb.tile);
+            check(tap_labelled(lv_scr_act(), hb.tile), msg);
+            pump(50);
+            std::snprintf(msg, sizeof(msg), "A%d %s screen loads", a++, hb.tile);
+            check(lv_scr_act() == feature_screen(hb.id), msg);
+            std::snprintf(msg, sizeof(msg), "A%d %s body renders (%s)", a++, hb.tile, hb.frag);
+            check(subtree_has_label(lv_scr_act(), hb.frag, true), msg);
+            std::snprintf(msg, sizeof(msg), "A%d %s Back tappable", a++, hb.tile);
+            check(tap_labelled(lv_scr_act(), "Back"), msg);
+            pump(50);
+            std::snprintf(msg, sizeof(msg), "A%d %s back returns to red", a++, hb.tile);
+            check(lv_scr_act() == feature_screen("red"), msg);
+        }
+        // Adapter-absent explainer on the Sub-GHz hold (default sim
+        // state: no adapter detected, the bench-owed detection path).
+        check(tap_labelled(lv_scr_act(), "Sub-GHz Capture"), "A270 subghz tile tappable");
+        check(hold_fire("HOLD: Replay last capture"), "A271 subghz hold widget present");
+        check(subtree_has_label(lv_scr_act(), "Adapter not detected", true),
+              "A272 absent CC1101 -> explainer, nothing transmitted");
+        check(subtree_has_label(lv_scr_act(), "CC1101 on CN1", true),
+              "A273 explainer names the CN1 requirement");
+        // Adapter-present (sim-set) -> the action queues for the
+        // radio task; the screen still labels the radio path
+        // bench-owed rather than claiming a transmission.
+        redrf::sim_set_adapter(redrf::Adapter::kCc1101, true);
+        check(hold_fire("HOLD: Replay last capture"), "A274 subghz hold refires after drain");
+        check(subtree_has_label(lv_scr_act(), "Queued for the radio task", true),
+              "A275 adapter present -> queued for radio task");
+        check(subtree_has_label(lv_scr_act(), "bench-owed", true),
+              "A276 adapter-present radio path labeled bench-owed");
+        redrf::sim_set_adapter(redrf::Adapter::kCc1101, false);
+        // M72 detail screen from the hub.
+        check(tap_labelled(lv_scr_act(), "Remote-ID TX (M72)"), "A277 M72 hub button tappable");
+        pump(50);
+        check(lv_scr_act() == feature_screen("remote_id"), "A278 remote_id screen loads");
+        check(hold_fire("HOLD: Transmit Remote-ID"), "A279 remote-id hold present");
+        check(subtree_has_label(lv_scr_act(), "Bench-owed", true),
+              "A280 remote-id hold reports bench-owed, transmits nothing");
+        check(tap_labelled(lv_scr_act(), "Back"), "A281 remote-id Back tappable");
+        pump(50);
+        check(lv_scr_act() == feature_screen("subghz"), "A282 remote-id back returns to subghz hub");
+        // M556 detail screen from the hub, fed by the FPV producer.
+        sim_fpv_set_mode(2);  // scripted locks
+        check(tap_labelled(lv_scr_act(), "FPV alert tiers (M556)"), "A283 M556 hub button tappable");
+        pump(700);
+        check(lv_scr_act() == feature_screen("fpv_tiers"), "A284 fpv_tiers screen loads");
+        check(subtree_has_label(lv_scr_act(), "heartbeat", true),
+              "A285 M556 live tier renders tone + heartbeat from strongest lock");
+        check(tap_labelled(lv_scr_act(), "Back"), "A286 fpv_tiers Back tappable");
+        pump(50);
+        check(lv_scr_act() == feature_screen("subghz"), "A287 fpv_tiers back returns to subghz hub");
+        check(tap_labelled(lv_scr_act(), "Back"), "A288 subghz Back tappable");
+        pump(50);
+        check(lv_scr_act() == feature_screen("red"), "A289 subghz back returns to red");
+        // FM: the TA hijack hold is its own gate; absent FM TX module
+        // -> explainer. CR-7 body text already asserted in the hub
+        // walk above ("CR-7" fragment on the FM screen).
+        check(tap_labelled(lv_scr_act(), "FM Broadcast"), "A290 FM tile tappable");
+        check(hold_fire("Hijack Traffic Announcements"), "A291 M243 TA hold present (own gate)");
+        check(subtree_has_label(lv_scr_act(), "Adapter not detected", true),
+              "A292 TA hijack with no FM TX module -> explainer");
+        check(tap_labelled(lv_scr_act(), "Back"), "A293 FM Back tappable");
+        pump(50);
+        // NFC: absent PN532 -> explainer naming the I2C wiring.
+        check(tap_labelled(lv_scr_act(), "NFC Toolkit"), "A294 NFC tile tappable");
+        check(hold_fire("HOLD: Emulate tag"), "A295 NFC hold present");
+        check(subtree_has_label(lv_scr_act(), "PN532 I2C on CN1", true),
+              "A296 absent PN532 -> explainer names I2C CN1 wiring");
+        check(tap_labelled(lv_scr_act(), "Back"), "A297 NFC Back tappable");
+        pump(50);
+        check(lv_scr_act() == feature_screen("red"), "A298 NFC back returns to red");
+        check(tap_labelled(lv_scr_act(), "Back"), "A299 red Back tappable");
+        check(lv_scr_act() == feature_screen("home"), "A300 red back returns home");
+    }
+
     std::printf("PHASE A: %d checks, %d failures\n", g_checks, g_fails);
+    // Per-screen visitation table for the Phase-A walk (debt #8).
+    std::printf("VISITATION-BEGIN\n");
+    for (const std::string &id : g_visited) std::printf("VISITED %s\n", id.c_str());
+    std::printf("VISITATION: visited %zu of %zu registered screens (+%zu unregistered)\n",
+                g_visited.size(), registered_screen_count(), g_visited_unregistered.size());
+    std::printf("VISITATION-END\n");
     std::fflush(stdout);
 }
 
