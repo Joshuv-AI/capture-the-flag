@@ -69,7 +69,7 @@ Dropped as device-impossible: hover/cursor effects, blur/image tricks, swipe act
 ## Curated originals — the cut decisions (Konan, at Joshua's instruction, Dec 22)
 Full reasoning: `CURATED-FEATURES.md`. The committed originals, on top of parity + the locked improvements:
 - **Blue:** Baseline Learning ("Know Your Normal", flagship), CSI Room Sense, Sentry Mode + Watchlist/follower detection, Locate Mode, Attack-Against-You detection, Guided Scenario Sweeps + Privacy Checkup, Spectrum View.
-- **Red:** Overwatch Mode (mesh/second-core defensive witness while Red tools run), hold-to-confirm execution.
+- **Red:** Overwatch Mode (mesh/second-core defensive witness while Red tools run), hold-to-confirm execution, **ATM Malware Wall** (standalone intel library of known ATM malware families — name/first-seen/hashes/behavior — seeded from cybercrime-tracker.net's Global ATM Malware Wall and updated via Definition Updates; added Dec 23, 2026 at Joshua's direction).
 - **Platform:** Definition Updates (antivirus-style, community-fed), signed plain-language reporting with GPS-tagged map-ready exports, Mesh sensing (Phase 2, designed-in from day one), Car Mode (listen-only CAN, module-gated).
 - **Cut:** standalone FTM (mesh-internal only), CSI vitals/pose claims, ML device-classification as a committed feature (→ R&D track), all SDR/radar/companion-hardware ideas.
 - **Parked:** ESP32-C5 5 GHz + Thread/Zigbee detection (waits on the board list), ML spoof-scoring (waits on a labeled dataset from Definition Updates).

@@ -16,4 +16,4 @@ Rules (see CONTRIBUTING.md):
 | Module | Source project | License | Merge / Reimplement | Notes |
 |---|---|---|---|---|
 | _(scaffold)_ UI shell, scan core, HAL | Original work, this repo | AGPL-3.0 | — | v0.1 skeleton; no upstream code yet |
-| | | | | |
+| ATM Malware Wall (data pack + UI) | Global ATM Malware Wall, cybercrime-tracker.net (public listing) | Public defensive-research data | Reimplement (data curation) | Family names/dates from the public wall; summaries are original text. Indicators only — no samples, no upstream code. |
