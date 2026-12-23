@@ -51,6 +51,53 @@ Per-door checks, graded in the same plain language as cameras:
   end to end, is any LAN stream exposed unauthenticated, does the
   unit announce itself to the whole network
 
+## Door Posture grade rubric — DECIDED Dec 23, 2026 (Lane 6, closes oracle gap #2)
+
+Doors use the **same ladder as cameras** (see `CAMERA-CENSUS.md`,
+Posture grade rubric): with C = Critical FAILs, J = Major FAILs,
+N = Minor FAILs — **F**: C ≥ 2, or C = 1 with J ≥ 1, or J ≥ 3 ·
+**D**: C = 1, or J = 2 · **C**: J = 1, or N ≥ 3 · **B**: N = 1–2 ·
+**A**: no FAILs at any severity. NOT CHECKED and the partial cap
+(any Critical check not run caps the grade at B, shown as
+"(partial — N checks not run)") apply identically.
+
+**Check severities (door):**
+
+| Check | FAIL severity |
+|---|---|
+| No authentication demanded before state changes | **Critical** |
+| Control channel unencrypted (no link encryption) | **Critical** |
+| Known-vulnerability verdict from the packs: high / exploitable | **Critical** |
+| Threshold Lab probe answered (door responded to an unauthenticated attempt, when the Lab has been run) | **Critical** |
+| Doorbell: LAN stream exposed unauthenticated | **Critical** |
+| Doorbell: video stream not authenticated + encrypted end to end | **Critical** |
+| Legacy pairing instead of LE Secure Connections | Major |
+| Static-code fob (Replay Watch verdict) | Major |
+| Known-vulnerability verdict: medium | Major |
+| Firmware 2 or more versions behind the definition pack | Major |
+| Firmware exactly 1 version behind | Minor |
+| Known-vulnerability verdict: low / informational | Minor |
+
+NOTE findings never affect the grade — e.g. "announces itself to the
+whole network" (fingerprintable) is a NOTE.
+
+**Worked checks against the design record:** screen 27 (Eufy lock)
+shows 3 PASS + "Firmware one version behind" (Minor) → N = 1 →
+**B**. The screen shows B. ✓ Screen 28 (Ring doorbell) shows 3 PASS +
+the NOTE "Announces itself to the whole LAN" → no FAILs → **A**. The
+screen shows A. ✓
+
+**Hubbed doors (closes the FT-69 hub gap).** When a door is reached
+through a hub (Eufy HomeBase, Blink Sync Module), the census record
+is the hub's; each inferred door appears as a child row labeled
+"via <hub name>" with identification confidence *inferred*
+(displayed "probable" per DOOR-SIGNATURES.md). Posture splits:
+hub-level checks (cloud vs. local storage, LAN exposure, hub
+firmware currency) grade the hub record; door-level checks that
+cannot be observed through the hub are NOT CHECKED on the child
+record, and the partial cap applies. A hubbed door is never shown
+with a grade better than its observable checks support.
+
 ## Threshold Lab (Red pair — self-test only)
 
 Against doors in the user's **confirmed inventory** (starting with

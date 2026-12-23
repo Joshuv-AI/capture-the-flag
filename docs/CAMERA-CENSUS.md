@@ -46,6 +46,49 @@ posture, and prove how it fails. That loop is this feature.
    (same pipeline as Blue reports): what was found, what each camera is,
    what to fix first.
 
+## Posture grade rubric — DECIDED Dec 23, 2026 (Lane 6, closes oracle gap #1)
+
+The A–F grade is a pure function of the check outcomes below. No
+judgment calls: every check outcome is PASS, FAIL (at a fixed
+severity), NOTE (never affects the grade), or NOT CHECKED.
+
+**Check severities (camera):**
+
+| Check | FAIL severity |
+|---|---|
+| Unauthenticated RTSP (stream needs no password) | **Critical** |
+| Default/unchanged credentials accepted | **Critical** |
+| ONVIF anonymous access | **Critical** |
+| UPnP exposure | Major |
+| Unauthenticated device-info exposure (GetDeviceInformation) | Major |
+| Stale firmware — 2 or more versions behind the definition pack | Major |
+| Stale firmware — exactly 1 version behind | Minor |
+| Clock skew > 60 s vs. device time | Minor |
+| Cloud-relay (P2P) enabled | Minor |
+
+**The ladder.** Let C = number of Critical FAILs, J = number of Major
+FAILs, N = number of Minor FAILs. Evaluate top-down; first match wins:
+
+- **F** — C ≥ 2, or (C = 1 and J ≥ 1), or J ≥ 3.
+- **D** — C = 1, or J = 2.
+- **C** — J = 1, or N ≥ 3.
+- **B** — N = 1 or 2 (and C = J = 0).
+- **A** — C = J = N = 0. NOTE findings do not block an A.
+
+**Partial rule.** A check that could not be run (device did not
+answer, service absent) is reported NOT CHECKED — never silently
+PASS. If any Critical-severity check is NOT CHECKED, the computed
+grade is capped at B and displayed with the suffix
+"(partial — N checks not run)".
+
+**Worked check against the design record:** screen 19 (Porch Cam)
+shows FAIL unauthenticated RTSP (Critical) + FAIL default admin login
+(Critical) + firmware 3 versions behind (Major) + PASS no P2P →
+C = 2 → **F**. The screen shows F. ✓
+
+The same ladder grades doors; see `DOOR-CENSUS.md` for the door
+check severities.
+
 ## Implementation state
 
 - `src/features/camera_census.{h,cpp}` — WS-Discovery Probe builder +

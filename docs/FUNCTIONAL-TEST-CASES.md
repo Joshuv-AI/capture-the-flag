@@ -436,11 +436,18 @@ duplicated)** — IMPLEMENTED
   blindness, the local-buffer verdict (kept recording locally, or
   not), and the alert verdict (the camera/platform alerted, or not).
 - Source: docs/CAMERA-CENSUS.md §3.
-- ORACLE GAP: spec silent on the grade — **no mapping from posture
-  check outcomes to the A–F letter grade exists in any doc.** Which
-  failures cost how much, whether any single failure caps the grade,
-  and what an A requires are all undefined; the grade is the
-  feature's headline output and today it cannot be tested at all.
+- DECIDED (Dec 23, 2026, Lane 6 — gap #1 CLOSED): the A–F rubric is
+  defined in docs/CAMERA-CENSUS.md, "Posture grade rubric". Testable
+  form: assign each FAIL a severity (Critical: unauthenticated RTSP,
+  default credentials accepted, ONVIF anonymous access · Major: UPnP
+  exposure, unauthenticated device-info exposure, firmware ≥2
+  versions behind · Minor: firmware exactly 1 behind, clock skew
+  > 60 s, P2P relay enabled); with C/J/N the counts — F if C ≥ 2, or
+  C = 1 and J ≥ 1, or J ≥ 3; D if C = 1 or J = 2; C if J = 1 or
+  N ≥ 3; B if N = 1–2; A if C = J = N = 0. A NOT CHECKED Critical
+  check caps the grade at B, shown "(partial — N checks not run)".
+  Screen 19's example (2 Critical FAILs) grades F under this rubric,
+  matching the design record.
 - ORACLE GAP: spec silent on the Blind Spot Test's "brief" link-drop
   duration, and no results screen is designed for its three outputs
   (audit gap: button exists on screen 23, results screen does not).
@@ -826,14 +833,24 @@ duplicated)** — IMPLEMENTED
   posture claim agrees with the vendor app/settings. (This is steps
   1–2 of the source doc's own fixture test plan.)
 - Source: docs/DOOR-CENSUS.md, Test plan on the real fixtures.
-- ORACLE GAP: spec silent on the door grade — doors are "graded in
-  the same plain language as cameras", but cameras' A–F rubric is
-  itself undefined (see FT-32 gap), and no door-specific grade
-  mapping exists; screens 27/28 show grades only by example.
-- ORACLE GAP: spec silent on how a hubbed door (e.g. Eufy via
-  HomeBase, Blink via Sync Module) is presented — the hub is the
-  network-visible device and the doors are inferred, but the
-  record/display treatment of an inferred door is undefined.
+- DECIDED (Dec 23, 2026, Lane 6 — gap #2 CLOSED): doors use the
+  same ladder as cameras, with door check severities defined in
+  docs/DOOR-CENSUS.md, "Door Posture grade rubric" (Critical: no
+  auth before state changes, unencrypted control channel, high /
+  exploitable known-vuln verdict, an answered Threshold Lab probe,
+  doorbell LAN stream exposed unauthenticated, doorbell stream not
+  authenticated + encrypted end to end · Major: legacy pairing,
+  static-code fob, medium known-vuln verdict, firmware ≥2 behind ·
+  Minor: firmware exactly 1 behind, low/info verdict · NOTE findings
+  such as "announces itself to the whole LAN" never affect the
+  grade). The rubric reproduces both design examples: screen 27
+  (one Minor) = B; screen 28 (NOTE only) = A.
+- DECIDED (Dec 23, 2026, Lane 6 — hubbed doors, part of gap #2):
+  the census record is the hub's; each inferred door is a child row
+  labeled "via <hub name>" with confidence *inferred* ("probable").
+  Hub-level checks grade the hub record; unobservable door-level
+  checks are NOT CHECKED on the child record and the partial cap
+  applies (see DOOR-CENSUS.md).
 
 ## Q. Signed reporting, export, verified-write (platform, designed)
 
