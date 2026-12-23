@@ -11,6 +11,7 @@ g++ -O1 -g -std=gnu++17 -Wall -Wextra -Wno-unused-parameter \
     -I"$REPO/src" \
     -fsanitize=address,undefined -fno-sanitize-recover=all \
     "$REPO/tests/host/test_blue.cpp" \
+    "$REPO/src/core/baseline.cpp" \
     $(ls "$REPO"/src/features/blue/*.cpp | grep -v blue_module) \
     -o "$OUT/test_blue"
 "$OUT/test_blue"
