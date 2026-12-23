@@ -6,6 +6,7 @@
 
 #define BOARD_NAME "CYD ESP32-2432S028"
 
+#define BOARD_HAS_DISPLAY 1
 #define BOARD_DISPLAY_WIDTH 240
 #define BOARD_DISPLAY_HEIGHT 320
 #define BOARD_DISPLAY_ROTATION 0 // portrait
@@ -20,9 +21,11 @@
 
 // Capability flags — features gate on these, never on the board name.
 #define BOARD_HAS_TOUCH 1
+#define BOARD_HAS_KEYBOARD 0
 #define BOARD_HAS_NATIVE_USB 0
 #define BOARD_HAS_PSRAM 0
 #define BOARD_HAS_5GHZ_WIFI 0
+#define BOARD_HAS_802154 0 // no native 802.15.4 radio; UART module instead
 #define BOARD_HAS_SD 1 // microSD slot on the back of the CYD
 #define BOARD_HAS_FPV_RX 1 // RX5808 5.8 GHz module fitted (Joshua, Dec 23, 2026)
 // RX5808 wiring on the CYD's free lines (CN1 + one LED line):
