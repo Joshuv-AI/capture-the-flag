@@ -200,6 +200,7 @@ void build_red() {
     lv_obj_set_height(grid, 156);
     make_tile(grid, "ATM Wall", "working", go_atm_cb);
     make_tile(grid, "Camera Census", "planned", nullptr);
+    make_tile(grid, "FPV Watch", "planned", nullptr);
     make_tile(grid, "Overwatch", "planned", nullptr);
     make_tile(grid, "Parity tools", "planned", nullptr);
 }
