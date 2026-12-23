@@ -63,7 +63,7 @@ lv_obj_t *add_title(lv_obj_t *scr, const char *text) {
     lv_obj_set_style_pad_all(bar, 6, 0);
     lv_obj_t *lbl = lv_label_create(bar);
     lv_label_set_text(lbl, text);
-    lv_obj_set_style_text_font(lbl, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_font(lbl, &lv_font_montserrat_14, 0);
     return bar;
 }
 lv_obj_t *add_label(lv_obj_t *scr, const char *text, int y) {

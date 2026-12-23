@@ -204,27 +204,51 @@ void fe_sub(fe out, const fe a, const fe b) {
 void fe_neg(fe out, const fe a) {
     fe z; fe_0(z); fe_sub(out, z, a);
 }
+// 128-bit multiply-accumulate without __int128: the Xtensa GCC
+// toolchain has no __int128, so products are built from 32-bit
+// halves. (On the host this is a little slower than the native
+// type; correctness is identical and pinned by the RFC vectors.)
+struct U128 { uint64_t lo = 0, hi = 0; };
+U128 mul64(uint64_t a, uint64_t b) {
+    const uint64_t a0 = a & 0xFFFFFFFFULL, a1 = a >> 32;
+    const uint64_t b0 = b & 0xFFFFFFFFULL, b1 = b >> 32;
+    const uint64_t p00 = a0 * b0, p01 = a0 * b1, p10 = a1 * b0, p11 = a1 * b1;
+    const uint64_t mid1 = p01 + (p00 >> 32);
+    const uint64_t carry1 = mid1 < p01 ? 1 : 0;
+    const uint64_t mid2 = mid1 + p10;
+    const uint64_t carry2 = mid2 < mid1 ? 1 : 0;
+    U128 r;
+    r.hi = p11 + (mid2 >> 32) + ((carry1 + carry2) << 32);
+    r.lo = (mid2 << 32) | (p00 & 0xFFFFFFFFULL);
+    return r;
+}
+void add128(U128 &acc, const U128 &v) {
+    const uint64_t lo = acc.lo + v.lo;
+    acc.hi += v.hi + (lo < acc.lo ? 1 : 0);
+    acc.lo = lo;
+}
+void add_u64(U128 &acc, uint64_t v) {
+    const uint64_t lo = acc.lo + v;
+    acc.hi += (lo < acc.lo ? 1 : 0);
+    acc.lo = lo;
+}
+
 void fe_mul(fe out, const fe a, const fe b) {
-    const uint64_t a0 = a[0], a1 = a[1], a2 = a[2], a3 = a[3], a4 = a[4];
-    const uint64_t b0 = b[0], b1 = b[1], b2 = b[2], b3 = b[3], b4 = b[4];
-    const uint64_t b1_19 = b1 * 19, b2_19 = b2 * 19, b3_19 = b3 * 19, b4_19 = b4 * 19;
-    __uint128_t s0 = (__uint128_t)a0 * b0 + (__uint128_t)a1 * b4_19 + (__uint128_t)a2 * b3_19 +
-                     (__uint128_t)a3 * b2_19 + (__uint128_t)a4 * b1_19;
-    __uint128_t s1 = (__uint128_t)a0 * b1 + (__uint128_t)a1 * b0 + (__uint128_t)a2 * b4_19 +
-                     (__uint128_t)a3 * b3_19 + (__uint128_t)a4 * b2_19;
-    __uint128_t s2 = (__uint128_t)a0 * b2 + (__uint128_t)a1 * b1 + (__uint128_t)a2 * b0 +
-                     (__uint128_t)a3 * b4_19 + (__uint128_t)a4 * b3_19;
-    __uint128_t s3 = (__uint128_t)a0 * b3 + (__uint128_t)a1 * b2 + (__uint128_t)a2 * b1 +
-                     (__uint128_t)a3 * b0 + (__uint128_t)a4 * b4_19;
-    __uint128_t s4 = (__uint128_t)a0 * b4 + (__uint128_t)a1 * b3 + (__uint128_t)a2 * b2 +
-                     (__uint128_t)a3 * b1 + (__uint128_t)a4 * b0;
+    const uint64_t b1_19 = b[1] * 19, b2_19 = b[2] * 19, b3_19 = b[3] * 19, b4_19 = b[4] * 19;
+    U128 s[5];
+    auto term = [&](int i, uint64_t x, uint64_t y) { add128(s[i], mul64(x, y)); };
+    term(0, a[0], b[0]); term(0, a[1], b4_19); term(0, a[2], b3_19); term(0, a[3], b2_19); term(0, a[4], b1_19);
+    term(1, a[0], b[1]); term(1, a[1], b[0]);  term(1, a[2], b4_19); term(1, a[3], b3_19); term(1, a[4], b2_19);
+    term(2, a[0], b[2]); term(2, a[1], b[1]);  term(2, a[2], b[0]);   term(2, a[3], b4_19); term(2, a[4], b3_19);
+    term(3, a[0], b[3]); term(3, a[1], b[2]);  term(3, a[2], b[1]);   term(3, a[3], b[0]);   term(3, a[4], b4_19);
+    term(4, a[0], b[4]); term(4, a[1], b[3]);  term(4, a[2], b[2]);   term(4, a[3], b[1]);   term(4, a[4], b[0]);
     fe r;
-    r[0] = uint64_t(s0) & kMask51;
-    s1 += s0 >> 51; r[1] = uint64_t(s1) & kMask51;
-    s2 += s1 >> 51; r[2] = uint64_t(s2) & kMask51;
-    s3 += s2 >> 51; r[3] = uint64_t(s3) & kMask51;
-    s4 += s3 >> 51; r[4] = uint64_t(s4) & kMask51;
-    r[0] += uint64_t(s4 >> 51) * 19;
+    for (int i = 0; i < 5; ++i) {
+        r[i] = s[i].lo & kMask51;
+        const uint64_t carry = (s[i].lo >> 51) | (s[i].hi << 13);
+        if (i < 4) add_u64(s[i + 1], carry);
+        else r[0] += carry * 19;
+    }
     fe_carry(r);
     fe_copy(out, r);
 }
@@ -242,11 +266,15 @@ void fe_tobytes(uint8_t out[32], const fe in) {
         const int bit = 51 * i;
         int b = bit / 8;
         const int off = bit % 8;
-        __uint128_t add = (__uint128_t)v << off;
-        while (add > 0 && b < 32) {
-            const unsigned sum = bytes[b] + unsigned(add & 0xFF);
+        // v < 2^51 and off < 8, so v << off fits one uint64_t; add it
+        // into the byte array starting at byte b with carry ripple.
+        uint64_t add = v << off;
+        unsigned carry = 0;
+        while ((add > 0 || carry) && b < 32) {
+            const unsigned sum = bytes[b] + unsigned(add & 0xFF) + carry;
             bytes[b] = uint8_t(sum & 0xFF);
-            add = (add >> 8) + (sum >> 8);
+            carry = sum >> 8;
+            add >>= 8;
             ++b;
         }
     }
