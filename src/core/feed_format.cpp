@@ -9,7 +9,8 @@ void feed_format_time12(uint32_t seconds_of_day, char out[9]) {
     const char *ampm = h < 12 ? "AM" : "PM";
     h = h % 12u;
     if (h == 0) h = 12;
-    std::snprintf(out, 9, "%u:%02u %s", h, m, ampm);
+    std::snprintf(out, 9, "%u:%02u %s", static_cast<unsigned>(h),
+                  static_cast<unsigned>(m), ampm);
 }
 
 const char *feed_badge_word(uint8_t badge) {
