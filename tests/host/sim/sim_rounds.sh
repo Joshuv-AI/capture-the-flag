@@ -89,6 +89,16 @@ for seed in $SEEDS; do
     [ "$rc" != 0 ] && fails=$((fails + 1))
 done
 
+# 1b-vis. Per-screen visitation table from the Phase-A walk
+# (wave-final debt #8): the walk prints VISITED lines for every
+# registered screen it loaded; lift them into the summary.
+echo "=== visitation table (Phase-A walk, seed 1) ==="
+{
+    echo "--- per-screen visitation (Phase-A walk, walk-seed1) ---"
+    grep -E "^VISITED " "$RES/walk-seed1.log" | sort -u | awk '{print "visited  " $2}'
+    grep -E "^VISITATION:" "$RES/walk-seed1.log" | tail -1
+} | tee -a "$summary"
+
 # 1c. Flood probe.
 echo "=== flood probe ==="
 timeout 900 "$SESS" flood > "$RES/flood.log" 2>&1

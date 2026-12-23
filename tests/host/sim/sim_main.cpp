@@ -70,6 +70,36 @@ void indev_read_cb(lv_indev_drv_t *, lv_indev_data_t *data) {
     data->state = g_in_pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
 }
 
+// ------------------------------------------------------------ visitation
+// Per-screen visitation tracking (wave-final debt #8): every pump()
+// records the active screen, resolved to its registered ScreenDef id
+// through the feature registry. phase_a() prints the table at the
+// end of the scripted walk; sim_rounds.sh lifts it into the summary.
+std::set<std::string> g_visited;
+std::set<lv_obj_t *> g_visited_unregistered;
+
+void note_visited() {
+    lv_obj_t *act = lv_scr_act();
+    if (act == nullptr) return;
+    for (std::size_t m = 0; m < feature_module_count(); ++m) {
+        const FeatureModule &mod = *feature_module_at(m);
+        for (std::size_t s = 0; s < mod.screen_count; ++s) {
+            if (mod.screens[s].slot != nullptr && *mod.screens[s].slot == act) {
+                g_visited.insert(mod.screens[s].id);
+                return;
+            }
+        }
+    }
+    g_visited_unregistered.insert(act);
+}
+
+std::size_t registered_screen_count() {
+    std::size_t n = 0;
+    for (std::size_t m = 0; m < feature_module_count(); ++m)
+        n += feature_module_at(m)->screen_count;
+    return n;
+}
+
 // ------------------------------------------------------------ time/input core
 void pump(uint32_t ms) {
     uint32_t done = 0;
@@ -80,6 +110,7 @@ void pump(uint32_t ms) {
         lv_timer_handler();
         done += step;
     }
+    note_visited();
 }
 
 void press_at(int x, int y) {
@@ -483,15 +514,27 @@ void phase_a() {
     check(rgrid != nullptr && lv_obj_get_child_cnt(rgrid) == 5,
           "A21 red grid has 5 tiles");
 
-    // Planned Red tiles inert (Camera Census left this list when
-    // Lane 3's working tile landed; see A58+ below).
-    const char *red_planned[] = {"Overwatch", "Replay Lab"};
-    bool rplanned_ok = true;
-    for (const char *name : red_planned) {
-        lv_obj_t *t = find_clickable(lv_scr_act(), name);
-        if (t == nullptr || !tap_obj(t) || screen_id() != "red") rplanned_ok = false;
-    }
-    check(rplanned_ok, "A22 all 2 planned red tiles inert (stay on red)");
+    // Re-pointed Red tiles (wave-final debt #6, Dec 23, 2026): the
+    // Overwatch (M29) and Replay Lab (M52) screens always existed —
+    // Overwatch on the Red dashboard, Replay Lab in the self-test
+    // hub — so their grid tiles now load those screens instead of
+    // sitting inert as "planned".
+    lv_obj_t *ow_tile = find_clickable(lv_scr_act(), "Overwatch");
+    check(ow_tile != nullptr && tap_obj(ow_tile) &&
+              lv_scr_act() == feature_screen("red_dashboard"),
+          "A22 Overwatch tile loads the Red dashboard (M29 screen)");
+    check(tap_labelled(lv_scr_act(), "Back"), "A22b red dashboard Back tappable");
+    // The red dashboard's Back goes home; re-enter Red for the next tile.
+    check(tap_labelled(lv_scr_act(), "RED TEAM"), "A22c home RED TEAM tappable again");
+    lv_obj_t *rl_tile = find_clickable(lv_scr_act(), "Replay Lab");
+    check(rl_tile != nullptr && tap_obj(rl_tile) &&
+              lv_scr_act() == feature_screen("replay_lab"),
+          "A22d Replay Lab tile loads the Replay Lab screen (M52)");
+    check(tap_labelled(lv_scr_act(), "Back"), "A22e Replay Lab Back tappable");
+    check(lv_scr_act() == feature_screen("selftest_hub"),
+          "A22f Replay Lab back returns to self-test hub");
+    lv_scr_load(feature_screen("red"));
+    pump(60);
 
     // Hold-to-confirm: partial hold must NOT fire.
     lv_obj_t *hold = find_clickable(lv_scr_act(), "HOLD: demo action");
@@ -1024,7 +1067,138 @@ void phase_a() {
         pump(50);
     }
 
+    // ---- Lane 5 Settings: the 18 built-unverified entries ---------
+    // WAVE-FINAL-COVERAGE Lane 5 debt: every remaining Settings entry
+    // gets a per-entry assertion — navigate via the real path
+    // (home -> Settings -> group), change the value, assert the change
+    // in the setting's get() (shell_setting_value) AND in the
+    // displayed label, then assert the value survives a simulated
+    // re-init of the settings store (shell_settings_reinit reloads
+    // the live values from the persisted copy). The persisted copy is
+    // in-memory in this build: persistence across a real reboot/NVS
+    // stays bench-owed and is NOT asserted here. Info/action entries
+    // (no value to change) are asserted on their msgbox body text —
+    // the honest state the entry reports when invoked.
+    {
+        auto nav_group = [](const char *group) {
+            lv_scr_load(feature_screen("home"));
+            pump(60);
+            if (!tap_labelled(lv_scr_act(), "Settings")) return false;
+            return tap_labelled(lv_scr_act(), group);
+        };
+        auto check_toggle = [&](const char *group, const char *label, const char *name) {
+            bool ok = nav_group(group);
+            const int before = shell_setting_value(label);
+            ok = ok && before >= 0;
+            char needle[96];
+            std::snprintf(needle, sizeof(needle), "%s: %s", label, before ? "ON" : "OFF");
+            ok = ok && tap_labelled(lv_scr_act(), needle);
+            const int after = shell_setting_value(label);
+            ok = ok && after == (before ? 0 : 1);
+            std::snprintf(needle, sizeof(needle), "%s: %s", label, after ? "ON" : "OFF");
+            ok = ok && subtree_has_label(lv_scr_act(), needle, true);
+            shell_settings_reinit();
+            pump(30);
+            ok = ok && shell_setting_value(label) == after;
+            ok = ok && subtree_has_label(lv_scr_act(), needle, true);
+            check(ok, name);
+        };
+        auto check_cycle = [&](const char *group, const char *label,
+                               const char *const *opts, int nopts, const char *name) {
+            bool ok = nav_group(group);
+            const int before = shell_setting_value(label);
+            ok = ok && before >= 0 && before < nopts;
+            char needle[128];
+            std::snprintf(needle, sizeof(needle), "%s: %s", label, opts[before]);
+            ok = ok && tap_labelled(lv_scr_act(), needle);
+            const int after = shell_setting_value(label);
+            ok = ok && after == (before + 1) % nopts;
+            std::snprintf(needle, sizeof(needle), "%s: %s", label, opts[after]);
+            ok = ok && subtree_has_label(lv_scr_act(), needle, true);
+            shell_settings_reinit();
+            pump(30);
+            ok = ok && shell_setting_value(label) == after;
+            ok = ok && subtree_has_label(lv_scr_act(), needle, true);
+            check(ok, name);
+        };
+        auto check_info = [&](const char *group, const char *label, const char *body,
+                              const char *body2, const char *name) {
+            bool ok = nav_group(group);
+            ok = ok && tap_labelled(lv_scr_act(), label);
+            ok = ok && top_has_children() &&
+                 subtree_has_label(lv_layer_top(), body, true) &&
+                 (body2 == nullptr || subtree_has_label(lv_layer_top(), body2, true));
+            if (top_has_children()) ok = close_top() && ok;
+            check(ok, name);
+        };
+        const char *mac_opts[] = {"Random on boot", "Fixed", "Current only"};
+        const char *skin_opts[] = {"NEWSROOM", "Retro-OS", "Dark (default)"};
+        const char *idle_opts[] = {"Off", "On - cycle 9 animations"};
+        const char *rf_opts[] = {"None fitted", "CC1101", "RX5808"};
+
+        check_toggle("Updates", "UPDATE SQUAD",
+                     "A228 M63 UPDATE SQUAD toggle: get()+display change, survives store re-init");
+        check_info("Updates", "Update Firmware (USB only)", "plug-in only",
+                   "OTA is deferred to larger-flash boards",
+                   "A229 M179 Update Firmware states the settled plug-in USB story (no OTA on board #1)");
+        check_cycle("Identity & Privacy", "Set MACs", mac_opts, 3,
+                    "A230 M165 Set MACs cycle: get()+display change, survives store re-init");
+        check_toggle("Identity & Privacy", "Stealth Mode",
+                     "A231 M535 Stealth Mode toggle: get()+display change, survives store re-init");
+        check_toggle("Identity & Privacy", "Config Lock / Burn-In",
+                     "A232 M564 Config Lock toggle: get()+display change, survives store re-init (NVS-across-reflash bench-owed)");
+        check_cycle("Display & Sound", "Alert Skin", skin_opts, 3,
+                    "A233 M96 Alert Skin cycle: get()+display change, survives store re-init");
+        check_cycle("Display & Sound", "Idle Animations", idle_opts, 2,
+                    "A234 M347 Idle Animations cycle: get()+display change, survives store re-init");
+        check_toggle("Display & Sound", "Accessibility",
+                     "A235 M355 Accessibility toggle: get()+display change, survives store re-init");
+        check_toggle("Display & Sound", "Status Light",
+                     "A236 M471 Status Light toggle: get()+display change, survives store re-init");
+        {
+            // M471 side effect: the ON state drives the onboard-LED
+            // alert channel to INFO (entry_cb calls blue_alert_set_level
+            // directly). Sample briefly — Lane 2's 1 s poll re-derives
+            // the channel, so this only samples inside the first second.
+            bool saw_info = blue_alert_level() == ALERT_INFO;
+            for (int i = 0; i < 12 && !saw_info; ++i) {
+                pump(50);
+                if (blue_alert_level() == ALERT_INFO) saw_info = true;
+            }
+            check(saw_info, "A237 M471 Status Light ON drives the alert channel to INFO");
+        }
+        check_toggle("Display & Sound", "Seasonal Mode",
+                     "A238 M477 Seasonal Mode toggle: get()+display change, survives store re-init");
+        check_info("Radios & Power", "Join WiFi", "scan core is receive-only here", nullptr,
+                   "A239 M167 Join WiFi action reports its honest receive-only state");
+        check_info("Radios & Power", "Saved Wi-Fi Profiles", "No saved profiles yet.", nullptr,
+                   "A240 M168 Saved Wi-Fi Profiles action reports the honest empty state");
+        check_cycle("Radios & Power", "RF Module Support", rf_opts, 3,
+                    "A241 M224 RF Module Support cycle: get()+display change, survives store re-init");
+        check_toggle("Radios & Power", "Light-Sleep / Power Saving",
+                     "A242 M384 Light-Sleep toggle: get()+display change, survives store re-init");
+        check_info("Storage & Backup", "SPIFFS Backup", "Backup needs a mounted SD card", nullptr,
+                   "A243 M180 SPIFFS Backup action reports the honest no-SD state");
+        check_info("Storage & Backup", "SPIFFS Restore", "Restore needs a mounted SD card", nullptr,
+                   "A244 M180 SPIFFS Restore action reports the honest no-SD state");
+        check_info("About & Board", "Device Info", "Capture The Flag v0.1 scaffold", nullptr,
+                   "A245 M177 Device Info action shows the device/board identity");
+        check_info("About & Board", "Touch Calibrate", "Calibration runs on the physical panel",
+                   nullptr,
+                   "A246 M518 Touch Calibrate action states the bench-only truth (no fake on-screen run)");
+        check_info("About & Board", "IR LED Test", "not faked on screen", nullptr,
+                   "A247 M610 IR LED Test action states the bench-only truth (no fake pulse)");
+        lv_scr_load(feature_screen("home"));
+        pump(50);
+    }
+
     std::printf("PHASE A: %d checks, %d failures\n", g_checks, g_fails);
+    // Per-screen visitation table for the Phase-A walk (debt #8).
+    std::printf("VISITATION-BEGIN\n");
+    for (const std::string &id : g_visited) std::printf("VISITED %s\n", id.c_str());
+    std::printf("VISITATION: visited %zu of %zu registered screens (+%zu unregistered)\n",
+                g_visited.size(), registered_screen_count(), g_visited_unregistered.size());
+    std::printf("VISITATION-END\n");
     std::fflush(stdout);
 }
 
