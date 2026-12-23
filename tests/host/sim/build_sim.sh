@@ -90,14 +90,44 @@ g++ -O1 -g -std=gnu++17 -Wall -Wextra -Wno-unused-parameter \
     "$SIM_DIR/stubs.cpp" \
     "$SIM_DIR/scan_stubs.cpp" \
     "$REPO/src/app/ui.cpp" \
+    "$REPO/src/app/ui_style.cpp" \
+    "$REPO/src/app/shell_screens.cpp" \
     "$REPO/src/app/feature_registry.cpp" \
     "$REPO/src/app/hold_confirm.cpp" \
     "$REPO/src/core/feed_format.cpp" \
     "$REPO/src/core/baseline.cpp" \
     "$REPO/src/features/atm_wall.cpp" \
+    "$REPO/src/features/atm_wall_screen.cpp" \
+    "$REPO/src/features/fpv_watch_screen.cpp" \
+    "$REPO/src/features/blue/attack.cpp" \
+    "$REPO/src/features/blue/baseline.cpp" \
+    "$REPO/src/features/blue/blue_module.cpp" \
+    "$REPO/src/features/blue/csi.cpp" \
+    "$REPO/src/features/blue/door_census.cpp" \
+    "$REPO/src/features/blue/echo_guard.cpp" \
+    "$REPO/src/features/blue/grid_down.cpp" \
+    "$REPO/src/features/blue/locate.cpp" \
+    "$REPO/src/features/blue/outage.cpp" \
+    "$REPO/src/features/blue/sentry.cpp" \
+    "$REPO/src/features/blue/spectrum.cpp" \
+    "$REPO/src/features/blue/sweeps.cpp" \
     "$REPO/src/features/scan/fingerprints.cpp" \
     "$REPO/src/features/scan/subghz_bands.cpp" \
     "$REPO/src/features/scan/scan_module.cpp" \
+    "$REPO/src/features/camera_census.cpp" \
+    "$REPO/src/features/red/camera_census_module.cpp" \
+    "$REPO/src/features/red/selftests.cpp" \
+    "$REPO/src/features/tools/tools_module.cpp" \
+    "$REPO/src/features/tools/ctf_crypto.cpp" \
+    "$REPO/src/features/tools/ctf_hashes.cpp" \
+    "$REPO/src/features/tools/tools_storage.cpp" \
+    "$REPO/src/features/tools/tools_identity.cpp" \
+    "$REPO/src/features/tools/tools_report.cpp" \
+    "$REPO/src/features/tools/tools_files.cpp" \
+    "$REPO/src/features/tools/tools_intel.cpp" \
+    "$REPO/src/features/tools/tools_gps.cpp" \
+    "$REPO/src/features/tools/tools_mesh_bus.cpp" \
+    "$REPO/src/features/tools/tools_scripts.cpp" \
     "$OUT/liblvgl.a" -lm \
     -o "$OUT/ui_sim"
 echo "built: $OUT/ui_sim"
