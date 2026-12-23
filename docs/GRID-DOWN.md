@@ -48,6 +48,12 @@ one GPIO interrupt away from counts-per-minute, a µSv/h estimate
 log with timestamps, and threshold alarms. In the one scenario class
 where this reading decides where you travel, a $20 adapter turns the
 device into the instrument people otherwise don't own.
+**Pin reality (datasheet audit, Dec 23, 2026):** on board #1 that
+interrupt lands on **GPIO35** — the only free input line — which is
+also the CC1101 SO line, the RX5808 RSSI input, and the PN532 IRQ:
+one at a time. GPIO34–39 have no internal pull-ups, so the tube
+board's output must be push-pull or externally pulled. Full map:
+`docs/ADAPTERS.md`.
 
 ### 4. Air Watch — particulate + CO adapters
 PMS5003 (UART) particulate counts for smoke events; CO via an MQ-class
@@ -76,6 +82,28 @@ First aid, water purification/storage, shelter, radio procedure, and
 the device's own emergency checklists, rendered on-device from SD.
 Zero radio, zero battery anxiety, works in a Faraday cage if it comes
 to that.
+
+## Power budget (verified Dec 23, 2026 — datasheet audit)
+
+Real numbers, so runtime claims stay honest:
+
+- **Board draw ~115 mA typical** (ShillehTek DS-AJ001) — an
+  original-revision figure with no stated backlight/Wi-Fi/audio
+  conditions; treat it as a floor-class reference, not a budget.
+- **Supply must deliver ≥ 0.5 A** to the module (Ai-Thinker ESP32-S
+  spec; Espressif requirement) — Wi-Fi TX bursts are why; a weak
+  power bank or thin cable will brown the board out mid-scan.
+- **Chip currents** (ESP32 datasheet): modem-sleep, dual-core
+  240 MHz: 30–68 mA · light-sleep: 0.8 mA · deep-sleep (RTC timer +
+  RTC memory): 10 µA. Module-level deep-sleep minimum: 6.5 µA
+  (Ai-Thinker).
+- **Board-level caveat — the µA figures are module-only.** The
+  assembled CYD adds the CH340C, the regulator's quiescent draw, and
+  peripheral leakage, so real board sleep current will sit far above
+  6.5 µA and is **unmeasured**. No Sentry / Grid-Down runtime-hours
+  claim is valid until the bench measures the board's actual sleep
+  current; the Sentry duty cycle (wake every 2 min, scan 10 s —
+  `docs/SCAN-CORE.md`) gets its honest math then, not before.
 
 ## Explicitly cut
 - **EMP "detection"** — no sensor at this class measures it; selling the

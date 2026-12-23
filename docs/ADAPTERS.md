@@ -68,6 +68,56 @@ lights up what they unlock.
    strongest single argument for a C6 variant in the ~10-board list.
    Classic-ESP32 boards take the UART module instead.
 
+## Board #1 pin map — CYD ESP32-2432S028 (verified Dec 23, 2026)
+
+Source: ShillehTek DS-AJ001 §5.1 (V0.1 schematic) + ESP32 / ESP32-S
+datasheets, cross-checked in `docs/DATASHEET-AUDIT.md`. This is the
+budget every adapter plan on board #1 must fit — no other pins exist.
+
+**Already owned by the board (never free):**
+
+| Lines | Owner |
+|---|---|
+| GPIO14/13/12/15/2, RST=EN | Display SPI (SCK/MOSI/MISO/CS/DC) |
+| GPIO21 | Backlight gate (Q2) — it sits on P3 pin 1 but is **not** a free GPIO |
+| GPIO25/32/39/33/36 | XPT2046 touch (CLK/MOSI/MISO/CS/IRQ). GPIO36 PENIRQ has a board-fitted external 10 kΩ pull-up (R3); GPIO34–39 have **no internal** pull-ups/downs |
+| GPIO18/19/23/5 | microSD SPI (SCK/MISO/MOSI/CS) |
+| GPIO4/16/17 | RGB LED cathodes (LOW = on). GPIO17 is the one shared line an adapter may borrow (see below) |
+| GPIO26 | Speaker amplifier input (DAC2) |
+| GPIO34 | Light sensor divider (input-only, ADC1_CH6) |
+| GPIO1/3 | UART0 — CH340C USB-serial, also on the P5 header |
+
+**The whole expansion budget:**
+
+| Line | Where | Direction | Notes |
+|---|---|---|---|
+| GPIO22 | P3 / CN1 | in/out | the only fully free line |
+| GPIO27 | CN1 | in/out | board-fitted external 10 kΩ pull-up (R18) — idles high |
+| GPIO35 | P3 | **input only** | no pull-up/down; ADC1_CH7 |
+| GPIO17 | board trace | output | shared: RGB LED channel; borrowing it costs that LED colour while the adapter is fitted |
+
+**What that means, stated plainly: board #1 fits ONE bus adapter at a
+time.** Every SPI adapter below wants the same 22/27/35 lines, and the
+CC1101's chip-select is tied low (permanently selected), so no second
+SPI device may share its lines at all. The adapter shelf above is the
+product line across all boards; on board #1 the fits are alternatives,
+not a stack. Per-adapter verdicts:
+
+| Adapter | Board #1 wiring | Verdict |
+|---|---|---|
+| CC1101 | 22=SCLK, 27=SI, 35=SO, CSn tied GND, GDO unwired (RSSI polled) — as built in `src/features/scan/subghz_scan.cpp` | ✅ fits; owns 22/27/35 while fitted |
+| RX5808 (FPV) | 27=DATA, 22=CLK, 35=RSSI (analog in), 17=LE (shared LED line) — as built | ✅ fits; mutually exclusive with CC1101 (same lines); LE costs the GPIO17 LED channel while fitted |
+| PN532 | **I2C mode**: 22=SCL, 27=SDA, IRQ=35; RST not wired (reset via I2C config / power cycle) | ✅ fits; exclusive with UART adapters on 22/27 |
+| Si4732/Si4735 (Grid-Down Emergency Radio) | I2C on 22=SCL, 27=SDA | ✅ fits — and unlike the SPI fits, I2C is a true bus: it can **share** 22/27 with the PN532 (different addresses) |
+| LoRa SX1276/SX1262 | SPI on 22/27/35 **only when no other SPI adapter is fitted**; CS on GPIO17 (shared LED line); RST tied to EN/power-on reset; DIO0 **polled**, not interrupt (no input line left — the CC1101 pattern) | ⚠ fits only in this reduced form; a full CS+RST+DIO0 wiring does not exist in this budget |
+| GPS (UART) | UART2 remapped: 22=TX, 27=RX — or the P5 UART0 header (shared with the CH340C: debug/upload contention, documented) | ✅ fits; exclusive with PN532-I2C and CAN on 22/27 |
+| PMS5003 (UART, Grid-Down) | same UART pool as GPS | ✅ fits; GPS and PMS5003 cannot both use 22/27 |
+| CAN transceiver (SN65HVD230) | TWAI TX/RX on 22/27 | ✅ fits; same UART-pool contention |
+| W5500 Ethernet | SPI class: 22/27/35 + a real CS on GPIO17 | ⚠ fits only as the sole SPI adapter, with the GPIO17 cost |
+| IR TX/RX | TX on 27, RX on 35 | ✅ fits when no SPI adapter is fitted |
+| Geiger counter (Grid-Down) | pulse input on GPIO35 only; the tube board's output must be push-pull or externally pulled (no internal pull on 34–39) | ⚠ third claimant on GPIO35 (CC1101 SO / RX5808 RSSI / PN532 IRQ) — one at a time |
+| ESM daughterboard | interface pins **unassigned** in its spec | ⚠ must be budgeted from this map when designed; nothing is reserved |
+
 ## How features must be specced from now on
 
 Every feature entry in CURATED-FEATURES.md carries an implicit row here.
