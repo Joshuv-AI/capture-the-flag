@@ -54,7 +54,7 @@ Additions from the community research lane (Dec 22, full results in `ORIGINAL-CO
 ## Board compatibility — narrow, not universal (Joshua, Dec 22)
 - Do NOT chase Bruce's 60+ board support.
 - Target a short list — on the order of ~10, exact list TBD by popularity/coverage — a couple of core ESP32 boards + the most popular few others, so a majority of likely users can run it, without the maintenance burden of every board.
-- Joshua's own ESP board (his desk solo Bitcoin miner) is board #1 — must run on it first. Exact model still to confirm.
+- Board #1 is Joshua's Cheap Yellow Display (ESP32-2432S028, confirmed in hand Dec 23, 2026) — it is BOTH his development board and his main board; the firmware must run on it first. (Dec 23, 2026: Joshua removed the desk Bitcoin miner from the project entirely — it is no longer a target board and its model no longer needs confirming.)
 
 ## Konan's improvement list — ALL locked in, none optional (from Dec 22 feasibility answer, approved verbatim by Joshua)
 1. **Better UI, their weakest point** — clean LVGL touchscreen UI on CYD-class displays instead of deep clunky engineer menus.
@@ -101,4 +101,4 @@ Full reasoning: `CURATED-FEATURES.md`. The committed originals, on top of parity
 - **Parked:** ESP32-C5 5 GHz + Thread/Zigbee detection (waits on the board list), ML spoof-scoring (waits on a labeled dataset from Definition Updates).
 
 ## Status
-Spec locked Dec 22, 2026. **Build started Dec 22, 2026 at Joshua's go.** GitHub repo created Dec 22, 11:21 PM ET: **https://github.com/Joshuv-AI/capture-the-flag** (public, Joshuv-AI account; created via browser after the Muse GitHub App proved unable to create repos — 403 integration permission; Joshua completed 2FA himself). Local scaffold (PlatformIO/CYD, Blue/Red home, dual-core split, repo furniture) building in `~/workspace/esp32-firmware-project/repo/` for the first push. Still open: confirm his miner's exact board, flash/study the incumbents, build the repo-by-repo feature comparison matrix.
+Spec locked Dec 22, 2026. **Build started Dec 22, 2026 at Joshua's go.** GitHub repo created Dec 22, 11:21 PM ET: **https://github.com/Joshuv-AI/capture-the-flag** (public, Joshuv-AI account; created via browser after the Muse GitHub App proved unable to create repos — 403 integration permission; Joshua completed 2FA himself). Local scaffold (PlatformIO/CYD, Blue/Red home, dual-core split, repo furniture) building in `~/workspace/esp32-firmware-project/repo/` for the first push. Still open: flash/study the incumbents, build the repo-by-repo feature comparison matrix.
