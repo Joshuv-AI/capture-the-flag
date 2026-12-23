@@ -93,3 +93,32 @@ the complement: analog FPV drones typically broadcast **no** Remote ID at
 all — this module is how you see the ones the rules-exempt and DIY
 machines don't announce. A Blue drone alert and an FPV Watch lock on the
 same bearing corroborate each other in the feed.
+
+## Wiring on board #1 (CYD ESP32-2432S028) — pin budget, verified Dec 23, 2026
+
+Per the datasheet review (Joshua, Dec 23, 2026; datasheets in
+`~/workspace/esp32-firmware-project/datasheets/`): the CYD's spare
+GPIOs broken out on connectors are **GPIO22, GPIO27, and GPIO35
+(input-only) — only those three**. The RX5808 needs three outputs
+(DATA, CLK, LE) plus one analog input (RSSI), so the connector budget
+cannot cover it:
+
+| RX5808 line | Pin | Connector spare? |
+|---|---|---|
+| DATA | GPIO27 | yes (P3/CN1) |
+| CLK | GPIO22 | yes (P3/CN1) |
+| RSSI | GPIO35 | yes — input-only, ideal for analog RSSI |
+| LE | GPIO17 | **NO — LED-line tap required** |
+
+**LE on GPIO17 is not a connector spare.** GPIO17 is the RGB LED's
+green line; using it for LE means physically tapping that line, and
+the green LED channel is shared/unavailable while FPV Watch runs.
+LE **cannot** be re-mapped inside the 22/27/35 budget: 27 and 22 are
+DATA/CLK, and 35 is input-only while LE must be driven. This is
+recorded explicitly (per the Dec 23 reference update) rather than
+assumed: **bench verification owed** — (1) the GPIO17 LED-line tap
+works for LE and the shared-LED side effect is as expected, and
+(2) the RX5808 RSSI divider math (already owed from the original
+bench list). Pin defines live in `include/boards/cyd_2432s028.h`
+(`BOARD_FPV_RX_*`); `src/features/fpv_watch.cpp` consumes them and
+contains no pin numbers of its own.

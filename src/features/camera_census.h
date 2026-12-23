@@ -122,6 +122,12 @@ bool parse_rtsp_response(const std::string &raw, RtspResponse &out);
 std::string build_onvif_get_device_information();
 std::string build_onvif_get_profiles();
 std::string build_onvif_get_stream_uri(const std::string &profile_token);
+std::string build_onvif_get_system_datetime();
+
+// Parse a GetSystemDateAndTimeResponse UTCDateTime into a Unix epoch
+// (UTC). False when absent/unparseable. Used by the clock-skew posture
+// check (skew > 60 s vs. device time is a Minor FAIL).
+bool parse_onvif_system_datetime(const std::string &xml, int64_t &epoch_out);
 
 struct OnvifDeviceInfo {
     std::string manufacturer;

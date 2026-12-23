@@ -258,6 +258,47 @@ std::string build_onvif_get_stream_uri(const std::string &profile_token) {
         profile_token + "</trt:ProfileToken></trt:GetStreamUri>");
 }
 
+std::string build_onvif_get_system_datetime() {
+    return soap_wrap("<tds:GetSystemDateAndTime/>");
+}
+
+bool parse_onvif_system_datetime(const std::string &xml, int64_t &epoch_out) {
+    if (xml.find("GetSystemDateAndTimeResponse") == std::string::npos) return false;
+    auto utc = xml.find("UTCDateTime");
+    if (utc == std::string::npos) return false;
+    const std::string part = xml.substr(utc);
+    std::string ys, mos, ds, hs, mis, ss;
+    if (!element_text(part, "Year", ys) || !element_text(part, "Month", mos) ||
+        !element_text(part, "Day", ds) || !element_text(part, "Hour", hs) ||
+        !element_text(part, "Minute", mis) || !element_text(part, "Second", ss))
+        return false;
+    auto num = [](const std::string &s, long &v) {
+        if (s.empty() || s.size() > 5) return false;
+        v = 0;
+        for (char ch : s) {
+            if (ch < '0' || ch > '9') return false;
+            v = v * 10 + (ch - '0');
+        }
+        return true;
+    };
+    long y, mo, d, h, mi, se;
+    if (!num(ys, y) || !num(mos, mo) || !num(ds, d) || !num(hs, h) ||
+        !num(mis, mi) || !num(ss, se))
+        return false;
+    if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59 || se > 60)
+        return false;
+    // Days-from-civil (Howard Hinnant's algorithm), proleptic Gregorian.
+    long yy = y - (mo <= 2 ? 1 : 0);
+    long era = (yy >= 0 ? yy : yy - 399) / 400;
+    long yoe = yy - era * 400;
+    long mp = (mo + 9) % 12;
+    long doy = (153 * mp + 2) / 5 + d - 1;
+    long doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    int64_t days = static_cast<int64_t>(era) * 146097 + doe - 719468;
+    epoch_out = days * 86400 + h * 3600 + mi * 60 + se;
+    return true;
+}
+
 bool parse_onvif_device_information(const std::string &xml, OnvifDeviceInfo &out) {
     out = OnvifDeviceInfo{};
     if (xml.find("GetDeviceInformationResponse") == std::string::npos) return false;

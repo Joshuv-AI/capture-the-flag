@@ -471,17 +471,16 @@ void phase_a() {
     check(tap_labelled(lv_scr_act(), "RED TEAM"), "A18 home RED TEAM button tappable");
     check(screen_id() == "red", "A19 red grid loads");
 
-    // Red grid census: 6 tiles with BOARD_HAS_FPV_RX=1 (Lane 5 removed
-    // the "Parity tools" tile — M80 dispositioned meta, no home;
-    // Lane 3's working Camera Census tile coexists with the core
-    // planned one until Lane 5 removes the kCoreTiles line — the
-    // count drops back to 5 then).
+    // Red grid census: 5 tiles with BOARD_HAS_FPV_RX=1 (Lane 5 removed
+    // the "Parity tools" tile — M80 dispositioned meta, no home — and
+    // the core planned Camera Census tile once Lane 3's working tile
+    // landed in its own module).
     act = lv_scr_act();
     lv_obj_t *atm_tile = find_clickable(act, "ATM Wall");
     check(atm_tile != nullptr, "A20 red ATM Wall tile exists");
     lv_obj_t *rgrid = atm_tile ? lv_obj_get_parent(atm_tile) : nullptr;
-    check(rgrid != nullptr && lv_obj_get_child_cnt(rgrid) == 6,
-          "A21 red grid has 6 tiles");
+    check(rgrid != nullptr && lv_obj_get_child_cnt(rgrid) == 5,
+          "A21 red grid has 5 tiles");
 
     // Planned Red tiles inert (Camera Census left this list when
     // Lane 3's working tile landed; see A58+ below).

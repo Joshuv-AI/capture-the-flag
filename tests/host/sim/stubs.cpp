@@ -134,3 +134,79 @@ std::size_t fpv_watch_snapshot(FpvLock *out, std::size_t max_out) {
     }
     return n;
 }
+
+// ---------------------------------------------------------------- camera census
+#include "features/red/camera_net.h"
+
+namespace {
+int g_cam_mode = 1;
+int g_cam_census_starts = 0;
+int g_cam_posture_starts = 0;
+int g_cam_creds_starts = 0;
+CameraNetState g_cam_state = CameraNetState::kIdle;
+std::vector<CensusCamera> g_cam_cameras;
+PostureInput g_cam_posture;
+OnvifDeviceInfo g_cam_info;
+CheckOutcome g_cam_creds = CheckOutcome::kNotChecked;
+
+CensusCamera fake_cam(const char *name, const char *ip, const char *uuid) {
+    CensusCamera c;
+    c.device.xaddr = std::string("http://") + ip + "/onvif/device_service";
+    c.device.name = name;
+    c.device.hardware = "IPC-9";
+    c.device.endpoint_uuid = uuid;
+    c.ips.push_back(ip);
+    c.announcements = 2;
+    return c;
+}
+} // namespace
+
+void sim_camera_set_mode(int mode) { g_cam_mode = mode; }
+int sim_camera_census_starts() { return g_cam_census_starts; }
+int sim_camera_posture_starts() { return g_cam_posture_starts; }
+int sim_camera_creds_starts() { return g_cam_creds_starts; }
+
+void camera_net_start_census() {
+    ++g_cam_census_starts;
+    g_cam_cameras.clear();
+    if (g_cam_mode == 1) {
+        g_cam_cameras.push_back(fake_cam("Porch Cam", "192.168.1.64", "urn:uuid:cam-1"));
+        g_cam_cameras.push_back(fake_cam("Door Cam", "192.168.1.70", "urn:uuid:cam-2"));
+    }
+    g_cam_state = CameraNetState::kDone;
+}
+
+CameraNetState camera_net_state() { return g_cam_state; }
+
+std::vector<CensusCamera> camera_net_cameras() { return g_cam_cameras; }
+
+bool camera_net_start_posture(std::size_t idx) {
+    if (idx >= g_cam_cameras.size()) return false;
+    ++g_cam_posture_starts;
+    g_cam_posture = PostureInput{};
+    auto set = [&](PostureCheck c, CheckOutcome o) {
+        g_cam_posture.outcome[static_cast<std::size_t>(c)] = o;
+    };
+    set(PostureCheck::kUnauthRtsp, CheckOutcome::kFail);       // Critical
+    set(PostureCheck::kOnvifAnon, CheckOutcome::kPass);
+    set(PostureCheck::kUpnpExposure, CheckOutcome::kPass);
+    set(PostureCheck::kUnauthDeviceInfo, CheckOutcome::kPass);
+    set(PostureCheck::kClockSkew, CheckOutcome::kPass);
+    // kDefaultCreds / kStaleFirmware / kCloudRelay stay NOT CHECKED.
+    g_cam_info = OnvifDeviceInfo{};
+    g_cam_state = CameraNetState::kDone;
+    return true;
+}
+
+PostureInput camera_net_posture_input() { return g_cam_posture; }
+OnvifDeviceInfo camera_net_posture_info() { return g_cam_info; }
+
+bool camera_net_start_creds(std::size_t idx) {
+    if (idx >= g_cam_cameras.size()) return false;
+    ++g_cam_creds_starts;
+    g_cam_creds = CheckOutcome::kPass;  // scripted: all defaults refused
+    g_cam_state = CameraNetState::kDone;
+    return true;
+}
+
+CheckOutcome camera_net_creds_outcome() { return g_cam_creds; }

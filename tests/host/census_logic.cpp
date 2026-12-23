@@ -186,6 +186,19 @@ int main() {
                "partial suffix in display form");
         expect(g.not_checked == 1, "not-checked count");
     }
+    // ---- ONVIF system datetime (clock-skew check input)
+    {
+        const char *dt =
+            "<tds:GetSystemDateAndTimeResponse><tds:SystemDateAndTime>"
+            "<tt:UTCDateTime><tt:Time><tt:Hour>0</tt:Hour><tt:Minute>0</tt:Minute>"
+            "<tt:Second>0</tt:Second></tt:Time><tt:Date><tt:Year>1970</tt:Year>"
+            "<tt:Month>1</tt:Month><tt:Day>2</tt:Day></tt:Date></tt:UTCDateTime>"
+            "</tds:SystemDateAndTime></tds:GetSystemDateAndTimeResponse>";
+        int64_t epoch = -1;
+        expect(parse_onvif_system_datetime(dt, epoch), "datetime parses");
+        expect(epoch == 86400, "1970-01-02T00:00:00Z == 86400");
+        expect(!parse_onvif_system_datetime("<x/>", epoch), "no datetime rejected");
+    }
     // ---- firmware versions behind
     {
         std::vector<std::string> pack = {"5.4.0", "5.4.3", "5.5.0", "5.5.1"};

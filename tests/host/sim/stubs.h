@@ -21,3 +21,13 @@ long sim_feed_emitted();
 void sim_fpv_set_mode(int mode);
 int sim_fpv_start_calls();
 int sim_fpv_stop_calls();
+
+// --- fake camera census runner (Lane 3) ---
+// mode 0: census finds no cameras     mode 1: census finds 2 cameras
+// Posture for camera 0 is scripted to the rubric: unauthenticated RTSP
+// FAIL (Critical), everything else PASS or NOT CHECKED -> grade D,
+// partial until the scripted creds run (PASS) folds in.
+void sim_camera_set_mode(int mode);
+int sim_camera_census_starts();
+int sim_camera_posture_starts();
+int sim_camera_creds_starts();
