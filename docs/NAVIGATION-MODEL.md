@@ -5,10 +5,10 @@
 lives in the parity matrix; the device surface stays small; complexity is
 hidden under combined flows, never deleted and never dumped in menus.*
 
-**Designed against the real inventory:** `PARITY-MATRIX.md` (117 rows,
-M1–M117) + `PARITY-ENUMERATION.md` (507 further upstream-named features,
-pending the matrix amendment pass that folds them in as M118+) =
-**624 features**. Plus `CURATED-FEATURES.md` (the originals and the locked
+**Designed against the real inventory:** `PARITY-MATRIX.md` — 117 rows
+(M1–M117) plus the 507 enumeration features folded in by the amendment
+pass as M118–M624 = **624 features**, every one assigned a home in
+`NAVIGATION-ASSIGNMENTS.md` (see §12). Plus `CURATED-FEATURES.md` (the originals and the locked
 suites) and design screens 1–28 in `docs/screens/`.
 
 **Device reality:** 240×320 portrait, resistive touch, LVGL, CYD-class.
@@ -86,12 +86,16 @@ Applied in order. The first rule that decides, decides.
    devices act on the world → Red toolkits. UART/I2C/SPI/JTAG terminals and
    listen-only CAN plug into the user's own gear by wire → Tools.
 6. **Reference material homes in Tools → Intel Library.** Libraries the user
-   *consults* (ATM Malware Wall, SATCOM Tracker, NTLMv2 cracker, EW intel,
-   OUI vendor database) are read, not executed. **This relocates the ATM
-   Malware Wall from its scaffold Red tile to Tools → Intel Library** —
-   the scaffold placement predates this model; SATCOM/NTLMv2/EW intel were
-   already assigned to Tools by the matrix (M66, M67, M51), and one intel
-   home beats two.
+   *consults* (SATCOM Tracker, NTLMv2 cracker, EW intel, OUI vendor
+   database) are read, not executed — SATCOM/NTLMv2/EW intel were already
+   assigned to Tools by the matrix (M66, M67, M51), and one intel home
+   beats two. **Named exception — the ATM Malware Wall (M30) stays on
+   Red** (Joshua's direct decision, Dec 23, 2026, overruling this model's
+   original relocation of the Wall to Tools): it shipped as a working Red
+   tile and Joshua wants it there. The appendix homes it as a Red Tile in
+   LAN & Network (the closest Red fit; no Red category is an intel home).
+   The rule stands for every other intel library; the Wall is the
+   exception, recorded here so the exception is a decision, not a drift.
 7. **Locked suites keep their hub.** Grid-Down (M38), Echo Guard (M46),
    Camera Census (M31), and Door Census (M54) are single category entries;
    their members are rows/steps inside the hub screen, never separate
@@ -148,7 +152,7 @@ not a per-feature decision.
 | R1 | **Wi-Fi Attacks** | Break, clone, or flood Wi-Fi | Deauth flow (M104 + target/flood/station variants) · Evil Portal (M101, incl. template library + HTML picker as flow-steps) · Evil Twin / Karma (M81, probe-driven twin variants) · Beacon Spam flow (list / random / Rickroll / AP-clone / probe-flood variants — rule 4) · WEP/WPA3 attack set (M84) · Named single attacks as one **More Attacks** flow (Bad Message, Association Sleep, Channel Switch, Quiet Time, CSA) |
 | R2 | **Capture** | Record handshakes & traffic for offline work | Handshake/PMKID capture (M91) · Auto-Mode handshake capture (M106) · PCAP packet monitor (M90) · Wireshark-over-serial live capture (M99) · Capture-to-file family (per-frame metadata, HCCAPX export — flow options under the Silent-Failure/Verified-Write rule, M111) |
 | R3 | **Bluetooth Attacks** | Flood, spoof, or fuzz BLE | BLE Spam flow (§3 rule 4 — the execution suite, convergent class 1) · Spoof & Clone flow (BLE clone/iBeacon emit, BLE spoofer, FindMy advertiser M87) · GATT Attacks (honeypot clone M70, SkeletonKey fuzzing M71, GATT explorer-as-attack-surface) · BLE Flood/Karma |
-| R4 | **LAN & Network** | Map and hijack the joined network | LAN Recon flow (§7: ping/ARP/port/service scans, host scan, mDNS/NetBIOS/SNMP enumeration, banner grab) · Pocket Shodan (M35) · Hijack Chain flow (§7: DHCP starvation, rogue DHCP, DNS switch, ARP spoof/poison, NetCut, MAC flooding — one chained flow, staged) · Responder & Poison (M82, SSDP/WPAD/autodiscover poisoners) · SMB Explorer (M83) · Tunnels & Clients (reverse TCP tunnel, SSH/Telnet/TCP clients, SOCKS proxy, WireGuard) |
+| R4 | **LAN & Network** | Map and hijack the joined network | LAN Recon flow (§7: ping/ARP/port/service scans, host scan, mDNS/NetBIOS/SNMP enumeration, banner grab) · Pocket Shodan (M35) · Hijack Chain flow (§7: DHCP starvation, rogue DHCP, DNS switch, ARP spoof/poison, NetCut, MAC flooding — one chained flow, staged) · Responder & Poison (M82, SSDP/WPAD/autodiscover poisoners) · SMB Explorer (M83) · Tunnels & Clients (reverse TCP tunnel, SSH/Telnet/TCP clients, SOCKS proxy, WireGuard) · ATM Malware Wall (M30 — Joshua-directed exception to §3 rule 6: the Wall stays on Red) |
 | R5 | **Cameras** | Enumerate and test cameras | Camera Census (M31) → Posture Check (M32) → Blind Spot Test (M33, flow-step) · NVR/DVR Audit (M34) · camera detail surfaces (screens 19, 23) |
 | R6 | **RF Toolkit** | Sub-GHz, ESB, and the FPV bands | Sub-GHz Capture & Replay (M105, incl. protocol decoders, brute-force family, `.sub` library) · FPV Watch (M37 — passive; homed Red by Joshua's lock, cross-linked from B3) · ESB & MouseJack flow (ESB sniff/replay, MouseJack scan/inject) · NRF24 spectrum (M89) · RF jamming family — **detection homes in B3 (M21); transmission variants are matrix rows whose disposition the amendment pass must settle — this model gives them no tile until it does** |
 | R7 | **NFC & RFID** | Read, clone, emulate cards & tags | The full modality as one toolkit with mode flows (§7): Read · Clone · Dump · Decode · Erase · Emulate · NDEF write · dictionary/hardnested recovery · Chameleon/Chameleon Ultra control · Flipper `.nfc` import/export |
@@ -166,7 +170,7 @@ between them (§8.5).
 |---|---|---|
 | T1 | **Bus & Wired** | Wired bus tools (M102: UART/I2C/SPI/JTAG terminals + scanners, multimeter) · Car Mode (M61, listen-only CAN; KARR verdict M93 renders in its detail view) · USB vetting / BadUSB Hunter (M69, S3-gated) · BadUSB/ducky execution (M103, S3-gated — radiated-at-targets exception: it is a *wired* attack, but its job is executing payloads on a target machine; homed here with the wired tools it physically resembles, cross-linked from R3) |
 | T2 | **Files & Data** | File manager + WebUI (convergent class 9: on-device SD/LittleFS managers, WebUI with filesystem + remote command relay) · SD file browser · Direct Upload (WiGLE/service upload of wardrive files) · Recon Desktop Tool (host-side) · screen mirroring / USB SD passthrough (host-side) |
-| T3 | **Intel Library** | ATM Malware Wall (M30 — relocated, §3 rule 6) · SATCOM Tracker (M66) · NTLMv2 cracker (M67) · EW intel entries (M51) · OUI vendor database (browsable cards behind M108's identification engine) · WiFi Dead Drop (M68 — a deployable, homed here as a plant-and-retrieve utility) |
+| T3 | **Intel Library** | SATCOM Tracker (M66) · NTLMv2 cracker (M67) · EW intel entries (M51) · OUI vendor database (browsable cards behind M108's identification engine) · WiFi Dead Drop (M68 — a deployable, homed here as a plant-and-retrieve utility) · (ATM Malware Wall is NOT here — it stays on Red by Joshua's exception, §3 rule 6) |
 | T4 | **Mesh & Comms** | Meshtastic client (M65) · MeshCore stack (convergent class 12 — a *protocol*, distinct from Meshtastic; the two are flows side by side, never merged into one entry) · EvilChatMesh (M88) · ESP-NOW transfer (send/receive files + commands) · GhostLink companion bridge · LoRa chat view (node list, map, chat, packet log) |
 | T5 | **Scripts & Apps** | Scripting runtimes (convergent class 10: JavaScript interpreter, GhostScript/Lua, Bus Pirate-style bytecode, Python-over-serial — one **Scripts** flow, runtime picker inside) · app/plugin system (SD apps, plugin SDK, app store) · Apps & Extras (emulator, draw, utilities bundle: flashlight/stopwatch/dice/morse/calculator/screen test) |
 | T6 | **GPS & Maps** | GPS Data / live fix (enumeration) · NMEA Stream · GPS POI · wardrive geofences · offline map tile cache (MBTiles) · operator/pilot location tracking (mesh-mapper family) |
@@ -370,8 +374,8 @@ changes. It is a method, not a hand-wave:
    plus, until the amendment lands, every NEW-row name from
    `PARITY-ENUMERATION.md`. This is the denominator. (624 today.)
 2. **Build the assignment table.** The taxonomy sections (§4–§7) are the
-   human-readable form; the checkable form is a flat list, kept as an
-   appendix table in this file's repo copy when the amendment lands:
+   human-readable form; the checkable form is a flat list, kept as the
+   appendix file `docs/NAVIGATION-ASSIGNMENTS.md`:
    `ID | name | side | category | home-type | parent (if flow-step)`.
    Every taxonomy member flow named in §4–§7 must appear in it.
 3. **Reconcile counts.** `assignments == denominator`, checked three ways:
@@ -395,14 +399,27 @@ changes. It is a method, not a hand-wave:
    assignment fails step 3(a) by construction. The check is therefore
    self-enforcing: the matrix cannot grow past the model unnoticed.
 
-**Current state of the check (Dec 23, 2026, stated honestly):** the
-taxonomy and rules above are complete and every matrix row M1–M117 plus
-every convergent class is placed by §4–§7; the flat assignment appendix
-(step 2) is **not yet written** — it lands with the matrix amendment pass
-that folds the 507 enumeration features in as M118+, at which point steps
-3–5 run for the first time over the full 624. Until then, per-feature
-placement of the 507 rests on the §3 rules + §7 spot assignments, and
-this section says so rather than claiming a verification that has not run.
+**State of the check (Dec 23, 2026 — the self-check HAS now run):** the
+matrix amendment pass folded the 507 in as M118–M624, the flat assignment
+appendix (step 2) is written as `docs/NAVIGATION-ASSIGNMENTS.md`, and the
+mechanical reconciliation (steps 1–4) ran over the full inventory.
+Headline numbers: **624 matrix rows − 243 deduped (each inheriting its
+winner's home) = 381 live features, each assigned exactly once** — 102
+Tiles · 199 Flow-steps · 19 Detail elements · 23 Settings entries · 27
+Platform · 7 cut-with-reason (no home by decision) · **4 UNPLACED and
+flagged, not force-placed: M53** (ESM Daughterboard — a hardware
+artifact, no software home exists), **M80** (the parity-union meta-row;
+its only candidate home is the §11-banned "Parity tools" tile), **M254**
+(Megalodon — upstream documents nothing about its function, so rule 1
+cannot be applied), **M442** (IMSI Catcher — no cellular category exists;
+placing it needs a rule-11 taxonomy amendment). Per-category Tile counts
+all respect the §9 cap of ≤24 (largest: Tools → Files & Data, 13) — **no
+sub-flow split is required**. The 12 convergent classes of §7 spot-check
+12/12 in their specified homes. Full counts and the unplaceable
+conflicts: `docs/NAVIGATION-ASSIGNMENTS.md`, Reconciliation section.
+Still owed: step 5 (the random 10-flow-step design sampling) is a manual
+step and has not been run; this record claims the mechanical
+reconciliation only.
 
 ---
 
@@ -412,8 +429,8 @@ this section says so rather than claiming a verification that has not run.
   unsettled; no tile is promised here.
 - Board list (~10 boards, TBD): category structure is board-independent,
   but which gated tags appear depends on it.
-- Whether the ATM Wall relocation (§3 rule 6) also moves its *data pack*
-  plumbing — a build decision, not a navigation one.
+- The ATM Wall's *data pack* plumbing (the Wall itself stays on Red per
+  the §3 rule 6 exception) — a build decision, not a navigation one.
 - Visual design of the category grids beyond the screens already drawn;
   screens for Tools and Settings categories do not exist yet and are owed
   (M57's gap: no Settings screen has ever been designed).
