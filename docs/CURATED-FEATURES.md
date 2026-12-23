@@ -51,6 +51,13 @@ DRFM (Digital Radio Frequency Memory) is the military technique: capture a radar
 - **Signal Integrity score:** every device detail view gains a live-vs-replayed judgment from those heuristics, in the same plain language as the posture grades.
 - **EW intel entries** in the definition packs: DRFM and ECCM (frequency agility, PRI jitter, sidelobe blanking) explained at the concept level in the intel library, so the user learns the real discipline, not a toy version of it.
 
+## Door Census & Posture (LOCKED Dec 23, 2026 at Joshua's direction; pair rule applied at birth)
+Doors are the physical-security perimeter, and smart doors announce themselves constantly. Design: repo `docs/DOOR-CENSUS.md`.
+- **Blue — Door Census:** detect and classify every electronic door device in range — smart deadbolts (Eufy, August, Yale, Schlage, Kwikset), video doorbells (Ring, Eufy, Nest, Blink), garage openers (sub-GHz fob + Wi-Fi/MyQ), RFID hotel/access doors (PN532), maglock/access-control panels, gate openers, car keyless entry (detection only). Sources: BLE advertisements and GATT service fingerprints, Wi-Fi/mDNS/SSDP, Zigbee/Z-Wave with adapters, sub-GHz with CC1101. Output per door: type, make/model where the signals honestly support it, radios, identifiers, first/last seen.
+- **Blue — Door Posture:** per-door verdicts in plain language — link encrypted?, authentication demanded?, static-code fob?, firmware current?, known-vuln verdicts from the definition packs (the HaleHound-pattern passive verdict, applied to doors).
+- **Red pair — Threshold Lab (self-test only):** against the user's *own inventoried* doors, behind hold-to-confirm: unauthenticated-surface probes — connection attempts the device *should refuse*. A pass is a refusal, logged as evidence. This validates the posture grade the way Blind Spot Test validates cameras.
+- **Explicitly not in this feature, by design:** no unlock/open commands, no stream-killing, no credential attacks against locks or doorbells — ours or anyone's. Detection, classification, posture, and refusal-testing are the product. Joshua's own units (Ring doorbell, Eufy lock) are the first test fixtures for the census and posture sides.
+
 ## INCLUDE — Platform (serves both teams, and the product itself)
 10. **Definition Updates.** Fingerprint database ships separately from firmware — signed, versioned, updated over Wi-Fi/USB without reflashing; community-contributed signatures reviewed and pushed to everyone. This is the adoption engine.
 11. **Signed, plain-language reporting.** Ed25519-signed tamper-evident detection logs (contract-grade evidence) + a companion export that explains findings in plain words with GPS tags and map-ready files (CSV/KML). Incumbents hand you a raw text file.
