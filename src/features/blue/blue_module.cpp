@@ -98,7 +98,7 @@ void fmt_observe(char *b, std::size_t n) {
 void fmt_ble_observe(char *b, std::size_t n) {
     BleObserveStats s{};
     ble_observe_stats(s);
-    ble_observe_summary(b, n, s);
+    ble_observe_summary(b, n, s, lv_tick_get());
 }
 void fmt_hunt(char *b, std::size_t n) { hunt_summary(b, n); }
 void fmt_pentest(char *b, std::size_t n) { pentest_summary(b, n); }

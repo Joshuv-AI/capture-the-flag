@@ -87,8 +87,11 @@ void observe_temp_sample();
 // the M134 analyzer rates computed here from advert arrivals.
 struct BleObserveStats;
 void observe_ble_arrival(uint32_t now_ms);  // one BLE advert arrival
+// M134 Bluetooth Analyzer rate: adverts/minute over the trailing
+// 10 s arrival window, evaluated at now_ms.
+uint32_t ble_advert_rate_per_min(uint32_t now_ms);
 void ble_observe_summary(char *buf, std::size_t n,
-                         const BleObserveStats &stats);
+                         const BleObserveStats &stats, uint32_t now_ms);
 
 // ---- M193 AP Info (own-link detail) ----
 void apinfo_set(const ScanResult &ap, const char *security,

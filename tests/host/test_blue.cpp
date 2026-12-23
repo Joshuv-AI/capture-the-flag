@@ -499,7 +499,10 @@ int main() {
         bs.last_ibeacon_major = 1000;
         bs.last_ibeacon_minor = 1;
         char bsum[512];
-        ble_observe_summary(bsum, sizeof(bsum), bs);
+        for (int i = 0; i < 10; ++i) observe_ble_arrival(1000 + i * 100);
+        CHECK(ble_advert_rate_per_min(2000) == 60,
+              "ble observe: analyzer rate from arrival window (M134)");
+        ble_observe_summary(bsum, sizeof(bsum), bs, 2000);
         CHECK(std::strstr(bsum, "major 1000 minor 1") != nullptr,
               "ble observe: iBeacon info rendered (M135/M139)");
         CHECK(std::strstr(bsum, "Classified: 5") != nullptr,

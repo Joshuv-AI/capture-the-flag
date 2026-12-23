@@ -164,19 +164,27 @@ void observe_ble_arrival(uint32_t now_ms) {
     g_ble_arrivals[g_ble_arr_head++ % 32] = now_ms;
 }
 
+uint32_t ble_advert_rate_per_min(uint32_t now_ms) {
+    uint32_t in_window = 0;
+    for (uint32_t t : g_ble_arrivals)
+        if (t != 0 && now_ms - t < 10000) ++in_window;
+    return in_window * 6;  // 10 s window scaled to a minute
+}
+
 void ble_observe_summary(char *buf, std::size_t n,
-                         const BleObserveStats &s) {
+                         const BleObserveStats &s, uint32_t now_ms) {
     std::snprintf(buf, n,
                   "BLE Observe\nAdverts: %u  Devices: %u\n"
                   "Classified: %u (bledetect)\n"
                   "iBeacon: %u seen\nLast: major %u minor %u\n"
-                  "Analyzer: live advert rate\non the Bluetooth Analyzer row",
+                  "Analyzer: %u adv/min",
                   static_cast<unsigned>(s.adverts_seen),
                   static_cast<unsigned>(s.distinct_devices),
                   static_cast<unsigned>(s.classified),
                   static_cast<unsigned>(s.ibeacon_seen),
                   static_cast<unsigned>(s.last_ibeacon_major),
-                  static_cast<unsigned>(s.last_ibeacon_minor));
+                  static_cast<unsigned>(s.last_ibeacon_minor),
+                  static_cast<unsigned>(ble_advert_rate_per_min(now_ms)));
 }
 
 void apinfo_set(const ScanResult &ap, const char *security,
