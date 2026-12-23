@@ -1,6 +1,9 @@
 # FPV Watch — passive FPV downlink detection (Red Team)
 
-**Status: locked feature (Dec 23, 2026), design phase.** Reference product:
+**Status: locked feature (Dec 23, 2026). Driver + sweep + UI built the
+same night** (module treated as acquired at Joshua's direction — $12 part)
+and compile-verified; bench verification against a live VTX is still owed
+and is labeled as such wherever it matters. Reference product:
 ZARUBA A3 portable passive RF monitoring device ($1,499, zaruba-store.com) —
 a tri-band (1.3 / 3.3 / 5.8 GHz) analog-FPV scanner that alerts on drone
 video downlinks and displays the feed when the signal is strong. Fully
@@ -10,8 +13,10 @@ passive: it only listens.
 
 - **Passive-only posture.** No transmission, nothing to detect, no
   interference. We keep this exactly.
-- **Sweep cadence:** full sweep every 4–8 s. Our target: a full 5.8 GHz
-  VTX grid sweep in ~2–4 s (48 channels, RSSI dwell per channel).
+- **Sweep cadence:** full sweep every 4–8 s. Ours: the full 40-channel
+  5.8 GHz VTX grid in ~1.3 s (30 ms dwell per channel) plus a short gap —
+  faster than the reference product, because the grid is smaller than a
+  blind spectrum sweep.
 - **Confirmation over beeps:** the A3 shows the video. Our v1 confirms
   differently — channel-grid match + RSSI trend + sync signature — and
   says so honestly (see Video below).
