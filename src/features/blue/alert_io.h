@@ -37,7 +37,7 @@ enum BlueToneKind : uint8_t {
     TONE_LOCATE_BEEP,
 };
 
-struct LedPattern {
+struct LedPattern {  // legacy alert_io table type (the LED service pattern enum is LedPatternKind)
     uint8_t r, g, b;
     uint16_t period_ms;  // 0 = steady
     uint8_t duty_pct;    // on-time within the period
