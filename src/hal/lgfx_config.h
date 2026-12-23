@@ -1,8 +1,12 @@
 #pragma once
 
 // LovyanGFX device definition for board #1 (CYD ESP32-2432S028):
-// ILI9341 panel + XPT2046 touch on shared SPI. When the next board lands,
-// it gets its own config selected by its BOARD_* macro — HAL code below
+// panel + XPT2046 touch on shared SPI. The panel controller is
+// selectable via BOARD_DISPLAY_CONTROLLER in
+// include/boards/cyd_2432s028.h: ST7789 (two-USB revision — board #1,
+// the default; ILI9341 settings show inverted colours on it) or
+// ILI9341 (original single-USB revision). When the next board lands, it
+// gets its own config selected by its BOARD_* macro — HAL code below
 // this file only talks to the LGFX_Device interface.
 
 #include <LovyanGFX.hpp>
@@ -12,7 +16,11 @@
 #if defined(BOARD_CYD_2432S028)
 
 class LGFX : public lgfx::LGFX_Device {
+#if BOARD_DISPLAY_CONTROLLER == BOARD_DISPLAY_CONTROLLER_ST7789
+    lgfx::Panel_ST7789 _panel;
+#else
     lgfx::Panel_ILI9341 _panel;
+#endif
     lgfx::Bus_SPI _bus;
     lgfx::Light_PWM _light;
     lgfx::Touch_XPT2046 _touch;
@@ -47,10 +55,22 @@ public:
             cfg.offset_x = 0;
             cfg.offset_y = 0;
             cfg.offset_rotation = 0;
+#if BOARD_DISPLAY_CONTROLLER == BOARD_DISPLAY_CONTROLLER_ST7789
+            // ST7789 (two-USB revision): the panel needs colour
+            // inversion on — with it off (the ILI9341 setting) colours
+            // render inverted. Dummy read length is the ST7789 panel
+            // default in LovyanGFX. Offsets stay 0/0: this is the same
+            // native 240x320 portrait glass, only the controller differs.
+            cfg.dummy_read_pixel = 16;
+            cfg.dummy_read_bits = 1;
+            cfg.readable = true;
+            cfg.invert = true;
+#else
             cfg.dummy_read_pixel = 8;
             cfg.dummy_read_bits = 1;
             cfg.readable = true;
             cfg.invert = false;
+#endif
             cfg.rgb_order = false;
             cfg.dlen_16bit = false;
             cfg.bus_shared = true;
