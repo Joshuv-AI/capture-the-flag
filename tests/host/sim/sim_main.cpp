@@ -1383,6 +1383,58 @@ void phase_a() {
                    "A246 M518 Touch Calibrate action states the bench-only truth (no fake on-screen run)");
         check_info("About & Board", "IR LED Test", "not faked on screen", nullptr,
                    "A247 M610 IR LED Test action states the bench-only truth (no fake pulse)");
+
+    // ---- Lane 4 residuals: new Tools tiles + screens ----
+    {
+        lv_scr_load(feature_screen("tools_grid"));
+        pump(50);
+        check(subtree_has_label(lv_scr_act(), "Car Mode", true), "A228 tools grid carries Car Mode tile");
+        // NOTE: tapping a tile on the shell tools grid is NOT the
+        // exercised path for A229-A231: the shell grid uses
+        // LV_LAYOUT_GRID and make_tile never assigns grid cells, so
+        // every registry tile stacks in cell (0,0) and only the
+        // topmost receives taps (found by this lane, Dec 23, 2026;
+        // fix belongs to shell/core - flex layout like Blue/Red, or
+        // grid-cell assignment in make_tile). The working user path
+        // is the hub: Tools Hub -> More Tools -> Car Mode.
+        lv_scr_load(hub);
+        pump(50);
+        check(tap_labelled(lv_scr_act(), "More Tools"), "A229 hub More Tools tappable");
+        pump(50);
+        check(tap_labelled(lv_scr_act(), "Car Mode"), "A229b More Tools Car Mode tappable");
+        pump(50);
+        check(lv_scr_act() == feature_screen("tools_car"), "A230 Car Mode entry reaches car screen");
+        check(subtree_has_label(lv_scr_act(), "KARR:", true), "A231 car screen shows KARR verdict (M93)");
+        check(tap_labelled(lv_scr_act(), "Back"), "A232 car Back tappable");
+        check(lv_scr_act() == hub, "A233 car back returns to hub");
+        struct { const char *id; const char *text; const char *name; } kWalk[] = {
+            {"tools_hunter", "DANGEROUS", "A234 hunter screen verdict (M69)"},
+            {"tools_hunter", "dry-run parsed 3", "A235 hunter screen ducky dry-run (M103)"},
+            {"tools_printer", "unauthenticated print jobs", "A236 printer risk flags (M98)"},
+            {"tools_serial", "Headless Mode (M186)", "A237 serial screen headless (M186)"},
+            {"tools_serial", "Flipper companion (M184)", "A238 serial screen flipper (M184)"},
+            {"tools_clock", "1:05:09 PM", "A239 clock 12h face (M258)"},
+            {"tools_draw", "bbox 80x60", "A240 draw canvas model (M189)"},
+            {"tools_meshx", "MeshCore (M386-M389)", "A241 meshx screen meshcore (M386)"},
+            {"tools_meshx", "GhostLink (M377)", "A242 meshx screen ghostlink (M377)"},
+            {"tools_webui", "WebUI (M253)", "A243 webui serving layer (M253)"},
+            {"tools_ghostchi", "Ghostchi greets", "A244 ghostchi visitor greet (M365/M474)"},
+            {"tools_bundle", "morse SOS", "A245 bundle utilities (M613)"},
+            {"tools_apps", "manifest parse ok", "A246 apps manifest (M247/M359/M361)"},
+            {"tools_apps", "runtime not installed", "A247 apps screen JS engine honesty (M246)"},
+            {"tools_maps", "recurring_across_locations", "A248 maps recurrence label (M573)"},
+            {"tools_maps", "Direct Upload (M172)", "A249 maps screen direct upload (M172)"},
+            {"tools_media", "LLM Chat Stream (M427)", "A250 media screen LLM honesty (M427)"},
+            {"tools_media", "ESPARGOS WebSDR (M533)", "A251 media screen ESPARGOS gate (M533)"},
+        };
+        for (const auto &w : kWalk) {
+            lv_obj_t *scr = feature_screen(w.id);
+            check(scr != nullptr, w.name);
+            if (scr == nullptr) continue;
+            lv_scr_load(scr);
+            pump(30);
+            check(subtree_has_label(lv_scr_act(), w.text, true), w.name);
+        }
         lv_scr_load(feature_screen("home"));
         pump(50);
     }

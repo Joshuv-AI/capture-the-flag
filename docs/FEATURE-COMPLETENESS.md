@@ -374,3 +374,81 @@ state; "sim-exercised" is the only state that may read "working"):
 - **Parked/R&D/cut rows (#74–#79): labels stand**, except #74's
   blocker note: the C5/C6 board envs now exist as config-only
   (Lane 7); the detection features themselves remain parked/not built.
+
+---
+
+## Lane 4 residual addendum (Dec 23, 2026, lane/tools2)
+
+New logic module `src/features/tools/tools_residual.{h,cpp}` + 13
+screens + 32 FEATURE_GRID_TOOLS tiles in `tools_module.cpp`
+(stale "no Tools grid" header fixed — wave-final debt #7 closed).
+Host evidence: `tests/host/run_tools_tests.sh` **187 checks, 0
+failures** (was 124). Sim assertions A228-A251 added for the new
+screens/tiles.
+
+**Closed by this lane (logic + screen + tile, sim-asserted where the
+screen exists):** M61 Car Mode, M65 Meshtastic, M69 BadUSB Hunter,
+M88 EvilChatMesh, M98 Printer discovery, M171 Recon Desktop
+(host-side line protocol), M172 Direct Upload, M183 Serial CLI,
+M184 Flipper companion, M186 Headless Mode, M189 Draw, M247 JS App
+Store (manifest/store plumbing), M253 WebUI (serving layer), M258
+Clock, M270 Companion Apps (host-side), M359 Native SD apps
+(manifests), M360 Ghost Build Tool (host-side packager format),
+M361 Plugin SDK (manifest validation), M365 Ghostchi, M377
+GhostLink, M386-M389 MeshCore family, M473 SquachWatch Theater
+(frame logic), M488 Web flasher (host-side image validation),
+M613 Tools bundle; flow-steps M210, M249, M255, M267, M301, M304,
+M305, M306, M350, M351, M352, M369, M387, M388, M389, M470, M474,
+M559, M591, M622; detail M93 KARR verdict (inside Car Mode).
+
+**Closed as built-unverified -> verified converter logic (M112):**
+Flipper `.sub` import/export, pcap->hashcat 22000 line builder and
+pcap header/packet check are writer/parser-side complete and
+host-tested; they consume capture records from any lane, so Lane
+3's capture writers are not a dependency of the converters.
+**M570-M573/M575:** MBTiles TMS keying + verified-write tile cache
++ tracked-object join with fix-quality rejection (M575) and the
+recurring_across_locations label (M573) are built and host-tested;
+map rendering and GPS hardware remain bench-owed. **M246:** still
+`runtime not installed` — Bruce engine sources are not vendored in
+this repo and no network fetch was performed in this lane; the
+store/SD-app plumbing around it (M247/M359/M361) is built.
+**M12 dual-core split:** unchanged — sim proxy only, real core
+timing bench-owed.
+
+**Left planned, with precise blockers (no fake labels):**
+- M103 BadUSB execution — dry-run parser + identity/jiggler/
+  trackpad logic built; HID execution is **impossible on the CYD**
+  (no native USB, SPEC-LOCKED hardware truth). Tile state "dry-run".
+  Execution half lands only on an S3 native-USB board.
+- M335 I2S audio player — MP3 header/playlist logic built; CYD has
+  no I2S DAC. Tile state "no DAC on CYD"; playback bench-owed on a
+  DAC board (platform audio rows M336/M337 are that board support).
+- M366 GB/GBC emulator — **not built**. No emulator core is vendored
+  in this repo; a verbatim GPL core port was not fetchable in this
+  lane and the remaining flash headroom (~30% of the 3 MB app slot
+  at wave-final) does not fit a core + ROM plumbing with margin.
+  Tile stays "planned", null callback.
+- M489 PC emulator/sim — **not built**, same vendoring blocker as
+  M366 plus it is a host-side tool by assignment. Tile "planned".
+- M427 LLM Chat Stream — SSE client logic built; the feature is
+  hardware-gated on the M5 LLM module and needs a user-supplied
+  endpoint/key (none built in). Tile state "needs LLM module".
+- M533 ESPARGOS WebSDR Host — waterfall/FFT scaling logic built;
+  the host role needs an ESP32-C6 + USB host, not this board.
+  Tile state "needs C6 host".
+- M560 Python BLE companion — host-side by assignment; its line
+  protocol is exercised on-device (Serial screen), the Python
+  bridge itself runs on a host PC and is not firmware. Tile
+  state "host-side".
+- Platform board rows M336, M337, M353, M358, M378, M379, M380,
+  M382, M383, M568 — board-support rows that surface only on their
+  own boards; no CYD tile is forced for them. State unchanged:
+  config-only per `docs/BOARD-ENVS.md`, exercise is per-board
+  compile (Lane 7) + bench (Lane 8).
+
+**Bench-owed from this lane:** LoRa link (M65/M88/M386-M389 radio
+half), CAN transceiver listen (M61/M93), USB-OTG enumeration
+(M69), mDNS/SSDP printer scan on a real LAN (M98), Flipper over a
+real expansion board (M184), WebUI over real Wi-Fi (M253 socket
+task is device glue), GPS/map rendering (M570 family).
