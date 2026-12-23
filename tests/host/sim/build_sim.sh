@@ -128,6 +128,8 @@ g++ -O1 -g -std=gnu++17 -Wall -Wextra -Wno-unused-parameter \
     "$REPO/src/features/red/nfc_tools.cpp" \
     "$REPO/src/features/red/ir_tools.cpp" \
     "$REPO/src/features/red/redrf_module.cpp" \
+    "$REPO/src/features/red/ble_attacks.cpp" \
+    "$REPO/src/features/red/redble_module.cpp" \
     "$REPO/src/features/tools/tools_module.cpp" \
     "$REPO/src/features/tools/ctf_crypto.cpp" \
     "$REPO/src/features/tools/ctf_hashes.cpp" \

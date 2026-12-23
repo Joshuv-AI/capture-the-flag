@@ -46,6 +46,7 @@
 #include "features/scan/ble_scan.h"
 #include "features/scan/fingerprints.h"
 #include "features/red/redrf_adapter.h"
+#include "features/red/redble_adapter.h"
 #include "stubs.h"
 
 namespace {
@@ -671,8 +672,8 @@ void phase_a() {
     lv_obj_t *atm_tile = find_clickable(act, "ATM Wall");
     check(atm_tile != nullptr, "A20 red ATM Wall tile exists");
     lv_obj_t *rgrid = atm_tile ? lv_obj_get_parent(atm_tile) : nullptr;
-    check(rgrid != nullptr && lv_obj_get_child_cnt(rgrid) == 13,
-          "A21 red grid has 13 tiles (5 prior + 8 Red RF/NFC/IR lane)");
+    check(rgrid != nullptr && lv_obj_get_child_cnt(rgrid) == 19,
+          "A21 red grid has 19 tiles (13 prior + 6 Red BLE lane)");
 
     // Re-pointed Red tiles (wave-final debt #6, Dec 23, 2026): the
     // Overwatch (M29) and Replay Lab (M52) screens always existed —
@@ -1559,6 +1560,94 @@ void phase_a() {
         check(tap_labelled(lv_scr_act(), "Back"), "A299 red Back tappable");
         check(lv_scr_act() == feature_screen("home"), "A300 red back returns home");
     }
+
+
+    // === LANE REDBLE ===
+    {
+        auto hold_fire = [](const char *needle) {
+            lv_obj_t *h = find_clickable(lv_scr_act(), needle);
+            if (h == nullptr) return false;
+            ensure_visible(h);
+            pump(30);
+            int cx = 0, cy = 0;
+            center_on_screen(h, &cx, &cy);
+            press_at(cx, cy);
+            pump(1500);
+            release();
+            pump(700);
+            return true;
+        };
+        check(tap_labelled(lv_scr_act(), "RED TEAM"), "B01 home RED TEAM tappable (redble)");
+        check(lv_scr_act() == feature_screen("red"), "B02 red grid loads (redble)");
+        const struct { const char *tile; const char *id; const char *frag; } ble_screens[] = {
+            {"BLE Spam", "ble_spam", "M524"},
+            {"BLE Keyboard", "ble_hid", "M220"},
+            {"BLE Suite", "ble_suite", "M462"},
+            {"GATT Attacks", "gatt_attacks", "M71"},
+            {"Spoof & Clone", "spoof_clone", "M522"},
+            {"BLE Jammer", "ble_jammer", "M21 Jam Detect"},
+        };
+        int a = 3;
+        for (const auto &bs : ble_screens) {
+            char msg[128];
+            std::snprintf(msg, sizeof(msg), "B%02d %s tile tappable", a++, bs.tile);
+            check(tap_labelled(lv_scr_act(), bs.tile), msg);
+            pump(50);
+            std::snprintf(msg, sizeof(msg), "B%02d %s screen loads", a++, bs.tile);
+            check(lv_scr_act() == feature_screen(bs.id), msg);
+            std::snprintf(msg, sizeof(msg), "B%02d %s body renders (%s)", a++, bs.tile, bs.frag);
+            check(subtree_has_label(lv_scr_act(), bs.frag, true), msg);
+            std::snprintf(msg, sizeof(msg), "B%02d %s Back tappable", a++, bs.tile);
+            check(tap_labelled(lv_scr_act(), "Back"), msg);
+            pump(50);
+            std::snprintf(msg, sizeof(msg), "B%02d %s back returns to red", a++, bs.tile);
+            check(lv_scr_act() == feature_screen("red"), msg);
+        }
+        // Spam hold, BLE unavailable (default): nothing transmitted.
+        check(tap_labelled(lv_scr_act(), "BLE Spam"), "B33 spam tile tappable");
+        check(hold_fire("HOLD: Start BLE spam"), "B34 spam hold present");
+        check(subtree_has_label(lv_scr_act(), "nothing transmitted", true),
+              "B35 BLE unavailable -> nothing transmitted");
+        // BLE available (sim fake): hold queues for the BLE task.
+        redble_adapter::sim_set_ble_available(true);
+        check(hold_fire("HOLD: Start BLE spam"), "B36 spam hold refires");
+        check(subtree_has_label(lv_scr_act(), "Queued for the BLE task", true),
+              "B37 BLE available -> queued for BLE task");
+        redble_adapter::sim_set_ble_available(false);
+        check(tap_labelled(lv_scr_act(), "Back"), "B38 spam Back tappable");
+        // GATT: no peer -> refused; scripted own peer -> findings + queue.
+        check(tap_labelled(lv_scr_act(), "GATT Attacks"), "B39 gatt tile tappable");
+        check(hold_fire("HOLD: GATT write / fuzz"), "B40 gatt hold present");
+        check(subtree_has_label(lv_scr_act(), "No inventoried peer", true),
+              "B41 no peer -> GATT write refused");
+        check(tap_labelled(lv_scr_act(), "Back"), "B42 gatt Back tappable");
+        redble_adapter::sim_set_peer(
+            "SVC 0xFE2C 0x0001 0x0009\nCHR 0x2A00 0x0003 0x02\nCHR 0x2A01 0x0005 0x0C\n");
+        lv_scr_load(feature_screen("ble_suite"));
+        pump(50);
+        check(lv_scr_act() == feature_screen("ble_suite"), "B43 suite loads with peer");
+        // Suite body was built at init without a peer; peer findings are
+        // covered by host logic tests. GATT screen likewise built once.
+        redble_adapter::sim_set_ble_available(true);
+        lv_scr_load(feature_screen("gatt_attacks"));
+        pump(50);
+        check(hold_fire("HOLD: GATT write / fuzz"), "B44 gatt hold with peer present");
+        check(subtree_has_label(lv_scr_act(), "Queued for the BLE task", true),
+              "B45 peer present + BLE available -> GATT queued");
+        redble_adapter::sim_set_peer(nullptr);
+        redble_adapter::sim_set_ble_available(false);
+        check(tap_labelled(lv_scr_act(), "Back"), "B46 gatt Back tappable");
+        // Jammer: gated shield, hold transmits nothing.
+        check(tap_labelled(lv_scr_act(), "BLE Jammer"), "B47 jammer tile tappable");
+        check(hold_fire("HOLD: Start BLE jammer"), "B48 jammer hold present");
+        check(subtree_has_label(lv_scr_act(), "nothing transmitted", true),
+              "B49 jammer gated -> nothing transmitted");
+        check(tap_labelled(lv_scr_act(), "Back"), "B50 jammer Back tappable");
+        check(lv_scr_act() == feature_screen("red"), "B51 jammer back returns to red");
+        check(tap_labelled(lv_scr_act(), "Back"), "B52 red Back tappable");
+        check(lv_scr_act() == feature_screen("home"), "B53 red back returns home");
+    }
+    // === END LANE REDBLE ===
 
     std::printf("PHASE A: %d checks, %d failures\n", g_checks, g_fails);
     // Per-screen visitation table for the Phase-A walk (debt #8).
