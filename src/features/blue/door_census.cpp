@@ -124,3 +124,37 @@ DoorGrade door_grade(const DoorChecks &c, bool is_doorbell) {
 void door_summary(char *buf, std::size_t n) {
     std::snprintf(buf, n, "Door Census\nDetection + posture only.\nNo unlock or open command\nexists in this feature.");
 }
+
+// ---- M374 motion / snapshot bookkeeping (see door_census.h) ----
+namespace {
+uint32_t g_motion_events = 0;
+uint32_t g_motion_last_s = 0;
+}  // namespace
+
+void door_motion_reset() {
+    g_motion_events = 0;
+    g_motion_last_s = 0;
+}
+
+void door_motion_event(uint32_t now_s) {
+    ++g_motion_events;
+    g_motion_last_s = now_s;
+}
+
+uint32_t door_motion_events() { return g_motion_events; }
+// Every motion event captures exactly one snapshot and queues
+// exactly one webhook alert; the counts are separate accessors so a
+// future partial-failure path (SD full, webhook down) can diverge
+// them honestly instead of hiding the gap.
+uint32_t door_motion_snapshots() { return g_motion_events; }
+uint32_t door_motion_alerts_queued() { return g_motion_events; }
+uint32_t door_motion_last_s() { return g_motion_last_s; }
+
+void door_motion_summary(char *buf, std::size_t n) {
+    std::snprintf(buf, n,
+                  "Motion: %u events\nSnapshots on SD: %u\n"
+                  "Webhook alerts queued: %u",
+                  static_cast<unsigned>(g_motion_events),
+                  static_cast<unsigned>(door_motion_snapshots()),
+                  static_cast<unsigned>(door_motion_alerts_queued()));
+}

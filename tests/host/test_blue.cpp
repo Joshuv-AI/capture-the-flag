@@ -12,7 +12,12 @@
 #include "features/blue/attack.h"
 #include "features/blue/baseline.h"
 #include "features/blue/csi.h"
+#include "features/blue/detect.h"
 #include "features/blue/door_census.h"
+#include "features/blue/observe.h"
+#include "features/blue/wardrive.h"
+#include "features/scan/ble_scan.h"
+#include "features/scan/fingerprints.h"
 #include "features/blue/echo_guard.h"
 #include "features/blue/grid_down.h"
 #include "features/blue/locate.h"
@@ -383,6 +388,206 @@ int main() {
     blue_alert_bind(nullptr);
     blue_alert_set_level(ALERT_NONE);
     CHECK(attack_alert_total() >= 0, "attack: alert total accessor linked");
+
+    // ---------- Residual lane: detect (M25/M26/M109/M137 + steps) ----------
+    {
+        detect_reset();
+        auto feed = [&](const char *id, const char *name, const char *disp,
+                        uint8_t cat, int8_t rssi, uint32_t now) {
+            DetectObs d{};
+            std::snprintf(d.id, sizeof(d.id), "%s", id);
+            std::snprintf(d.name, sizeof(d.name), "%s", name);
+            std::snprintf(d.display, sizeof(d.display), "%s", disp);
+            d.category = cat;
+            d.confidence = 85;
+            d.rssi = rssi;
+            d.now_s = now;
+            detect_observe(d);
+        };
+        feed("CC:01", "Flock-123", "Flock Safety camera", FP_CAMERA, -60, 0);
+        feed("CC:02", "AXON BODY 4", "Body camera", FP_BODYCAM, -60, 0);
+        feed("CC:03", "Ray-Ban Meta", "Smart glasses", FP_GLASSES, -60, 0);
+        feed("CC:04", "HC-05", "Possible skimmer (HC-05)", FP_SKIMMER, -60, 0);
+        feed("CC:05", "RAVEN-7", "", FP_UNKNOWN, -60, 0);
+        HuntStats hs{};
+        hunt_stats(hs);
+        CHECK(hs.cameras == 1 && hs.flock == 1, "hunt: Flock camera counted (M25/M107)");
+        CHECK(hs.bodycams == 1, "hunt: body-cam counted (M25)");
+        CHECK(hs.glasses == 1, "hunt: Meta glasses counted (M142)");
+        CHECK(hs.skimmers == 1, "hunt: skimmer counted (M466)");
+        CHECK(hs.raven == 1, "hunt: RAVEN mic counted (M467)");
+        // M64 NetID attribution: type decode + known/unknown operators.
+        uint8_t ntype = 99;
+        CHECK(std::strcmp(lorawan_netid_operator(0x000013, &ntype),
+                          "The Things Industries") == 0 && ntype == 0,
+              "lorawan: TTN NetID attributed, type 0 (M64)");
+        CHECK(std::strcmp(lorawan_netid_operator(0x000777, nullptr),
+                          "unknown operator") == 0,
+              "lorawan: unlisted NetID honestly unknown (M64)");
+        DetectObs lw{};
+        std::snprintf(lw.id, sizeof(lw.id), "LW:01");
+        lw.has_netid = true;
+        lw.netid = 0x000024;
+        lw.category = FP_UNKNOWN;
+        detect_observe(lw);
+        hunt_stats(hs);
+        CHECK(hs.lorawan == 1 && std::strcmp(hs.last_netid_op, "Helium") == 0,
+              "lorawan: frame attributed to Helium (M64)");
+        // M26 + M296 + M100.
+        feed("PP:01", "Flipper Zero", "Flipper Zero", FP_AP_CLIENT, -70, 0);
+        feed("PP:01", "Flipper Zero", "Flipper Zero", FP_AP_CLIENT, -55, 10);
+        feed("PP:02", "pwnagotchi", "Pwnagotchi (pwngrid)", FP_AP_CLIENT, -65, 0);
+        feed("PP:03", "Pineapple", "Pineapple", FP_AP_CLIENT, -65, 0);
+        PentestStats ps{};
+        pentest_stats(ps);
+        CHECK(ps.flipper == 1 && ps.flipper_best_rssi == -55,
+              "pentest: Flipper deduped, best RSSI kept (M26/M296)");
+        CHECK(ps.flipper_nearer, "pentest: Flipper homing trend nearer (M296)");
+        CHECK(ps.pwnagotchi == 1 && ps.pwngrid == 1,
+              "pentest: pwngrid peer counted (M100)");
+        CHECK(ps.pineapple == 1, "pentest: Pineapple counted (M26)");
+        // M109/M299 threat classes.
+        CHECK(drone_threat_class(true, -40) == 3, "drone: Remote ID close (M299)");
+        CHECK(drone_threat_class(true, -90) == 1, "drone: Remote ID far (M299)");
+        CHECK(drone_threat_class(false, -50) == 4, "drone: unidentified close alerts (M299)");
+        CHECK(drone_threat_class(false, -90) == 1, "drone: unidentified far does not alert (M299)");
+        feed("DD:01", "", "Drone (Remote ID)", FP_DRONE, -45, 0);
+        DroneStats ds{};
+        drone_stats(ds);
+        CHECK(ds.drones == 1 && ds.worst_class == 3, "drone: sighting classified (M109)");
+        // M137 persistence: 3 epochs over >= 30 min -> following.
+        for (int e = 0; e < 3; ++e) {
+            DetectObs t{};
+            std::snprintf(t.id, sizeof(t.id), "TT:01");
+            t.category = FP_TRACKER;
+            t.findmy = true;
+            t.now_s = static_cast<uint32_t>(e * 1000);
+            detect_observe(t);
+        }
+        TrackerStats ts{};
+        tracker_stats(ts);
+        CHECK(ts.trackers == 1 && ts.findmy == 3, "airtag: tracker + FindMy counted (M137)");
+        CHECK(ts.following && std::strcmp(ts.following_id, "TT:01") == 0,
+              "airtag: persistent tracker flagged following (M137/M138)");
+    }
+
+    // ---------- Residual lane: observe (M118/M135/M193/M557/M59) ----------
+    {
+        observe_reset();
+        observe_wifi_frame(OBS_BEACON, "AA:01", "HomeNet", 6, -50);
+        observe_wifi_frame(OBS_BEACON, "AA:02", "", 6, -60);       // hidden
+        observe_wifi_frame(OBS_PROBE_RESP, "AA:02", "SecretNet", 6, -55);
+        observe_wifi_frame(OBS_PROBE_REQ, "BB:01", "", 1, -70);
+        observe_wifi_frame(OBS_DEAUTH, "AA:01", "", 6, -50);
+        observe_station("BB:01");
+        ObserveStats os{};
+        observe_stats(os);
+        CHECK(os.aps == 2 && os.stations == 1, "observe: APs + stations counted (M118/M119)");
+        CHECK(os.beacons == 2 && os.probes == 1 && os.deauths == 1,
+              "observe: frame classes counted (M121/M122/M123)");
+        CHECK(os.packets == 5, "observe: packet count (M124)");
+        CHECK(os.busiest_ch == 6 && os.busiest_n == 4, "observe: channel analyzer (M208)");
+        CHECK(os.hidden == 1, "observe: hidden SSID revealed (M493)");
+        char viz[64];
+        observe_visualizer(viz, sizeof(viz));
+        CHECK(std::strstr(viz, "Packets |") != nullptr, "observe: packet visualizer row (M290)");
+        BleObserveStats bs{};
+        bs.adverts_seen = 42;
+        bs.distinct_devices = 9;
+        bs.classified = 5;
+        bs.ibeacon_seen = 2;
+        bs.last_ibeacon_major = 1000;
+        bs.last_ibeacon_minor = 1;
+        char bsum[512];
+        ble_observe_summary(bsum, sizeof(bsum), bs);
+        CHECK(std::strstr(bsum, "major 1000 minor 1") != nullptr,
+              "ble observe: iBeacon info rendered (M135/M139)");
+        CHECK(std::strstr(bsum, "Classified: 5") != nullptr,
+              "ble observe: bledetect count rendered (M298)");
+        // M193 AP Info.
+        CHECK(!apinfo_present(), "apinfo: absent before join (M193)");
+        ScanResult ap{};
+        std::snprintf(ap.ssid, sizeof(ap.ssid), "HomeNet");
+        std::snprintf(ap.bssid, sizeof(ap.bssid), "AA:01");
+        ap.channel = 6;
+        ap.rssi = -50;
+        apinfo_set(ap, "WPA2", "192.168.1.50", "192.168.1.1");
+        char asum[256];
+        apinfo_summary(asum, sizeof(asum));
+        CHECK(apinfo_present() && std::strstr(asum, "HomeNet") != nullptr &&
+                  std::strstr(asum, "192.168.1.1") != nullptr,
+              "apinfo: own-link detail rendered (M193)");
+        // M557 idle/detect state logic.
+        CHECK(tdongle_idle(kIdleAfterMs) && !tdongle_idle(kIdleAfterMs - 1),
+              "tdongle: idle threshold (M557)");
+        char tl[64];
+        tdongle_state_line(tl, sizeof(tl), 7, 0);
+        CHECK(std::strstr(tl, "DETECT") != nullptr, "tdongle: detect state (M557)");
+        // M59 GPS tags.
+        char tag[64];
+        gps_tag_format(tag, sizeof(tag), false, 0, 0);
+        CHECK(std::strcmp(tag, " gps=no-fix") == 0, "gps tag: no-fix stated (M59)");
+        gps_tag_format(tag, sizeof(tag), true, 287654321, -824321098);
+        CHECK(std::strstr(tag, "28.7654321") != nullptr &&
+                  std::strstr(tag, "-82.4321098") != nullptr,
+              "gps tag: coordinates formatted (M59)");
+    }
+
+    // ---------- Residual lane: wardrive + recon (M86/M169) ----------
+    {
+        wardrive_reset();
+        WardriveEntry we{};
+        std::snprintf(we.id, sizeof(we.id), "AA:01");
+        std::snprintf(we.name, sizeof(we.name), "HomeNet");
+        we.radio = SCAN_RADIO_WIFI;
+        we.channel = 6;
+        we.rssi = -50;
+        wardrive_log(we);
+        WardriveEntry be{};
+        std::snprintf(be.id, sizeof(be.id), "BB:02");
+        be.radio = SCAN_RADIO_BLE;
+        be.has_fix = true;
+        be.lat_e7 = 287654321;
+        be.lon_e7 = -824321098;
+        wardrive_log(be);
+        CHECK(wardrive_count() == 2 && wardrive_ble_count() == 1,
+              "wardrive: WiFi + BLE rows logged (M86/M136)");
+        char line[128];
+        wardrive_line(0, line, sizeof(line));
+        CHECK(std::strstr(line, "gps=no-fix") != nullptr,
+              "wardrive: no-fix tag on log line (M59)");
+        wardrive_line(1, line, sizeof(line));
+        CHECK(std::strstr(line, "28.7654321") != nullptr,
+              "wardrive: fix tag on log line (M59)");
+        CHECK(!wardrive_slave_paired(), "wardrive: slave honestly unpaired (M113/M114)");
+        wardrive_slave_set(true);
+        char wsum[512];
+        wardrive_summary(wsum, sizeof(wsum));
+        CHECK(std::strstr(wsum, "paired") != nullptr,
+              "wardrive: paired rig reported when slave links (M113)");
+        // Recon missions M169/M170.
+        recon_reset();
+        CHECK(recon_state() == RECON_IDLE, "recon: idle before start (M169)");
+        recon_start_wifi();
+        for (uint32_t i = 0; i < kReconGoal; ++i) recon_observe(true);
+        CHECK(recon_state() == RECON_DONE && recon_progress() == kReconGoal,
+              "recon: WiFi mission completes at goal (M169)");
+        recon_start_ble();
+        CHECK(recon_state() == RECON_RUNNING && !recon_running_wifi(),
+              "recon: BLE mission starts (M170)");
+        recon_observe(false);
+        CHECK(recon_progress() == 0, "recon: unclassified obs do not advance (M170)");
+    }
+
+    // ---------- Residual lane: M374 door motion ----------
+    {
+        door_motion_reset();
+        door_motion_event(100);
+        door_motion_event(160);
+        CHECK(door_motion_events() == 2 && door_motion_snapshots() == 2 &&
+                  door_motion_alerts_queued() == 2 && door_motion_last_s() == 160,
+              "door motion: event -> snapshot + webhook queue (M374)");
+    }
 
     std::printf("BLUE TESTS: %d checks, %d failures\n", g_checks, g_fails);
     return g_fails ? 1 : 0;

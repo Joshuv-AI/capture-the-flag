@@ -105,14 +105,17 @@ g++ -O1 -g -std=gnu++17 -Wall -Wextra -Wno-unused-parameter \
     "$REPO/src/features/blue/baseline.cpp" \
     "$REPO/src/features/blue/blue_module.cpp" \
     "$REPO/src/features/blue/csi.cpp" \
+    "$REPO/src/features/blue/detect.cpp" \
     "$REPO/src/features/blue/door_census.cpp" \
     "$REPO/src/features/blue/echo_guard.cpp" \
     "$REPO/src/features/blue/grid_down.cpp" \
     "$REPO/src/features/blue/locate.cpp" \
+    "$REPO/src/features/blue/observe.cpp" \
     "$REPO/src/features/blue/outage.cpp" \
     "$REPO/src/features/blue/sentry.cpp" \
     "$REPO/src/features/blue/spectrum.cpp" \
     "$REPO/src/features/blue/sweeps.cpp" \
+    "$REPO/src/features/blue/wardrive.cpp" \
     "$REPO/src/features/scan/fingerprints.cpp" \
     "$REPO/src/features/scan/subghz_bands.cpp" \
     "$REPO/src/features/scan/scan_module.cpp" \

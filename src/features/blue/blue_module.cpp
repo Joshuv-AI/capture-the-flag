@@ -35,8 +35,12 @@
 #include "features/blue/locate.h"
 #include "features/blue/outage.h"
 #include "features/blue/sentry.h"
+#include "features/blue/detect.h"
+#include "features/blue/observe.h"
 #include "features/blue/spectrum.h"
 #include "features/blue/sweeps.h"
+#include "features/blue/wardrive.h"
+#include "features/scan/ble_scan.h"
 
 namespace {
 
@@ -71,7 +75,38 @@ void fmt_attack(char *b, std::size_t n) { attack_summary(b, n); }
 void fmt_sweeps(char *b, std::size_t n) { sweeps_summary(b, n); }
 void fmt_spectrum(char *b, std::size_t n) { spectrum_summary(b, n, now_s()); }
 void fmt_echo(char *b, std::size_t n) { echo_summary(b, n); }
-void fmt_door(char *b, std::size_t n) { door_summary(b, n); }
+void fmt_door(char *b, std::size_t n) {
+    // M374 motion/snapshot row rides the Door hub screen.
+    char head[160];
+    door_summary(head, sizeof(head));
+    char motion[128];
+    door_motion_summary(motion, sizeof(motion));
+    std::snprintf(b, n, "%s\n%s", head, motion);
+}
+void fmt_observe(char *b, std::size_t n) {
+    char main[320];
+    observe_summary(main, sizeof(main));
+    char viz[64];
+    observe_visualizer(viz, sizeof(viz));
+    char td[64];
+    ObserveStats os{};
+    observe_stats(os);
+    tdongle_state_line(td, sizeof(td), os.packets,
+                       os.packets ? 0 : kIdleAfterMs);
+    std::snprintf(b, n, "%s\n%s\n%s", main, viz, td);
+}
+void fmt_ble_observe(char *b, std::size_t n) {
+    BleObserveStats s{};
+    ble_observe_stats(s);
+    ble_observe_summary(b, n, s);
+}
+void fmt_hunt(char *b, std::size_t n) { hunt_summary(b, n); }
+void fmt_pentest(char *b, std::size_t n) { pentest_summary(b, n); }
+void fmt_drone(char *b, std::size_t n) { drone_summary(b, n); }
+void fmt_airtag(char *b, std::size_t n) { tracker_summary(b, n); }
+void fmt_wardrive(char *b, std::size_t n) { wardrive_summary(b, n); }
+void fmt_recon(char *b, std::size_t n) { recon_summary(b, n); }
+void fmt_apinfo(char *b, std::size_t n) { apinfo_summary(b, n); }
 void fmt_grid(char *b, std::size_t n) { grid_down_summary(b, n); }
 void fmt_outage(char *b, std::size_t n) { outage_summary(b, n); }
 void fmt_replay(char *b, std::size_t n) {
@@ -101,14 +136,25 @@ BlueScreen g_door{nullptr, nullptr, fmt_door, nullptr, nullptr};
 BlueScreen g_grid{nullptr, nullptr, fmt_grid, "outage", "Outage Sentinel"};
 BlueScreen g_outage{nullptr, nullptr, fmt_outage, nullptr, nullptr};
 BlueScreen g_replay{nullptr, nullptr, fmt_replay, nullptr, nullptr};
+BlueScreen g_observe{nullptr, nullptr, fmt_observe, "ap_info", "AP Info"};
+BlueScreen g_ble_observe{nullptr, nullptr, fmt_ble_observe, nullptr, nullptr};
+BlueScreen g_hunt{nullptr, nullptr, fmt_hunt, nullptr, nullptr};
+BlueScreen g_pentest{nullptr, nullptr, fmt_pentest, nullptr, nullptr};
+BlueScreen g_drone{nullptr, nullptr, fmt_drone, nullptr, nullptr};
+BlueScreen g_airtag{nullptr, nullptr, fmt_airtag, nullptr, nullptr};
+BlueScreen g_wardrive{nullptr, nullptr, fmt_wardrive, nullptr, nullptr};
+BlueScreen g_recon{nullptr, nullptr, fmt_recon, nullptr, nullptr};
+BlueScreen g_apinfo{nullptr, nullptr, fmt_apinfo, nullptr, nullptr};
 
 BlueScreen *all_screens[] = {&g_baseline, &g_csi, &g_sentry, &g_watchlist,
                              &g_locate,   &g_attack, &g_sweeps, &g_spectrum,
-                             &g_echo,     &g_door,  &g_grid,   &g_outage, &g_replay};
+                             &g_echo,     &g_door,  &g_grid,   &g_outage, &g_replay,
+                             &g_observe,  &g_ble_observe, &g_hunt, &g_pentest,
+                             &g_drone,    &g_airtag, &g_wardrive, &g_recon, &g_apinfo};
 
 void refresh(BlueScreen &s) {
     if (s.body == nullptr || s.fmt == nullptr) return;
-    char buf[256];
+    char buf[512];
     s.fmt(buf, sizeof(buf));
     lv_label_set_text(s.body, buf);
 }
@@ -200,11 +246,37 @@ void build_screen(BlueScreen &s, const char *title) {
     }
 }
 
+// M19 RING IT: a real button on the Locate screen, present ONLY
+// when the current target's ecosystem supports the play-sound
+// command (locate.h: FindMy / Tile). Absent — not greyed — for every
+// other target, per the DECIDED scope. Visibility is re-evaluated by
+// blue_poll_cb. The click emits the locate tone as confirmation; the
+// play-sound transmission itself is the BLE stack's (bench-owed).
+lv_obj_t *g_ring_btn = nullptr;
+void ring_cb(lv_event_t *) { blue_alert_play(TONE_LOCATE_BEEP); }
+
 void build_baseline() { build_screen(g_baseline, "Baseline"); }
 void build_csi() { build_screen(g_csi, "CSI Room Sense"); }
 void build_sentry() { build_screen(g_sentry, "Sentry"); }
 void build_watchlist() { build_screen(g_watchlist, "Watchlist"); }
-void build_locate() { build_screen(g_locate, "Locate"); }
+void build_locate() {
+    build_screen(g_locate, "Locate");
+    lv_obj_t *btn = lv_btn_create(g_locate.scr);
+    g_ring_btn = btn;
+    lv_obj_set_size(btn, 180, 34);
+    lv_obj_align(btn, LV_ALIGN_BOTTOM_MID, 0, -14);
+    lv_obj_set_style_bg_color(btn, lv_color_hex(kColCard), 0);
+    lv_obj_set_style_border_color(btn, lv_color_hex(kColGhostBrd), 0);
+    lv_obj_set_style_border_width(btn, 1, 0);
+    lv_obj_set_style_radius(btn, 8, 0);
+    lv_obj_set_style_shadow_width(btn, 0, 0);
+    lv_obj_add_event_cb(btn, ring_cb, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t *rl = lv_label_create(btn);
+    lv_label_set_text(rl, "RING IT");
+    lv_obj_set_style_text_font(rl, &lv_font_montserrat_14, 0);
+    lv_obj_center(rl);
+    lv_obj_add_flag(btn, LV_OBJ_FLAG_HIDDEN);  // until an eligible target
+}
 void build_attack() { build_screen(g_attack, "Attack-Against-You"); }
 void build_sweeps() { build_screen(g_sweeps, "Guided Sweeps"); }
 void build_spectrum() { build_screen(g_spectrum, "Spectrum"); }
@@ -213,6 +285,15 @@ void build_door() { build_screen(g_door, "Door Census"); }
 void build_grid() { build_screen(g_grid, "Grid-Down"); }
 void build_outage() { build_screen(g_outage, "Outage Sentinel"); }
 void build_replay() { build_screen(g_replay, "Replay Watch"); }
+void build_observe() { build_screen(g_observe, "Observe"); }
+void build_ble_observe() { build_screen(g_ble_observe, "BLE Observe"); }
+void build_hunt() { build_screen(g_hunt, "Camera & Mic Hunt"); }
+void build_pentest() { build_screen(g_pentest, "Pentest Hardware"); }
+void build_drone() { build_screen(g_drone, "Drone Watch"); }
+void build_airtag() { build_screen(g_airtag, "AirTag Sniff"); }
+void build_wardrive() { build_screen(g_wardrive, "Wardriving"); }
+void build_recon() { build_screen(g_recon, "Recon Missions"); }
+void build_apinfo() { build_screen(g_apinfo, "AP Info"); }
 
 void go(const char *id, lv_event_t *) {
     lv_obj_t *target = feature_screen(id);
@@ -236,6 +317,14 @@ void go_spectrum_cb(lv_event_t *e) { go("spectrum", e); }
 void go_echo_cb(lv_event_t *e) { go("echo_guard", e); }
 void go_door_cb(lv_event_t *e) { go("door_census", e); }
 void go_grid_cb(lv_event_t *e) { go("grid_down", e); }
+void go_observe_cb(lv_event_t *e) { go("observe", e); }
+void go_ble_observe_cb(lv_event_t *e) { go("ble_observe", e); }
+void go_hunt_cb(lv_event_t *e) { go("cam_hunt", e); }
+void go_pentest_cb(lv_event_t *e) { go("pentest_hw", e); }
+void go_drone_cb(lv_event_t *e) { go("drone_watch", e); }
+void go_airtag_cb(lv_event_t *e) { go("airtag_sniff", e); }
+void go_wardrive_cb(lv_event_t *e) { go("wardriving", e); }
+void go_recon_cb(lv_event_t *e) { go("recon", e); }
 
 void blue_poll_cb(lv_timer_t *) {
     lv_obj_t *act = lv_scr_act();
@@ -254,6 +343,13 @@ void blue_poll_cb(lv_timer_t *) {
                               : ALERT_NONE;
     if (level != blue_alert_level()) blue_alert_set_level(level);
     blue_alert_tick(lv_tick_get(), -1.0f);
+    // M19: RING IT exists only for ring-eligible targets.
+    if (g_ring_btn != nullptr && act == g_locate.scr) {
+        if (locate_ring_eligible_for_target())
+            lv_obj_clear_flag(g_ring_btn, LV_OBJ_FLAG_HIDDEN);
+        else
+            lv_obj_add_flag(g_ring_btn, LV_OBJ_FLAG_HIDDEN);
+    }
 }
 
 // Tile order = NAVIGATION-ASSIGNMENTS index x 10 (the core planned
@@ -270,6 +366,21 @@ const FeatureTile kTiles[] = {
     {"Echo Guard", "working", go_echo_cb, false, FEATURE_GRID_BLUE, 100},
     {"Door Census", "working", go_door_cb, false, FEATURE_GRID_BLUE, 110},
     {"Grid-Down", "working", go_grid_cb, false, FEATURE_GRID_BLUE, 120},
+    // Lane 2 residual tiles (Dec 23, 2026): Observe anchor (M118),
+    // BLE Observe anchor (M135), Threat Watch detectors (M25/M26/
+    // M137/M109), Guard rig + missions (M86/M169).
+    {"Observe", "working", go_observe_cb, false, FEATURE_GRID_BLUE, 130},
+    {"BLE Observe", "working", go_ble_observe_cb, false, FEATURE_GRID_BLUE, 140},
+    {"Camera & Mic Hunt", "working", go_hunt_cb, false, FEATURE_GRID_BLUE, 150},
+    {"Pentest Hardware", "working", go_pentest_cb, false, FEATURE_GRID_BLUE, 160},
+    {"AirTag Sniff", "working", go_airtag_cb, false, FEATURE_GRID_BLUE, 170},
+    {"Drone Watch", "working", go_drone_cb, false, FEATURE_GRID_BLUE, 180},
+    {"Wardriving", "working", go_wardrive_cb, false, FEATURE_GRID_BLUE, 190},
+    {"Recon Missions", "working", go_recon_cb, false, FEATURE_GRID_BLUE, 200},
+    // M60 Mesh sensing is PARKED Phase 2 by spec (SPEC-LOCKED +
+    // FEATURE-COMPLETENESS): the tile exists only to carry that
+    // honest label — planned, null callback, no screen, no sensing.
+    {"Mesh Sensing", "planned", nullptr, false, FEATURE_GRID_BLUE, 210},
 };
 
 const ScreenDef kScreens[] = {
@@ -286,6 +397,15 @@ const ScreenDef kScreens[] = {
     {"grid_down", &g_grid.scr, build_grid},
     {"outage", &g_outage.scr, build_outage},
     {"replay_watch", &g_replay.scr, build_replay},
+    {"observe", &g_observe.scr, build_observe},
+    {"ble_observe", &g_ble_observe.scr, build_ble_observe},
+    {"cam_hunt", &g_hunt.scr, build_hunt},
+    {"pentest_hw", &g_pentest.scr, build_pentest},
+    {"drone_watch", &g_drone.scr, build_drone},
+    {"airtag_sniff", &g_airtag.scr, build_airtag},
+    {"wardriving", &g_wardrive.scr, build_wardrive},
+    {"recon", &g_recon.scr, build_recon},
+    {"ap_info", &g_apinfo.scr, build_apinfo},
 };
 
 const PollDef kPolls[] = {

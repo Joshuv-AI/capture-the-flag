@@ -8,7 +8,7 @@ REPO=$(cd ../.. && pwd)
 OUT="${TMPDIR:-/tmp}/ctf-blue-tests"
 mkdir -p "$OUT"
 g++ -O1 -g -std=gnu++17 -Wall -Wextra -Wno-unused-parameter \
-    -I"$REPO/src" \
+    -I"$REPO/src" -I"$REPO/tests/host/sim" \
     -fsanitize=address,undefined -fno-sanitize-recover=all \
     "$REPO/tests/host/test_blue.cpp" \
     "$REPO/src/core/baseline.cpp" \
