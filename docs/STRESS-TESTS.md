@@ -330,3 +330,146 @@ memory (see F-1 note above).
   headless: the cap is what the sim proves. Dedupe correctness
   against stable real-world BSSIDs rests on code inspection until a
   stable-BSSID stub scenario or the hardware bench exercises it.
+
+## Simulator improvements (parallel lane) — 2026-12-23
+
+Built in parallel with the F-1/F-2 fix lane, as new files only, under
+`tests/host/sim/adv/`. Nothing in `src/`, `sim_main.cpp`,
+`sim_rounds.sh`, `stubs.cpp/h`, or `TEST-PLAN.md` was modified. Four
+components, in the priority order they were built:
+
+### 1. Adversarial producers (`adv_stubs.cpp`, `build_adv.sh`, `run_adv.sh`)
+
+Drop-in link-time replacements for the polite stubs, same symbols and
+same `sim_*` control surface, selected by environment variable
+(`ADV_SCAN_MODE` / `ADV_FPV_MODE`) so the existing `sim_main` phases
+run unmodified. Scan modes: **flood** (unique BSSID/SSID per result,
+512-deep queue refilled on every time advance), **empty** (producer
+never returns a result), **malformed** (invalid/truncated UTF-8,
+control characters and ESC sequences, format-string bait, embedded
+newlines, RSSI −128/0/127, channel 0/255, empty BSSIDs, two SSIDs
+sharing one BSSID), **churn** (fixed 24-AP set, order rotated and
+~half swapped per refill, RSSI jittered). FPV modes: **lockflood**
+(full 8-lock snapshot, every value mutating per call — the UI rebuild
+signature changes on every 500 ms poll) and **flicker** (0 ↔ full
+locks alternating per call).
+
+Results (Phase A scripted checks + Phase B 3,000-action walk each;
+logs in `/tmp/ctf-sim-adv/results/`):
+
+| Run | Result |
+|---|---|
+| scan malformed | **48/48 checks, Phase B clean, no crash** — hostile fields traversed every path |
+| scan churn | **48/48, Phase B clean** — and this is the first headless exercise of the F-2 dedupe in-place-refresh branch: fixed BSSIDs re-sighted continuously (the gap the confirmation section above flags in the polite stub) |
+| scan flood (walk, 6,000 budget) | **48/48, Phase B clean** |
+| scan flood (Phase C probe) | **Survived the full 900 s accelerated flood: 1,847,296 unique results emitted, feed list pinned at the 50-row cap in all 9,000 progress samples** |
+| scan empty | Phase B clean, no crash; Phase A checks A12/A13 FAIL — see classification below |
+| fpv lockflood | Phase B clean (FPV screen visited, rebuild path at max rate, no crash); Phase A A39–A42 FAIL — see classification below |
+| fpv flicker | Phase B clean; Phase A A40–A42 FAIL — see classification below |
+
+Classification of the 9 failed Phase A checks — none is a UI crash
+or a UI defect found by this lane:
+
+- **scan-empty A12/A13** assert the feed *populates* and the count
+  label updates. Against a producer that legitimately never returns
+  a result there is nothing to populate; the UI idled correctly for
+  the full walk. This is a test-plan gap, not a product bug: Phase A
+  has no "no data" expectation variant.
+- **fpv lockflood/flicker A39–A42** assert the scripted FPV states
+  that Phase A selects via `sim_fpv_set_mode(0..3)`. The adv
+  producers deliberately override modes ≥4 so the flood data is what
+  the screen renders; the asserted states never occur, by design of
+  the override. The stress signal from these runs is Phase B, which
+  completed with the FPV list rebuilding under flood/flicker data.
+
+### 2. Leak invariant checker (`leak_check.h/.cpp`, `leak_check_demo.cpp`)
+
+Rolling-window least-squares slope over free-space samples, built to
+catch the F-2 class generically (a little lost per action, invisible
+per step): fails a run when slope < −8 B/sample **and** window drop
+> 1,024 B across a 32-sample window, on 3 consecutive evaluations.
+The confirmation count exists because a sawtooth workload can put
+one window entirely inside its drain phase; a real leak never
+recovers, a sawtooth always does. Demo results (all expectations
+met): a synthetic 100 B/sample drain **trips at sample 33**; flat
+±200 B noise over 2,000 samples passes; low-but-flat 4 KB free
+passes (level is not a leak); period-40 sawtooth passes. Stated
+blind spot: a drain slower than 8 B/sample is below the detection
+floor at the default config — documented in the demo, not hidden.
+
+Integration (one step, not done here): in `phase_b`, sample
+`lv_mem_monitor`'s free size (or the hw_track live bytes) every 250
+actions into a `LeakChecker` and fail the walk when it trips.
+
+### 3. Pool instrumentation fix (`hw_track.h/.cpp`, `poolhw/lv_conf.h`, `poolhw_demo.cpp`, `build_poolhw.sh`)
+
+The LVGL monitor's `max_used` read a constant 35,138 across the
+first sim session and was judged unreliable. The product config
+allocates through `LV_MEM_CUSTOM`, so the fix wraps the allocator
+itself: a sim-only config identical to the product `lv_conf.h`
+except `LV_MEM_CUSTOM_ALLOC/FREE/REALLOC` point at tracking wrappers
+(size header per block; exact live bytes, high-water, call counts).
+Measured with the real `ui.cpp` (requested bytes, allocator level):
+
+- **ui_init: high-water 43,731 B, live after init 43,731 B**
+  (1,931 alloc / 111 free calls). Note this is *requested* bytes;
+  the 58,528 B F-1 figure was LVGL-pool accounting, which includes
+  pool block overhead — the two instruments measure different things
+  and both are recorded rather than reconciled by assertion.
+- Per-screen marginal peaks (high-water above live-at-entry):
+  splash→home first render +10,614; blue grid +2,702; **live feed,
+  10 s of results: +8,505 peak, +6,705 retained**; red grid +2,818;
+  ATM wall + detail msgbox +2,492; **FPV watch, mode-2 locks, 3 s of
+  polls: +10,170, all retained while the screen lives**. Home idle:
+  +0. Session end live: 70,477 B against the 96 KB heap budget.
+
+### 4. Visual regression (`shot.cpp`, `build_shot.sh`, `visual_diff.py`)
+
+`shot` renders all 7 real screens to PNG from the framebuffer
+(240×320; renders verified by eye — Blue grid, Live Feed with
+deduped rows and "32 networks seen" all render correctly).
+`visual_diff.py` crops each design mockup page to its screen panel
+and compares coarse structure (16×12 luminance grid, Pearson
+correlation) against the sim render rotated to landscape:
+
+| Pair | corr | \|corr\| | Verdict |
+|---|---|---|---|
+| blue grid vs screen 7 | −0.057 | 0.057 | differs |
+| live feed vs screen 8 | 0.077 | 0.077 | differs |
+| atm wall vs screen 17 | 0.278 | 0.278 | weak |
+| fpv watch vs screen 20 | 0.122 | 0.122 | differs |
+
+Honest reading: **the scaffold UI does not yet structurally match
+the design targets** — the mockups are dark-theme, 4-across icon
+grids with a different tile set and header; the firmware is the
+light LVGL default theme, 2-across text tiles. That gap was known
+qualitatively ("design targets, not running hardware"); this lane
+makes it a number that will move as the UI is brought to the
+designs. Splash, home, and red were not compared: their mockups
+exist only inside the composite sheets (`mockups.png`), with no
+individual screen files to crop.
+
+### Integration note (for whoever lands this lane)
+
+1. Adversarial runs: `tests/host/sim/adv/run_adv.sh` is standalone
+   today. To fold into the gate, add it as a stage in
+   `sim_rounds.sh` after the Walk-B stage; expect the current
+   Phase A assumption failures (empty/fpv-override) — either scope
+   Phase A to the polite producers, or add the "no data" and
+   adv-override expectation variants to TEST-PLAN.md first.
+2. Leak checker: 5-line hook into `phase_b` (above). The F-2 flood
+   probe is its natural first regression case.
+3. Pool tracking: run `build_poolhw.sh` in the gate whenever
+   `ui.cpp` changes size materially; the per-screen table is the
+   early-warning for the next F-1.
+4. Visual diff: re-run after any UI layout/theme work; treat rising
+   correlation per screen as the progress signal, not a pass/fail
+   gate, until the UI is intentionally brought to the designs.
+
+### Still owed / untestable, unchanged
+
+Everything here is host-side. Hardware-in-the-loop (real CYD touch,
+display, radios, RX5808 path, SD, on-device timing) remains entirely
+owed, and the real `scan_core.cpp` / `fpv_watch.cpp` task code is
+still stubbed at its interfaces in every sim variant, adversarial
+included.
