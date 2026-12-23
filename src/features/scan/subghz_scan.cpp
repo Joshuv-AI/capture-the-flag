@@ -22,17 +22,33 @@
 // decode-grade driver belongs to the Red Sub-GHz lane. BENCH-OWED:
 // never run on real hardware yet (Lane 8).
 //
-// CS pin: no board header assigns CC1101 wiring yet (platform lane);
-// BOARD_CC1101_CS overrides, default is the CYD's free CN1 line class.
+// Wiring (Joshua reference update, Dec 23 2026, from the CYD
+// datasheets): the spare GPIOs broken out on the CYD's connectors
+// are exactly GPIO22, GPIO27 and GPIO35 (input-only) — touch owns
+// 25/32/33/39/36 and nothing else is free. The CC1101 hookup is
+// designed to that budget:
+//   GPIO22 -> CC1101 SCLK
+//   GPIO27 -> CC1101 SI   (MOSI, ESP32 -> CC1101)
+//   GPIO35 -> CC1101 SO   (MISO, CC1101 -> ESP32: an input-only pin
+//                          on an input-only line — correct direction)
+//   CSn    -> tied to GND (see below)
+//   GDO0/GDO2 -> not wired; the driver polls RSSI per dwell instead
+//                of taking a carrier interrupt.
+// CSn tied low is a documented CC1101 single-slave configuration:
+// with one slave on the bus, register/strobe access works with CSn
+// held low after the power-on settle wait; SO readiness is visible
+// on GPIO35 from the first clock. A board variant that breaks out a
+// real CS line defines BOARD_CC1101_CS and gets toggling instead.
 
-#ifndef BOARD_CC1101_CS
-#define BOARD_CC1101_CS 5
-#endif
+#define BOARD_CC1101_SCLK 22
+#define BOARD_CC1101_SI 27
+#define BOARD_CC1101_SO 35
 
 namespace {
 
 QueueHandle_t g_results = nullptr;
 
+#ifdef BOARD_CC1101_CS
 uint8_t cc_read(uint8_t addr) {
     digitalWrite(BOARD_CC1101_CS, LOW);
     SPI.transfer(addr | 0x80);
@@ -53,6 +69,19 @@ void cc_strobe(uint8_t strobe) {
     SPI.transfer(strobe);
     digitalWrite(BOARD_CC1101_CS, HIGH);
 }
+#else
+uint8_t cc_read(uint8_t addr) {
+    SPI.transfer(addr | 0x80);
+    return SPI.transfer(0);
+}
+
+void cc_write(uint8_t addr, uint8_t value) {
+    SPI.transfer(addr);
+    SPI.transfer(value);
+}
+
+void cc_strobe(uint8_t strobe) { SPI.transfer(strobe); }
+#endif
 
 void cc_set_freq(uint32_t freq_khz) {
     const uint32_t freq = static_cast<uint32_t>(
@@ -63,9 +92,14 @@ void cc_set_freq(uint32_t freq_khz) {
 }
 
 void cc_init() {
+#ifdef BOARD_CC1101_CS
     pinMode(BOARD_CC1101_CS, OUTPUT);
     digitalWrite(BOARD_CC1101_CS, HIGH);
-    SPI.begin();
+#endif
+    // Explicit pin map: the default SPI pins are touch/display lines
+    // on this board and must never be touched (see wiring note).
+    SPI.begin(BOARD_CC1101_SCLK, BOARD_CC1101_SO, BOARD_CC1101_SI, -1);
+    delay(5);         // power-on settle with CSn held low
     cc_strobe(0x30);  // SRES
     delay(5);
     cc_write(0x08, 0x02);  // PKTCTRL0: infinite packet length

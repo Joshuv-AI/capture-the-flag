@@ -13,6 +13,16 @@ scan_module registry adapter).
 | ble | `src/features/scan/ble_scan.cpp` | Arduino BLE passive scan, core 0 task, lazy-started on first feed drain | always |
 | subghz | `src/features/scan/subghz_scan.cpp` | CC1101 SPI carrier listen | only when the board header defines `BOARD_HAS_CC1101` (`CTF_SUBGHZ_PRESENT`); cleanly absent otherwise |
 
+CC1101 wiring on the CYD (Joshua reference update, Dec 23 2026 —
+the spare connector GPIOs are exactly 22, 27 and 35-input-only;
+touch owns 25/32/33/39/36): GPIO22 → SCLK, GPIO27 → SI (MOSI),
+GPIO35 → SO (MISO — input-only pin on an input-only line), CSn tied
+to GND (single-slave held-low configuration), GDO lines unwired —
+the driver polls RSSI per dwell instead of taking an interrupt.
+Alert hardware backing on the same board for Lane 2/5 surfaces:
+RGB LED, light sensor, amplified speaker output are free to use
+(alert states / ambient dimming / audible alerts).
+
 Every producer emits the extended `ScanResult` (scan_core.h): display
 name, identity, RSSI, radio, Lane-6 radio detail, KNOWN/NEW/ALERT
 badge, fingerprint confidence, last-seen. The governing row format is
