@@ -1163,6 +1163,10 @@ void build_tools() {
         // Dec 23, 2026; fixed at integration).
         lv_obj_set_flex_flow(grid, LV_FLEX_FLOW_ROW_WRAP);
         lv_obj_set_flex_align(grid, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+        // The column is the one scroll surface: the grid itself must
+        // not capture scrolling, or tiles below the fold can never be
+        // scrolled into reach (they live in the column's overflow).
+        lv_obj_clear_flag(grid, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_set_style_pad_column(grid, 4, 0);
         lv_obj_set_style_pad_row(grid, 4, 0);
         ui_build_grid_tiles(grid, FEATURE_GRID_TOOLS, false);
