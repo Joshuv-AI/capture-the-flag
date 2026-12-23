@@ -29,6 +29,17 @@ The angle the community actually rewards in this space is *camera accountability
 ## Adapter-First Rule (Joshua, Dec 23, 2026 — standing)
 Never scope a feature to the bare board alone. Every feature is specced with its adapter expansions in the same pass: what it becomes with an RX5808, CC1101, PN532, LoRa (SX1276/1262), 802.15.4 (Zigbee/Thread), CAN transceiver, GPS, IR, or Ethernet plugged in. The full matrix is `docs/ADAPTERS.md`. Headlines: **LoRa** turns the Phase-2 mesh from room-scale (Wi-Fi) into neighborhood-scale (kilometers), adds Meshtastic compatibility and off-grid Sentry alert relay; **Zigbee/Thread** adds a smart-home census (bulbs/locks/sensors that Wi-Fi/BLE never see), network mapping, and makes Minino a first-class merge citizen — and is the strongest argument for an ESP32-C6 board variant (native 802.15.4). FPV Watch was the first feature built under this rule: RX5808 treated as acquired ($12) and built as-if-fitted the same night.
 
+## Grid-Down Suite — survival / infrastructure-failure lane (proposed Dec 23, 2026 at Joshua's prompt; Konan's shortlist, design in repo `docs/GRID-DOWN.md`)
+The survival audience is literally where this project started (the anchor reel was a survival account). The suite's premise: when infrastructure fails, RF is how you know first and communicate last.
+- **Outage Sentinel** (pure software, ships on bare board): Know Your Normal learns the baseline of neighborhood access points and beacons; when they vanish *en masse* in seconds, that's a local grid-failure signature — the device timestamps it, logs the collapse order, and alerts over LoRa before any utility announcement exists. Nobody ships this.
+- **Emergency Radio** (Si4732/Si4735 adapter, ~$12): AM/FM/shortwave/**NOAA weather band** reception with RDS/alert display. In a real grid-down, broadcast radio is the last information network standing.
+- **Radiation Monitor** (Geiger adapter, CAJOE-class pulse-output boards): counts-per-minute, µSv/h estimate, dose log, threshold alarms. The grid-attack/nuclear scenario is the one case where this reading decides where you go.
+- **Air Watch** (PMS5003 particulate + CO adapter): smoke/chemical-event early warning with trend alarms.
+- **Beacon & Check-In** (LoRa + GPS adapters): one-tap distress packet (callsign + coordinates + status) relayed unit-to-unit, scheduled mesh check-ins with a missed-check-in alert, SOS strobe/tone.
+- **GPS Jam/Spoof Watch** (GPS adapter): loss-of-lock, satellite-count collapse, and clock-sanity anomalies flagged as probable jamming — pairs with Jam Detect.
+- **Offline Reference** (SD card): first-aid, water, shelter, and radio-procedure guides rendered on-device from the SD slot the CYD already has.
+- **Cut as gimmicks:** EMP "detection" (no such sensor exists at this class), internet-fed attack warnings (they die with the grid they're warning about), anything claiming prediction instead of detection.
+
 ## INCLUDE — Platform (serves both teams, and the product itself)
 10. **Definition Updates.** Fingerprint database ships separately from firmware — signed, versioned, updated over Wi-Fi/USB without reflashing; community-contributed signatures reviewed and pushed to everyone. This is the adoption engine.
 11. **Signed, plain-language reporting.** Ed25519-signed tamper-evident detection logs (contract-grade evidence) + a companion export that explains findings in plain words with GPS tags and map-ready files (CSV/KML). Incumbents hand you a raw text file.
