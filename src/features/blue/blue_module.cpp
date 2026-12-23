@@ -1,0 +1,290 @@
+// Lane 2 (Blue) registry adapter — the ONLY LVGL file in this area.
+// All Blue logic lives in the LVGL-free engines beside this file
+// (baseline/outage/sentry/locate/spectrum/attack/csi/sweeps/
+// echo_guard/door_census/grid_down); this file wires them to their
+// navigation homes per docs/NAVIGATION-ASSIGNMENTS.md via the
+// feature registry (docs/FEATURE-MODULE-INTERFACE.md §4). It does not
+// edit ui.cpp: tiles/screens/polls register from here, and each
+// screen's Back target is the grid it was entered from, captured in
+// the tile callback (the registry's documented pattern).
+//
+// Provenance: every feature wired here is a genuine original
+// (docs/CURATED-FEATURES.md) or a Konan improvement — no upstream
+// code is ported in this area; see docs/PROVENANCE.md (Lane 2 entry).
+// The one adopted member, the BLE spam-flood Hunter (M73), is an
+// original build inside attack.cpp (features only, never NEMO code).
+//
+// Dependency: engines consume observations through their observe()
+// APIs. The scan-core fan-out that feeds them on device is Lane 1's
+// surface (src/core); until it lands, screens render engine state
+// (empty/learning states are shown honestly, never faked).
+
+#include <lvgl.h>
+
+#include <cstdio>
+#include <cstring>
+
+#include "app/feature_registry.h"
+#include "features/blue/attack.h"
+#include "features/blue/baseline.h"
+#include "features/blue/csi.h"
+#include "features/blue/door_census.h"
+#include "features/blue/echo_guard.h"
+#include "features/blue/grid_down.h"
+#include "features/blue/locate.h"
+#include "features/blue/outage.h"
+#include "features/blue/sentry.h"
+#include "features/blue/spectrum.h"
+#include "features/blue/sweeps.h"
+
+namespace {
+
+constexpr uint32_t kColBg = 0x10141B;
+constexpr uint32_t kColTopbar = 0x0D1117;
+constexpr uint32_t kColCard = 0x151B25;
+constexpr uint32_t kColGhostBrd = 0x2C3646;
+constexpr uint32_t kColText = 0xE8ECF1;
+constexpr uint32_t kColSub = 0xC8D2E0;
+constexpr uint32_t kColBlue = 0x3D9BFF;
+
+// Return stack: tile -> hub screen -> flow-step screen must unwind
+// one level per Back, so returns are pushed/popped, not overwritten.
+lv_obj_t *g_return_stack[4] = {};
+std::size_t g_return_depth = 0;
+void push_return(lv_obj_t *scr) {
+    if (g_return_depth < 4) g_return_stack[g_return_depth++] = scr;
+}
+lv_obj_t *pop_return() {
+    return g_return_depth ? g_return_stack[--g_return_depth] : nullptr;
+}
+
+uint32_t now_s() { return lv_tick_get() / 1000; }
+
+// ---- per-screen body formatters (engine summaries) ----
+void fmt_baseline(char *b, std::size_t n) { baseline_summary("home", b, n); }
+void fmt_csi(char *b, std::size_t n) { csi_summary(b, n); }
+void fmt_sentry(char *b, std::size_t n) { sentry_summary(b, n); }
+void fmt_watchlist(char *b, std::size_t n) { watchlist_summary(b, n); }
+void fmt_locate(char *b, std::size_t n) { locate_summary(b, n, now_s()); }
+void fmt_attack(char *b, std::size_t n) { attack_summary(b, n); }
+void fmt_sweeps(char *b, std::size_t n) { sweeps_summary(b, n); }
+void fmt_spectrum(char *b, std::size_t n) { spectrum_summary(b, n, now_s()); }
+void fmt_echo(char *b, std::size_t n) { echo_summary(b, n); }
+void fmt_door(char *b, std::size_t n) { door_summary(b, n); }
+void fmt_grid(char *b, std::size_t n) { grid_down_summary(b, n); }
+void fmt_outage(char *b, std::size_t n) { outage_summary(b, n); }
+void fmt_replay(char *b, std::size_t n) {
+    std::snprintf(b, n, "Replay Watch\nEnrolled: %s\nDup window: %us\nGeometry: +/-%d dB\nVerdicts carry the\nplain-language fix.",
+                  echo_enrolled() ? "yes" : "no", kReplayWindowS,
+                  static_cast<int>(kReplayGeometryDb));
+}
+
+struct BlueScreen {
+    lv_obj_t *scr;
+    lv_obj_t *body;
+    void (*fmt)(char *, std::size_t);
+    const char *child_id;    // flow-step screen reachable from here
+    const char *child_label;
+};
+
+BlueScreen g_baseline{nullptr, nullptr, fmt_baseline, nullptr, nullptr};
+BlueScreen g_csi{nullptr, nullptr, fmt_csi, nullptr, nullptr};
+BlueScreen g_sentry{nullptr, nullptr, fmt_sentry, nullptr, nullptr};
+BlueScreen g_watchlist{nullptr, nullptr, fmt_watchlist, nullptr, nullptr};
+BlueScreen g_locate{nullptr, nullptr, fmt_locate, nullptr, nullptr};
+BlueScreen g_attack{nullptr, nullptr, fmt_attack, nullptr, nullptr};
+BlueScreen g_sweeps{nullptr, nullptr, fmt_sweeps, nullptr, nullptr};
+BlueScreen g_spectrum{nullptr, nullptr, fmt_spectrum, nullptr, nullptr};
+BlueScreen g_echo{nullptr, nullptr, fmt_echo, "replay_watch", "Replay Watch"};
+BlueScreen g_door{nullptr, nullptr, fmt_door, nullptr, nullptr};
+BlueScreen g_grid{nullptr, nullptr, fmt_grid, "outage", "Outage Sentinel"};
+BlueScreen g_outage{nullptr, nullptr, fmt_outage, nullptr, nullptr};
+BlueScreen g_replay{nullptr, nullptr, fmt_replay, nullptr, nullptr};
+
+BlueScreen *all_screens[] = {&g_baseline, &g_csi, &g_sentry, &g_watchlist,
+                             &g_locate,   &g_attack, &g_sweeps, &g_spectrum,
+                             &g_echo,     &g_door,  &g_grid,   &g_outage, &g_replay};
+
+void refresh(BlueScreen &s) {
+    if (s.body == nullptr || s.fmt == nullptr) return;
+    char buf[256];
+    s.fmt(buf, sizeof(buf));
+    lv_label_set_text(s.body, buf);
+}
+
+void back_cb(lv_event_t *) {
+    lv_obj_t *target = pop_return();
+    if (target != nullptr) lv_scr_load(target);
+}
+
+void child_cb(lv_event_t *e) {
+    const char *id = static_cast<const char *>(lv_event_get_user_data(e));
+    lv_obj_t *target = feature_screen(id);
+    if (target != nullptr) {
+        push_return(lv_scr_act());
+        lv_scr_load(target);
+    }
+}
+
+void build_screen(BlueScreen &s, const char *title) {
+    lv_obj_t *scr = lv_obj_create(nullptr);
+    s.scr = scr;
+    lv_obj_set_style_bg_color(scr, lv_color_hex(kColBg), 0);
+    lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, 0);
+    lv_obj_set_style_text_color(scr, lv_color_hex(kColText), 0);
+    lv_obj_set_style_border_width(scr, 0, 0);
+    lv_obj_set_style_pad_all(scr, 0, 0);
+
+    lv_obj_t *hdr = lv_obj_create(scr);
+    lv_obj_set_size(hdr, lv_pct(100), 38);
+    lv_obj_set_style_bg_color(hdr, lv_color_hex(kColTopbar), 0);
+    lv_obj_set_style_bg_opa(hdr, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(hdr, 0, 0);
+    lv_obj_set_style_pad_all(hdr, 0, 0);
+    lv_obj_clear_flag(hdr, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *dot = lv_obj_create(hdr);
+    lv_obj_set_size(dot, 9, 9);
+    lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(dot, lv_color_hex(kColBlue), 0);
+    lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(dot, 0, 0);
+    lv_obj_align(dot, LV_ALIGN_LEFT_MID, 12, 0);
+    lv_obj_clear_flag(dot, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *t = lv_label_create(hdr);
+    lv_label_set_text(t, title);
+    lv_obj_set_style_text_font(t, &lv_font_montserrat_14, 0);
+    lv_obj_align(t, LV_ALIGN_LEFT_MID, 30, 0);
+
+    lv_obj_t *back = lv_btn_create(hdr);
+    lv_obj_set_size(back, 62, 26);
+    lv_obj_align(back, LV_ALIGN_RIGHT_MID, -8, 0);
+    lv_obj_set_style_bg_color(back, lv_color_hex(kColCard), 0);
+    lv_obj_set_style_border_color(back, lv_color_hex(kColGhostBrd), 0);
+    lv_obj_set_style_border_width(back, 1, 0);
+    lv_obj_set_style_radius(back, 8, 0);
+    lv_obj_set_style_shadow_width(back, 0, 0);
+    lv_obj_add_event_cb(back, back_cb, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t *bl = lv_label_create(back);
+    lv_label_set_text(bl, "Back");
+    lv_obj_set_style_text_font(bl, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(bl, lv_color_hex(kColSub), 0);
+    lv_obj_center(bl);
+
+    lv_obj_t *body = lv_label_create(scr);
+    s.body = body;
+    lv_label_set_long_mode(body, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(body, 216);
+    lv_obj_set_style_text_font(body, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(body, lv_color_hex(kColSub), 0);
+    lv_obj_align(body, LV_ALIGN_TOP_LEFT, 12, 52);
+    refresh(s);
+
+    if (s.child_id != nullptr) {
+        lv_obj_t *btn = lv_btn_create(scr);
+        lv_obj_set_size(btn, 180, 34);
+        lv_obj_align(btn, LV_ALIGN_BOTTOM_MID, 0, -14);
+        lv_obj_set_style_bg_color(btn, lv_color_hex(kColCard), 0);
+        lv_obj_set_style_border_color(btn, lv_color_hex(kColGhostBrd), 0);
+        lv_obj_set_style_border_width(btn, 1, 0);
+        lv_obj_set_style_radius(btn, 8, 0);
+        lv_obj_set_style_shadow_width(btn, 0, 0);
+        lv_obj_add_event_cb(btn, child_cb, LV_EVENT_CLICKED,
+                            const_cast<char *>(s.child_id));
+        lv_obj_t *cl = lv_label_create(btn);
+        lv_label_set_text(cl, s.child_label);
+        lv_obj_set_style_text_font(cl, &lv_font_montserrat_14, 0);
+        lv_obj_center(cl);
+    }
+}
+
+void build_baseline() { build_screen(g_baseline, "Baseline"); }
+void build_csi() { build_screen(g_csi, "CSI Room Sense"); }
+void build_sentry() { build_screen(g_sentry, "Sentry"); }
+void build_watchlist() { build_screen(g_watchlist, "Watchlist"); }
+void build_locate() { build_screen(g_locate, "Locate"); }
+void build_attack() { build_screen(g_attack, "Attack-Against-You"); }
+void build_sweeps() { build_screen(g_sweeps, "Guided Sweeps"); }
+void build_spectrum() { build_screen(g_spectrum, "Spectrum"); }
+void build_echo() { build_screen(g_echo, "Echo Guard"); }
+void build_door() { build_screen(g_door, "Door Census"); }
+void build_grid() { build_screen(g_grid, "Grid-Down"); }
+void build_outage() { build_screen(g_outage, "Outage Sentinel"); }
+void build_replay() { build_screen(g_replay, "Replay Watch"); }
+
+void go(const char *id, lv_event_t *) {
+    lv_obj_t *target = feature_screen(id);
+    if (target == nullptr) return;
+    push_return(lv_scr_act());
+    lv_scr_load(target);
+    // Refresh the destination body on entry.
+    for (BlueScreen *s : all_screens) {
+        if (s->scr == target) refresh(*s);
+    }
+}
+
+void go_baseline_cb(lv_event_t *e) { go("baseline", e); }
+void go_csi_cb(lv_event_t *e) { go("csi", e); }
+void go_sentry_cb(lv_event_t *e) { go("sentry", e); }
+void go_watchlist_cb(lv_event_t *e) { go("watchlist", e); }
+void go_locate_cb(lv_event_t *e) { go("locate", e); }
+void go_attack_cb(lv_event_t *e) { go("attack", e); }
+void go_sweeps_cb(lv_event_t *e) { go("sweeps", e); }
+void go_spectrum_cb(lv_event_t *e) { go("spectrum", e); }
+void go_echo_cb(lv_event_t *e) { go("echo_guard", e); }
+void go_door_cb(lv_event_t *e) { go("door_census", e); }
+void go_grid_cb(lv_event_t *e) { go("grid_down", e); }
+
+void blue_poll_cb(lv_timer_t *) {
+    lv_obj_t *act = lv_scr_act();
+    for (BlueScreen *s : all_screens) {
+        if (s->scr == act) refresh(*s);
+    }
+}
+
+// Tile order = NAVIGATION-ASSIGNMENTS index x 10 (the core planned
+// tiles these replace carried the same orders, so grid slots hold).
+const FeatureTile kTiles[] = {
+    {"Baseline", "working", go_baseline_cb, false, FEATURE_GRID_BLUE, 20},
+    {"CSI Room Sense", "working", go_csi_cb, false, FEATURE_GRID_BLUE, 30},
+    {"Sentry", "working", go_sentry_cb, false, FEATURE_GRID_BLUE, 40},
+    {"Locate", "working", go_locate_cb, false, FEATURE_GRID_BLUE, 50},
+    {"Spectrum", "working", go_spectrum_cb, false, FEATURE_GRID_BLUE, 60},
+    {"Watchlist", "working", go_watchlist_cb, false, FEATURE_GRID_BLUE, 70},
+    {"Attack-Against-You", "working", go_attack_cb, false, FEATURE_GRID_BLUE, 80},
+    {"Guided Sweeps", "working", go_sweeps_cb, false, FEATURE_GRID_BLUE, 90},
+    {"Echo Guard", "working", go_echo_cb, false, FEATURE_GRID_BLUE, 100},
+    {"Door Census", "working", go_door_cb, false, FEATURE_GRID_BLUE, 110},
+    {"Grid-Down", "working", go_grid_cb, false, FEATURE_GRID_BLUE, 120},
+};
+
+const ScreenDef kScreens[] = {
+    {"baseline", &g_baseline.scr, build_baseline},
+    {"csi", &g_csi.scr, build_csi},
+    {"sentry", &g_sentry.scr, build_sentry},
+    {"watchlist", &g_watchlist.scr, build_watchlist},
+    {"locate", &g_locate.scr, build_locate},
+    {"attack", &g_attack.scr, build_attack},
+    {"sweeps", &g_sweeps.scr, build_sweeps},
+    {"spectrum", &g_spectrum.scr, build_spectrum},
+    {"echo_guard", &g_echo.scr, build_echo},
+    {"door_census", &g_door.scr, build_door},
+    {"grid_down", &g_grid.scr, build_grid},
+    {"outage", &g_outage.scr, build_outage},
+    {"replay_watch", &g_replay.scr, build_replay},
+};
+
+const PollDef kPolls[] = {
+    {"blue_refresh", blue_poll_cb, 1000},
+};
+
+const FeatureModule kBlueModule = {
+    "blue", kTiles, CTF_ARRAY_LEN(kTiles),
+    kScreens, CTF_ARRAY_LEN(kScreens),
+    kPolls, CTF_ARRAY_LEN(kPolls),
+    nullptr, 0, nullptr, 0,
+};
+CTF_REGISTER_MODULE(kBlueModule);
+
+}  // namespace
