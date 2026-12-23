@@ -14,8 +14,11 @@ fuzzed in isolation. **Companion documents, not duplicated here:**
 - `docs/FUNCTIONAL-TEST-CASES.md` — the oracle lane: **FT-01…FT-75**
   scripted cases with expected results, incl. 25 recorded ORACLE GAPs.
   A SPEC-level FT case is the acceptance oracle for its feature in this
-  plan; an ORACLE GAP blocks a "verified" claim for that behavior until
-  the docs/decisions lane closes it.
+  plan — at full functional depth for genuine originals, glue, and
+  Konan improvements; for ported upstream features it serves as an
+  integration check, per the *Testing basis: merge, not rewrite*
+  section below. An ORACLE GAP blocks a "verified" claim for that
+  behavior until the docs/decisions lane closes it.
 - `docs/NAVIGATION-MODEL.md` §9 — the hard budgets (tap counts, category
   caps, tile caps) are testable assertions in this plan (§5 below).
 - `docs/NAVIGATION-ASSIGNMENTS.md` — the denominator source: every live
@@ -33,6 +36,56 @@ fuzzed in isolation. **Companion documents, not duplicated here:**
 (381 − 7 cut − 4 unplaced); the 7 cut rows are tested by *absence*
 (no tile, no menu entry, no search hit) and the 4 unplaced rows are
 owned by the docs/decisions lane until placed (§11, Lane 6).
+
+---
+
+## Testing basis: merge, not rewrite (Joshua correction, Dec 23, 2026)
+
+**This build is a MERGE, not a rewrite.** Feature lanes adopt the
+**winning upstream implementation per feature from the parity matrix**
+(`docs/PARITY-MATRIX.md`) — porting its actual code, with its
+optimizations — instead of reimplementing the feature from scratch.
+Original code is written only for:
+
+- **Genuine originals** — the features in `docs/CURATED-FEATURES.md`;
+- **Glue** — the navigation model, the Blue/Red pairing, and the UI
+  shell;
+- **Konan improvements** layered on top of a port.
+
+**The testing basis follows from that.** Upstream features are **NOT
+re-proven from zero**: the upstream community has already tested the
+ported implementation, and this plan does not re-litigate its internal
+functional correctness. Testing under this plan is:
+
+- **(a) Integration** — every feature is reachable and works *inside
+  our firmware* on the CYD environment: wired to its home, its inputs
+  and outputs connected, its data path live (against stubs where
+  hardware is absent, per the stub honesty rule in §1);
+- **(b) Full-surface simulator pass** — every screen and flow exercised
+  on the real user path in the host simulator (§3–§5; §14 gate item 1);
+- **(c) Compile gates** — the CYD build and the per-board builds
+  (§14 gate items 2–3).
+
+**Per-item test depth, by item class:**
+
+| Item class | Test depth |
+|---|---|
+| **Ported upstream feature** (winner per the parity matrix) | **Integration-level**: reachable by the real user path, wired to its home and data path, operates in-firmware, sim-exercised (§2 state `sim-exercised`). No from-zero functional proving of the ported logic itself. Where an FT case exists for a ported feature, it is used as an integration check — does it behave as expected *here*, in our firmware — not as a re-proof of the upstream implementation. U tests assigned to ported parsers/writers/runtimes likewise check conformance at our boundaries (formats, data shapes, outputs as integrated), not upstream internals. |
+| **Genuine original** (`docs/CURATED-FEATURES.md`) | **Full functional test depth**: U/S tests against its spec / FT oracle, exactly as this plan originally specified. |
+| **Glue** (navigation model, Blue/Red pairing, UI shell) and **Konan improvements** | **Full functional test depth**: U/S tests against their spec, exactly as originally specified — this code has no upstream test history to inherit. |
+
+**Entry criterion (all feature lanes):** a ported feature's provenance
+(winner + license, per `docs/PROVENANCE.md`) must be recorded before
+its item can leave `not-built`.
+
+Nothing else in this plan changes: the fraction accounting (§2), the
+per-item state model, all IDs, and the Wave-final gate (§14) stand as
+written. The gate still requires full-surface sim exercise +
+regression + CYD build for every item; only the *depth basis* per item
+class changes. Where a lane section below reads as prescribing
+from-zero functional proving of a feature, it is read subject to this
+section: full depth for originals, glue, and Konan improvements;
+integration-level for ports.
 
 ---
 
@@ -103,6 +156,12 @@ reported in their own denominators and are **never added into the 381**.
    the expected result (an FT ORACLE GAP or an unclosed Lane 6
    decision). Counts as uncovered, reported by name, never silently
    dropped from the denominator.
+
+**Depth note (merge basis):** "passed its assigned test" in state 3 is
+read per item class under *Testing basis: merge, not rewrite* —
+integration-level tests for ported features, full functional tests for
+originals, glue, and Konan improvements. The state itself, and what
+counts as covered, do not change.
 
 **Lane fraction = `sim-exercised items / lane denominator`**, always
 reported with both numbers and the state split, e.g.:
@@ -400,13 +459,19 @@ FT oracle where one exists). Detector logic with a defined oracle
 (baseline diffing L1-16, posture grading, fingerprint matching): **U+S**.
 Grid-Down member screens, Echo Guard self-test (Replay Lab is Red-paired
 but Blue-homed, M52), Door Threshold Lab (M56): **S**, plus **H**
-components per §15 (real radio/GPS/door hardware).
+components per §15 (real radio/GPS/door hardware). **Depth per item
+class (merge basis):** ported detector/feature logic is tested
+integration-level — the S walk and any FT case check that it operates
+in-firmware; full U+S depth applies where the logic is ours (posture
+grading, originals, glue, Konan improvements).
 **Oracle gate:** Camera/Door posture grading rubrics are Lane 6's top
 oracle gaps — M32/M55 grading items are `blocked-oracle-gap` until the
 rubrics land; the screens can still be `sim-exercised` for navigation
 with the grading item reported separately.
 **Entry:** Lane 1 stubs for every detector the lane consumes; FT case
 (or recorded ORACLE GAP) named per Tile before its build starts.
+Ported features: provenance (winner + license) recorded before the
+item leaves `not-built` (merge-basis entry criterion).
 **Exit:** `pio run -e cyd_2432s028` passes; `sim_rounds.sh` passes incl.
 F13, F17, F18, F20, F22, F23, F25; every Blue tile label in `ui.cpp`
 matches its item state (§2 tile-label rule).
@@ -426,8 +491,18 @@ these oracles, extend them). Capture file writers (pcap, HCCAPX,
 `.sub`): **U** (byte-level format checks per M112) + **S** (result
 surface shows M111 verified-write state). Anything that transmits,
 emulates, or jams: the *arming path* is S; the *effect* is **H** (§15).
+**Depth per item class (merge basis):** for ported parsers/engines/
+writers, the U tests are integration checks — byte-level conformance
+at our boundaries and correct operation as integrated — not from-zero
+re-proofs of the upstream implementation; full U+S depth applies to
+original engines (e.g. the ONVIF census parser, the ATM pack
+validator) and Konan improvements. The §4.2 safety-line tests apply at
+full strength to every executing Red flow regardless of class — they
+test our glue (arming path, gates), not upstream logic.
 **Entry:** hold-to-confirm + VALHALLA pattern available from Lane 4/5;
 LAN/BLE/RF stubs for target data; FT case or ORACLE GAP named per Tile.
+Ported features: provenance (winner + license) recorded before the
+item leaves `not-built` (merge-basis entry criterion).
 **Exit:** `pio run -e cyd_2432s028` passes; `sim_rounds.sh` passes incl.
 F14, F19, F21, F24 and every §4.2 safety-line test; Red tile labels
 match item states; no banned action (SPEC-LOCKED boundaries) reachable
@@ -447,10 +522,17 @@ state, never a silent success). Scripting runtimes (M246 family):
 **U+S** (run a fixed script corpus, assert outputs). Platform patterns:
 tested at surfacing points — M28/M94 in Lane 3's walks, M342 toasts via
 I25, M344 via I5-generalized scroll checks on every grid, M111 via
-F18 + every capture result in Lane 3.
+F18 + every capture result in Lane 3. **Depth per item class (merge
+basis):** ported Tools and ported runtimes (M246 family) are tested
+integration-level — the script corpus and format checks verify they
+run correctly as integrated, not a re-proof of the upstream
+implementation; full depth for original Tools, the M111/M112 glue,
+and Konan improvements.
 **Entry:** stub SD/filesystem for T2; script corpus for T5; adapter
 presence stubs for gated Tools (M61 CAN, M69/M103 S3-gated — gated
-explainer path is S, function is H).
+explainer path is S, function is H). Ported features: provenance
+(winner + license) recorded before the item leaves `not-built`
+(merge-basis entry criterion).
 **Exit:** `pio run -e cyd_2432s028` passes; `sim_rounds.sh` passes incl.
 F15, I23–I25; Tools tile labels match item states; every Platform row
 has at least one named exercised surfacing point or is reported
