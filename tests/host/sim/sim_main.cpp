@@ -37,6 +37,7 @@
 #include "features/atm_wall.h"
 #include "features/blue/alert_io.h"
 #include "features/red/selftests.h"
+#include "features/red/redrf_adapter.h"
 #include "stubs.h"
 
 namespace {
@@ -480,8 +481,8 @@ void phase_a() {
     lv_obj_t *atm_tile = find_clickable(act, "ATM Wall");
     check(atm_tile != nullptr, "A20 red ATM Wall tile exists");
     lv_obj_t *rgrid = atm_tile ? lv_obj_get_parent(atm_tile) : nullptr;
-    check(rgrid != nullptr && lv_obj_get_child_cnt(rgrid) == 5,
-          "A21 red grid has 5 tiles");
+    check(rgrid != nullptr && lv_obj_get_child_cnt(rgrid) == 13,
+          "A21 red grid has 13 tiles (5 prior + 8 Red RF/NFC/IR lane)");
 
     // Planned Red tiles inert (Camera Census left this list when
     // Lane 3's working tile landed; see A58+ below).
@@ -1022,6 +1023,115 @@ void phase_a() {
               "A227 category entry reaches the category screen (2 taps from home)");
         lv_scr_load(feature_screen("home"));
         pump(50);
+    }
+
+    // ---- Red RF/NFC/IR lane (A228+): every new tile reaches its
+    // screen on the real grid path; adapter-absent holds show the
+    // requirement explainer and transmit nothing; the adapter-present
+    // path queues; M72/M556 detail screens hang off the Sub-GHz hub;
+    // M243's CR-7 note renders on the FM screen.
+    {
+        auto hold_fire = [](const char *needle) {
+            lv_obj_t *h = find_clickable(lv_scr_act(), needle);
+            if (h == nullptr) return false;
+            ensure_visible(h);
+            pump(30);
+            int cx = 0, cy = 0;
+            center_on_screen(h, &cx, &cy);
+            press_at(cx, cy);
+            pump(1500);  // full 1200 ms hold + margin
+            release();
+            pump(700);   // drain + poll cycles
+            return true;
+        };
+        check(tap_labelled(lv_scr_act(), "RED TEAM"), "A228 home RED TEAM button tappable");
+        check(lv_scr_act() == feature_screen("red"), "A229 red grid loads");
+        const struct { const char *tile; const char *id; const char *frag; } hubs[] = {
+            {"Sub-GHz Capture", "subghz", "Princeton"},
+            {"Jammer Full", "jammer", "Protokill"},
+            {"TV-B-Gone", "tvbgone", "power codes"},
+            {"FM Broadcast", "fm_broadcast", "CR-7"},
+            {"Universal Remote", "ir_remote", "learn mode"},
+            {"NFC Toolkit", "nfc_toolkit", "M321 dictionary"},
+            {"Chameleon Ultra", "chameleon", "M327 ops"},
+            {"ESB & MouseJack", "esb_mousejack", "MouseJack scan"},
+        };
+        int a = 230;
+        for (const auto &hb : hubs) {
+            char msg[128];
+            std::snprintf(msg, sizeof(msg), "A%d %s tile tappable", a++, hb.tile);
+            check(tap_labelled(lv_scr_act(), hb.tile), msg);
+            pump(50);
+            std::snprintf(msg, sizeof(msg), "A%d %s screen loads", a++, hb.tile);
+            check(lv_scr_act() == feature_screen(hb.id), msg);
+            std::snprintf(msg, sizeof(msg), "A%d %s body renders (%s)", a++, hb.tile, hb.frag);
+            check(subtree_has_label(lv_scr_act(), hb.frag, true), msg);
+            std::snprintf(msg, sizeof(msg), "A%d %s Back tappable", a++, hb.tile);
+            check(tap_labelled(lv_scr_act(), "Back"), msg);
+            pump(50);
+            std::snprintf(msg, sizeof(msg), "A%d %s back returns to red", a++, hb.tile);
+            check(lv_scr_act() == feature_screen("red"), msg);
+        }
+        // Adapter-absent explainer on the Sub-GHz hold (default sim
+        // state: no adapter detected, the bench-owed detection path).
+        check(tap_labelled(lv_scr_act(), "Sub-GHz Capture"), "A270 subghz tile tappable");
+        check(hold_fire("HOLD: Replay last capture"), "A271 subghz hold widget present");
+        check(subtree_has_label(lv_scr_act(), "Adapter not detected", true),
+              "A272 absent CC1101 -> explainer, nothing transmitted");
+        check(subtree_has_label(lv_scr_act(), "CC1101 on CN1", true),
+              "A273 explainer names the CN1 requirement");
+        // Adapter-present (sim-set) -> the action queues for the
+        // radio task; the screen still labels the radio path
+        // bench-owed rather than claiming a transmission.
+        redrf::sim_set_adapter(redrf::Adapter::kCc1101, true);
+        check(hold_fire("HOLD: Replay last capture"), "A274 subghz hold refires after drain");
+        check(subtree_has_label(lv_scr_act(), "Queued for the radio task", true),
+              "A275 adapter present -> queued for radio task");
+        check(subtree_has_label(lv_scr_act(), "bench-owed", true),
+              "A276 adapter-present radio path labeled bench-owed");
+        redrf::sim_set_adapter(redrf::Adapter::kCc1101, false);
+        // M72 detail screen from the hub.
+        check(tap_labelled(lv_scr_act(), "Remote-ID TX (M72)"), "A277 M72 hub button tappable");
+        pump(50);
+        check(lv_scr_act() == feature_screen("remote_id"), "A278 remote_id screen loads");
+        check(hold_fire("HOLD: Transmit Remote-ID"), "A279 remote-id hold present");
+        check(subtree_has_label(lv_scr_act(), "Bench-owed", true),
+              "A280 remote-id hold reports bench-owed, transmits nothing");
+        check(tap_labelled(lv_scr_act(), "Back"), "A281 remote-id Back tappable");
+        pump(50);
+        check(lv_scr_act() == feature_screen("subghz"), "A282 remote-id back returns to subghz hub");
+        // M556 detail screen from the hub, fed by the FPV producer.
+        sim_fpv_set_mode(2);  // scripted locks
+        check(tap_labelled(lv_scr_act(), "FPV alert tiers (M556)"), "A283 M556 hub button tappable");
+        pump(700);
+        check(lv_scr_act() == feature_screen("fpv_tiers"), "A284 fpv_tiers screen loads");
+        check(subtree_has_label(lv_scr_act(), "heartbeat", true),
+              "A285 M556 live tier renders tone + heartbeat from strongest lock");
+        check(tap_labelled(lv_scr_act(), "Back"), "A286 fpv_tiers Back tappable");
+        pump(50);
+        check(lv_scr_act() == feature_screen("subghz"), "A287 fpv_tiers back returns to subghz hub");
+        check(tap_labelled(lv_scr_act(), "Back"), "A288 subghz Back tappable");
+        pump(50);
+        check(lv_scr_act() == feature_screen("red"), "A289 subghz back returns to red");
+        // FM: the TA hijack hold is its own gate; absent FM TX module
+        // -> explainer. CR-7 body text already asserted in the hub
+        // walk above ("CR-7" fragment on the FM screen).
+        check(tap_labelled(lv_scr_act(), "FM Broadcast"), "A290 FM tile tappable");
+        check(hold_fire("Hijack Traffic Announcements"), "A291 M243 TA hold present (own gate)");
+        check(subtree_has_label(lv_scr_act(), "Adapter not detected", true),
+              "A292 TA hijack with no FM TX module -> explainer");
+        check(tap_labelled(lv_scr_act(), "Back"), "A293 FM Back tappable");
+        pump(50);
+        // NFC: absent PN532 -> explainer naming the I2C wiring.
+        check(tap_labelled(lv_scr_act(), "NFC Toolkit"), "A294 NFC tile tappable");
+        check(hold_fire("HOLD: Emulate tag"), "A295 NFC hold present");
+        check(subtree_has_label(lv_scr_act(), "PN532 I2C on CN1", true),
+              "A296 absent PN532 -> explainer names I2C CN1 wiring");
+        check(tap_labelled(lv_scr_act(), "Back"), "A297 NFC Back tappable");
+        pump(50);
+        check(lv_scr_act() == feature_screen("red"), "A298 NFC back returns to red");
+        check(tap_labelled(lv_scr_act(), "Back"), "A299 red Back tappable");
+        check(lv_scr_act() == feature_screen("home"), "A300 red back returns home");
     }
 
     std::printf("PHASE A: %d checks, %d failures\n", g_checks, g_fails);
