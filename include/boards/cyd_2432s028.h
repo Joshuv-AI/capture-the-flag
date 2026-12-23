@@ -24,3 +24,4 @@
 #define BOARD_HAS_PSRAM 0
 #define BOARD_HAS_5GHZ_WIFI 0
 #define BOARD_HAS_SD 1 // microSD slot on the back of the CYD
+#define BOARD_HAS_FPV_RX 0 // RX5808-class 5.8 GHz module not fitted; FPV Watch tile hides
