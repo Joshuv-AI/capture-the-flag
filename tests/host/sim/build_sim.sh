@@ -124,6 +124,10 @@ g++ -O1 -g -std=gnu++17 -Wall -Wextra -Wno-unused-parameter \
     "$REPO/src/features/camera_census.cpp" \
     "$REPO/src/features/red/camera_census_module.cpp" \
     "$REPO/src/features/red/selftests.cpp" \
+    "$REPO/src/features/red/rf_toolkit.cpp" \
+    "$REPO/src/features/red/nfc_tools.cpp" \
+    "$REPO/src/features/red/ir_tools.cpp" \
+    "$REPO/src/features/red/redrf_module.cpp" \
     "$REPO/src/features/tools/tools_module.cpp" \
     "$REPO/src/features/tools/ctf_crypto.cpp" \
     "$REPO/src/features/tools/ctf_hashes.cpp" \
