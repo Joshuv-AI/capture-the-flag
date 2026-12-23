@@ -4,6 +4,9 @@ Locked by Joshua, Dec 22, 2026 (voice call). "All of that implemented. Don't for
 ## Goal
 Build our own ESP32 firmware, not just flash a premade. Learn cybersecurity hands-on (home / own devices), build a product on par with — and better in its niche than — SquatchWatch / Marauder / Bruce / HaleHound, with a portfolio Joshua can show.
 
+## Paired-Feature Rule (Joshua, Dec 23, 2026 — standing, prospective only)
+Blue Team and Red Team are equals. **Every NEW feature added from this point forward ships as a pair:** a Red capability gets its Blue countermeasure/detection, and a Blue capability gets its Red test/validation counterpart. Applies only to features added after this rule — the existing feature set is not retroactively gated or reworked under it.
+
 ## Adapter-First Rule (Joshua, Dec 23, 2026 — standing)
 Never scope a feature to the bare board alone; users plug in adapters. Every feature is specced with its adapter expansions in the same pass (matrix: `docs/ADAPTERS.md` in the repo). LoRa (SX1276/1262) = neighborhood-scale mesh, Meshtastic compatibility, off-grid Sentry relay. Zigbee/Thread (802.15.4, native on ESP32-C6/H2) = smart-home census + network mapping + a runnable home for Minino. First application: FPV Watch built as-if the $12 RX5808 module is fitted.
 
