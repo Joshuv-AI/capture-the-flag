@@ -170,6 +170,11 @@ void child_cb(lv_event_t *e) {
     if (target != nullptr) {
         push_return(lv_scr_act());
         lv_scr_load(target);
+        // Refresh on entry, same as go(): child screens (e.g. AP
+        // Info) render live engine state, not build-time state.
+        for (BlueScreen *s : all_screens) {
+            if (s->scr == target) refresh(*s);
+        }
     }
 }
 

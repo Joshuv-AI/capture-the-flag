@@ -600,15 +600,25 @@ void phase_a() {
               "A268 door hub shows motion snapshots (M374)");
         check(tap_labelled(lv_scr_act(), "Back"), "A269 door Back tappable");
 
-        // M19 RING IT: absent for a generic target, present for FindMy.
+        // M19 RING IT: absent for a generic target, present for
+        // FindMy. "Absent" is checked on the button object itself
+        // (its HIDDEN flag): find_clickable would match the screen
+        // as an ancestor of the hidden button's label.
+        auto ring_button = []() -> lv_obj_t * {
+            for (lv_obj_t *x : tree(lv_scr_act()))
+                if (label_text(x) == "RING IT") return lv_obj_get_parent(x);
+            return nullptr;
+        };
         locate_set_target("TT:09", ECO_GENERIC_BLE);
         check(tap_labelled(lv_scr_act(), "Locate"), "A270 locate tile tappable");
         pump(1500);
-        check(find_clickable(lv_scr_act(), "RING IT") == nullptr,
+        lv_obj_t *rb = ring_button();
+        check(rb != nullptr && lv_obj_has_flag(rb, LV_OBJ_FLAG_HIDDEN),
               "A271 RING IT absent for generic target (M19)");
         locate_set_target("TT:10", ECO_APPLE_FINDMY);
         pump(1500);
-        check(find_clickable(lv_scr_act(), "RING IT") != nullptr,
+        rb = ring_button();
+        check(rb != nullptr && !lv_obj_has_flag(rb, LV_OBJ_FLAG_HIDDEN),
               "A272 RING IT present for FindMy target (M19)");
         check(tap_labelled(lv_scr_act(), "Back"), "A273 locate Back tappable");
         check(lv_scr_act() == feature_screen("blue"), "A274 residual walk ends on blue");

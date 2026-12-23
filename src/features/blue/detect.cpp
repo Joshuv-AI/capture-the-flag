@@ -40,8 +40,10 @@ IdSet g_cameras, g_bodycams, g_flock, g_glasses, g_skimmers, g_raven;
 IdSet g_flipper, g_pwn, g_pineapple, g_drones, g_trackers;
 uint32_t g_lorawan = 0;
 char g_netid_op[24] = "";
-PentestStats g_pentest{};
-DroneStats g_drone{};
+// RSSI sentinels start at -127 (silence), not 0: a zero-initialized
+// "best" would outrank every real (negative) reading.
+PentestStats g_pentest{0, 0, 0, 0, -127, -127, false};
+DroneStats g_drone{0, 0, -127};
 uint32_t g_findmy = 0;
 
 // Tracker persistence (M137/M138): per tracker id, the set of
