@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 
 #include <boards/board_config.h>
 
@@ -29,6 +30,23 @@ lv_obj_t *fpv_list;
 lv_obj_t *feed_list;
 lv_obj_t *feed_count_label;
 uint32_t feed_count = 0;
+
+// Live Feed row table (Fix F-2, docs/STRESS-TESTS.md): one row per
+// distinct BSSID, capped at kFeedMaxRows. Re-sightings refresh the
+// existing row in place; when the table is full and a new BSSID
+// arrives, the least-recently-seen row is evicted. Deterministic:
+// the same scan stream always produces the same list. Before this
+// fix the feed appended one row per scan result forever and
+// exhausted the LVGL pool in under a minute of real scanning.
+constexpr std::size_t kFeedMaxRows = 50;
+struct FeedRow {
+    char bssid[18];
+    lv_obj_t *btn;
+    uint32_t last_seen;  // feed_tick value at most recent sighting
+};
+FeedRow feed_rows[kFeedMaxRows];
+std::size_t feed_row_count = 0;
+uint32_t feed_tick = 0;
 
 void load(lv_obj_t *scr) { lv_scr_load(scr); }
 
@@ -105,16 +123,46 @@ void splash_done_cb(lv_timer_t *timer) {
 }
 
 // Drain scan results into the feed list. Runs on the UI core via LVGL timer,
-// so list mutation never races the renderer.
+// so list mutation never races the renderer. Rows are keyed by BSSID and
+// capped — see the FeedRow table above (Fix F-2).
 void feed_poll_cb(lv_timer_t *) {
     ScanResult r;
     while (scan_core_poll(r)) {
+        ++feed_tick;
         char line[96];
         snprintf(line, sizeof(line), "%s\n%d dBm  ch %u%s", r.ssid, r.rssi,
                  r.channel, r.open_network ? "  OPEN" : "");
-        lv_obj_t *btn = lv_list_add_btn(feed_list, nullptr, line);
-        lv_obj_set_style_text_font(btn, &lv_font_montserrat_14, 0);
-        ++feed_count;
+        FeedRow *row = nullptr;
+        for (std::size_t i = 0; i < feed_row_count; ++i) {
+            if (std::strcmp(feed_rows[i].bssid, r.bssid) == 0) {
+                row = &feed_rows[i];
+                break;
+            }
+        }
+        if (row != nullptr) {
+            // Re-sighting: refresh the row's text in place (the label is
+            // the list button's last child) and mark it recently seen.
+            row->last_seen = feed_tick;
+            lv_label_set_text(lv_obj_get_child(row->btn, lv_obj_get_child_cnt(row->btn) - 1), line);
+            continue;
+        }
+        ++feed_count;  // distinct networks seen this session
+        if (feed_row_count == kFeedMaxRows) {
+            // Full: evict the least-recently-seen row and reuse its slot.
+            std::size_t lru = 0;
+            for (std::size_t i = 1; i < feed_row_count; ++i) {
+                if (feed_rows[i].last_seen < feed_rows[lru].last_seen) lru = i;
+            }
+            lv_obj_del(feed_rows[lru].btn);
+            row = &feed_rows[lru];
+        } else {
+            row = &feed_rows[feed_row_count++];
+        }
+        std::strncpy(row->bssid, r.bssid, sizeof(row->bssid) - 1);
+        row->bssid[sizeof(row->bssid) - 1] = '\0';
+        row->last_seen = feed_tick;
+        row->btn = lv_list_add_btn(feed_list, nullptr, line);
+        lv_obj_set_style_text_font(row->btn, &lv_font_montserrat_14, 0);
     }
     if (feed_count > 0) {
         char buf[32];
@@ -182,6 +230,12 @@ lv_obj_t *make_grid(lv_obj_t *scr) {
     lv_obj_set_flex_align(grid, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     lv_obj_set_style_pad_row(grid, 6, 0);
     lv_obj_set_style_pad_column(grid, 6, 0);
+    // Tile count now exceeds the visible grid height (Blue: 12 tiles =
+    // 6 rows of 74px in a 268px grid; Red: 3 rows in 156px), so the
+    // grid must scroll vertically to reach the lower rows.
+    lv_obj_add_flag(grid, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scroll_dir(grid, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(grid, LV_SCROLLBAR_MODE_AUTO);
     return grid;
 }
 
@@ -237,6 +291,16 @@ void build_blue() {
     make_tile(grid, "Sentry", "planned", nullptr);
     make_tile(grid, "Locate", "planned", nullptr);
     make_tile(grid, "Spectrum", "planned", nullptr);
+    // Locked Blue/defensive features (CURATED-FEATURES.md) awaiting
+    // implementation: shown honestly as planned, no fake action.
+    // Door Census is Blue, Echo Guard is Blue countermeasures, and
+    // Grid-Down is the survival lane, placed Blue.
+    make_tile(grid, "Watchlist", "planned", nullptr);
+    make_tile(grid, "Attack-Against-You", "planned", nullptr);
+    make_tile(grid, "Guided Sweeps", "planned", nullptr);
+    make_tile(grid, "Echo Guard", "planned", nullptr);
+    make_tile(grid, "Door Census", "planned", nullptr);
+    make_tile(grid, "Grid-Down", "planned", nullptr);
 }
 
 void build_red() {
@@ -263,6 +327,9 @@ void build_red() {
 #endif
     make_tile(grid, "Overwatch", "planned", nullptr);
     make_tile(grid, "Parity tools", "planned", nullptr);
+    // Replay Lab is the Red pair to Echo Guard: self-test against
+    // Joshua's own gear/mesh only.
+    make_tile(grid, "Replay Lab", "planned", nullptr);
 }
 
 void build_atm() {

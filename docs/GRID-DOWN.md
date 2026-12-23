@@ -1,7 +1,7 @@
 # Grid-Down Suite — survival & infrastructure-failure features
 
-**Status: proposed Dec 23, 2026 (Joshua's prompt), designed, not yet
-locked.** The survival audience is where this project started — the anchor
+**Status: LOCKED Dec 23, 2026 (Joshua: "all that is locked").** The
+survival audience is where this project started — the anchor
 reel was a survival account's gadget post — and this suite is the lane
 none of the incumbent firmwares occupy at all.
 

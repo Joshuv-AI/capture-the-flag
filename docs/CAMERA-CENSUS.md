@@ -23,6 +23,21 @@ posture, and prove how it fails. That loop is this feature.
    credentials (small built-in list, hold-to-confirm, only ever run by the
    owner against an inventory they confirm), stale firmware vs. the
    definition pack, UPnP exposure, cloud-relay (P2P) enabled.
+   Planned additions (Dec 23, 2026, from community research — requirements,
+   not yet implemented; detection/posture only, read-only checks):
+   - **Clock-skew check:** camera clock vs. device time; skew over ~60 s is
+     flagged, since it silently breaks ONVIF authentication and timestamps
+     (dev.to onvif-scan write-up, CLOCK_SKEW finding).
+   - **Unauthenticated device-info exposure check:** whether
+     `GetDeviceInformation` (make/model/firmware/serial) answers with no
+     credentials at all, reported as an information-disclosure finding
+     (dev.to onvif-scan write-up, UNAUTH_INFO_DISCLOSURE finding).
+   - **Credentials-tried-once rule:** each credential — owner-supplied, or
+     from the small built-in default-check list already specced above — is
+     tried exactly once. Never credential-stuff, never retry or expand into
+     a dictionary; an inventory tool must never lock the owner out of their
+     own cameras (dev.to onvif-scan write-up: "A scanner must never lock you
+     out of your own cameras").
 3. **Blind Spot Test.** Against an inventoried Wi-Fi camera the user owns:
    brief link drop via the parity-union deauth primitive, timed and logged
    by Overwatch — did it keep recording locally, alert, or go blind?
@@ -49,7 +64,9 @@ posture, and prove how it fails. That loop is this feature.
 ## Boundaries baked into the design
 
 Posture checks that touch credentials run only from the confirmed inventory
-screen, behind hold-to-confirm — the same gate as every Red action. The
-census itself is passive-standard discovery traffic (the identical probe
+screen, behind hold-to-confirm — the same gate as every Red action — and
+under the credentials-tried-once rule above: one attempt per credential, no
+stuffing, no dictionary expansion beyond the already-specced small built-in
+default-check list. The census itself is passive-standard discovery traffic (the identical probe
 the vendors' own apps send); nothing in this lane spoofs, jams, or touches
 a camera that hasn't been inventoried by its owner for the active checks.
