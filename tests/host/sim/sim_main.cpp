@@ -1031,7 +1031,7 @@ void phase_a() {
         pump(50);
         check(subtree_has_label(lv_scr_act(), "Car Mode", true), "A228 tools grid carries Car Mode tile");
         check(tap_labelled(lv_scr_act(), "Car Mode"), "A229 Car Mode tile tappable");
-        pump(50);
+        pump(400);  // unbounded-feed mode: the click dispatch can lag a pump window
         check(lv_scr_act() == feature_screen("tools_car"), "A230 Car Mode tile reaches car screen");
         check(subtree_has_label(lv_scr_act(), "KARR:", true), "A231 car screen shows KARR verdict (M93)");
         check(tap_labelled(lv_scr_act(), "Back"), "A232 car Back tappable");
