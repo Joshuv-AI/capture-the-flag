@@ -100,3 +100,16 @@ bool esp_image_validate(const uint8_t* d, std::size_t n, std::string& why);
 // M533 ESPARGOS waterfall scaling (host logic; C6+USB host hardware not on CYD)
 std::vector<uint8_t> waterfall_row(const std::vector<float>& mags_db, int width);
 } // namespace ctf
+namespace ctf {
+// M267 Mass Storage mode (flow-step of M181): while exposed to a USB
+// host the device-side FS is locked out - the state machine enforces it.
+struct MassStorageMode { bool exposed=false; bool enter(); bool exit(); bool device_fs_allowed() const { return !exposed; } };
+// M301 USB keyboard HOST mode: decode an 8-byte HID boot-protocol report.
+struct HidReport { uint8_t mods=0; std::vector<uint8_t> keys; };
+bool hid_boot_report_decode(const uint8_t* d, std::size_t n, HidReport& out);
+char hid_key_ascii(uint8_t code, bool shift);
+// M305 BadUSB trackpad: relative gesture deltas -> scroll/click intents.
+std::string trackpad_gesture(int dx, int dy, bool two_finger);
+// M622 GSM/SIM800L logging (flow-step of M172): parse a modem log line.
+bool gsm800_log_parse(const std::string& line, int& rssi, std::string& state);
+} // namespace ctf

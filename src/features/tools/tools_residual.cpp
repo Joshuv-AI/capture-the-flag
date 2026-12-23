@@ -156,3 +156,12 @@ bool ghostlink_decode(const uint8_t* d,std::size_t n,uint8_t& cmd,std::string& t
 bool esp_image_validate(const uint8_t* d,std::size_t n,std::string& why){ if(n<24){ why="image too small"; return false; } if(d[0]!=0xE9){ why="bad ESP image magic (not 0xE9)"; return false; } if(d[1]==0||d[1]>16){ why="segment count out of range"; return false; } if(n>3145728){ why="image exceeds the 3 MB app partition (board #1 huge_app)"; return false; } why="ok"; return true; }
 std::vector<uint8_t> waterfall_row(const std::vector<float>& mags,int width){ std::vector<uint8_t> o; if(mags.empty()||width<=0) return o; for(int i=0;i<width;++i){ float v=mags[std::size_t((uint64_t(i)*mags.size())/uint64_t(width))]; double norm=(v+100.0)/70.0; if(norm<0)norm=0; if(norm>1)norm=1; o.push_back(uint8_t(norm*255)); } return o; }
 } // namespace ctf
+namespace ctf {
+bool MassStorageMode::enter(){ if(exposed) return false; exposed=true; return true; }
+bool MassStorageMode::exit(){ if(!exposed) return false; exposed=false; return true; }
+bool hid_boot_report_decode(const uint8_t* d, std::size_t n, HidReport& out){ if(n<8) return false; out.mods=d[0]; out.keys.clear(); for(int i=2;i<8;++i) if(d[i]) out.keys.push_back(d[i]); return true; }
+char hid_key_ascii(uint8_t code, bool shift){ if(code>=4&&code<=29){ char c=char('a'+(code-4)); return shift?char(c-'a'+'A'):c; } if(code>=30&&code<=38) return "123456789"[code-30]; if(code==39) return '0'; if(code==40) return '\n'; if(code==44) return ' '; return 0; }
+std::string trackpad_gesture(int dx, int dy, bool two_finger){ if(two_finger) return dy<0?"scroll_up":(dy>0?"scroll_down":"two_finger_hold"); if(dx==0&&dy==0) return "tap"; return "move"; }
+bool gsm800_log_parse(const std::string& line, int& rssi, std::string& state){ // shape: "GSM rssi=17 state=REG"
+  auto p=line.find("rssi="); if(p==std::string::npos) return false; rssi=std::atoi(line.c_str()+p+5); auto q=line.find("state="); if(q==std::string::npos) return false; state=line.substr(q+6); return true; }
+} // namespace ctf

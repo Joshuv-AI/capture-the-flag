@@ -515,6 +515,11 @@ int main() {
         auto gl = ghostlink_encode(7,"display text"); uint8_t gc=0; std::string gt; check(ghostlink_decode(gl.data(),gl.size(),gc,gt)&&gc==7&&gt=="display text", "ghostlink round-trip (M377)");
         uint8_t img[32]={}; img[0]=0xE9; img[1]=2; std::string why; check(esp_image_validate(img,sizeof(img),why), "esp image validate (M488)"); img[0]=0; check(!esp_image_validate(img,sizeof(img),why), "esp image bad magic rejected");
         check(waterfall_row({-100,-30},4).size()==4, "waterfall row scaling (M533)");
+        MassStorageMode msm; check(msm.enter() && !msm.device_fs_allowed(), "mass storage locks device FS (M267)"); check(msm.exit() && msm.device_fs_allowed(), "mass storage exit restores FS");
+        uint8_t hid[8]={0,0,4,0,0,0,0,0}; HidReport hr; check(hid_boot_report_decode(hid,8,hr)&&hr.keys.size()==1&&hid_key_ascii(4,false)=='a', "HID host report decode (M301)");
+        check(trackpad_gesture(0,-5,true)=="scroll_up", "trackpad two-finger scroll (M305)");
+        int grssi=0; std::string gstate; check(gsm800_log_parse("GSM rssi=17 state=REG", grssi, gstate)&&grssi==17&&gstate=="REG", "SIM800 log parse (M622)");
+
     }
 
     std::printf("TOOLS TESTS: %d checks, %d failures\n", g_checks, g_fails);
