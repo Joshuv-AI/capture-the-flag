@@ -54,6 +54,13 @@ else
     fails=$((fails + 1))
 fi
 
+# ---------------- Stage 0b: boot animation (FT-01 DECIDED, Lane 5)
+echo "=== stage 0b: boot animation tap-skip ==="
+timeout 60 "$OUT/stock/ui_sim" boot > "$RES/boot.log" 2>&1
+rc=$?
+echo "boot: rc=$rc $(grep 'BOOT RESULT' "$RES/boot.log" | tail -1)" | tee -a "$summary"
+[ "$rc" != 0 ] && fails=$((fails + 1))
+
 # ---------------- Stage 1: session on the stock build
 echo "=== stage 1: session on stock build (product pool size) ==="
 SESS="$OUT/stock/ui_sim"

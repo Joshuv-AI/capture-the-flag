@@ -25,6 +25,12 @@
 enum FeatureGrid : uint8_t {
     FEATURE_GRID_BLUE = 0,
     FEATURE_GRID_RED = 1,
+    // Tools grid (Lane 4 integration, Dec 23, 2026): the interface
+    // doc reserved this extension to a core commit. Tools is a
+    // top-level destination beside Blue/Red (docs/NAVIGATION-MODEL
+    // SS6); the shell renders FEATURE_GRID_TOOLS tiles on its Tools
+    // grid screen ("tools_grid") next to Lane 4's category screens.
+    FEATURE_GRID_TOOLS = 2,
 };
 
 // One grid tile. `order` is the tile's slot in the navigation model

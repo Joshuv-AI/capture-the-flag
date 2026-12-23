@@ -35,6 +35,7 @@
 #include "app/shell_screens.h"
 #include "app/ui.h"
 #include "features/atm_wall.h"
+#include "features/blue/alert_io.h"
 #include "features/red/selftests.h"
 #include "stubs.h"
 
@@ -810,7 +811,7 @@ void phase_a() {
     check(on_screen("search"), "A105 search screen (S44) loads");
     check(tap_labelled(lv_scr_act(), "Query: deauth"), "A106 search alias query tappable");
     check(subtree_has_label(lv_scr_act(), "Results for 'deauth'", true), "A107 alias query shows results header");
-    check(tap_labelled(lv_scr_act(), "TV-B-Gone"), "A108 TV-B-Gone result tappable");
+    check(tap_labelled(lv_scr_act(), "IR & Remotes"), "A108 TV-B-Gone result tappable (breadcrumb row, not the query preset)");
     check(on_screen("red"), "A109 alias result lands on Red grid in 1 tap");
     check(tap_labelled(lv_scr_act(), "Back"), "A110 red Back tappable");
     check(on_screen("home"), "A111 red back returns home");
@@ -903,9 +904,18 @@ void phase_a() {
           "A166 download -> verify -> atomic apply completes");
     check(tap_labelled(lv_scr_act(), "Stage Bad-Signature Pack (test)"), "A167 bad-pack staging tappable");
     check(tap_labelled(lv_scr_act(), "Confirm Update"), "A168 bad-pack Confirm tappable");
-    pump(1200);
+    // The alert level channel is shared: Lane 2's blue poll re-derives
+    // it from Blue engine state every 1 s, so NOTICE is asserted by
+    // sampling during the failure window, not after it closes.
+    bool saw_notice = false;
+    for (int i = 0; i < 12; ++i) {
+        pump(100);
+        if (blue_alert_level() == ALERT_NOTICE) saw_notice = true;
+    }
     check(subtree_has_label(lv_scr_act(), "signature check failed - update not applied", true),
           "A169 bad signature rejected, current pack untouched (FT-75)");
+    check(saw_notice,
+          "A169b rejected pack raises NOTICE on the onboard-LED alert channel (alert_io)");
     check(tap_labelled(lv_scr_act(), "Back"), "A170 def-updates Back tappable");
     check(on_screen("settings"), "A171 def-updates back returns to settings root");
 
@@ -983,6 +993,35 @@ void phase_a() {
               "A217 scripts screen states runtime state honestly");
         check(tap_labelled(lv_scr_act(), "Back"), "A218 scripts Back tappable");
         check(lv_scr_act() == hub, "A219 tools walk ends back on hub");
+    }
+
+    // ---- Lane 5 integration: Tools grid (FEATURE_GRID_TOOLS) -----
+    // Home utility bar -> Tools grid screen -> Lane 4 hub + a
+    // category screen by the real navigation path (not feature_screen
+    // teleport). The hub itself has no Back (Lane 4 screen design),
+    // so the walk returns by loading home directly at the end.
+    {
+        lv_obj_t *grid = feature_screen("tools_grid");
+        check(grid != nullptr, "A220 tools grid screen registered (shell)");
+        lv_scr_load(feature_screen("home"));
+        pump(50);
+        check(tap_labelled(lv_scr_act(), "Tools"), "A221 home utility bar has Tools entry");
+        pump(50);
+        check(lv_scr_act() == grid, "A222 Tools entry opens the tools grid");
+        check(subtree_has_label(lv_scr_act(), "Intel Library", true),
+              "A223 tools grid carries the category entries");
+        check(tap_labelled(lv_scr_act(), "Tools Hub"), "A224 grid Tools Hub tappable");
+        pump(50);
+        check(lv_scr_act() == feature_screen("tools_hub"),
+              "A225 Tools Hub entry reaches Lane 4's hub");
+        lv_scr_load(grid);
+        pump(50);
+        check(tap_labelled(lv_scr_act(), "GPS & Maps"), "A226 grid category entry tappable");
+        pump(50);
+        check(lv_scr_act() == feature_screen("tools_gps"),
+              "A227 category entry reaches the category screen (2 taps from home)");
+        lv_scr_load(feature_screen("home"));
+        pump(50);
     }
 
     std::printf("PHASE A: %d checks, %d failures\n", g_checks, g_fails);

@@ -1,0 +1,79 @@
+// Alert sink binding — Lane 5 shell/platform integration, Dec 23, 2026.
+//
+// Lane 2's alert_io is a decision layer (LED patterns, tone
+// sequences, dimming curve) that emits through a BlueAlertSink bound
+// via blue_alert_bind(). This file is that binding for the CYD
+// board's onboard peripherals (Joshua reference update, Dec 23,
+// 2026): RGB LED + amplified speaker. Blue claims no GPIO; these are
+// fixed onboard lines, not the spare 22/27/35 expansion pins.
+//
+// CYD onboard lines (board schematic conventions for the
+// ESP32-2432S028 family):
+//   RGB LED  R=GPIO4, G=GPIO16, B=GPIO17, active-low.
+//            NOTE: GPIO17 is shared with the RX5808 LE line while
+//            the FPV module is fitted (include/boards header) —
+//            alert green and FPV LE contend; last writer wins, and
+//            FPV use is an explicit user session, so this is
+//            acceptable and recorded here, not hidden.
+//   Speaker  GPIO26 (DAC/amp output); Arduino tone() drives it.
+//   Backlight sink: NOT bound yet — the display HAL owns the
+//            backlight through LovyanGFX (tft.setBrightness) and
+//            exposes no setter, and blue_module still feeds lux=-1
+//            ("until the HAL feeds real readings"), so dimming is
+//            inert by design until the HAL lane adds
+//            hal_display_set_backlight_pct() + a lux source (LDR is
+//            on GPIO34, ADC1). The sink's backlight member stays
+//            null, which alert_io explicitly permits.
+//
+// Hardware state: binding compiles into the device build; LED/tone
+// output on the physical board is bench-owed, NOT verified here.
+
+#include "alert_bind.h"
+
+#include "features/blue/alert_io.h"
+
+#if defined(CTF_HOST_TEST)
+
+// Host/sim: the decision layer is exercised directly by the sim;
+// there is no sink to bind.
+void alert_bind_init() {}
+
+#else
+
+#include <Arduino.h>
+
+namespace {
+
+constexpr int kLedR = 4;
+constexpr int kLedG = 16;
+constexpr int kLedB = 17;
+constexpr int kSpeakerPin = 26;
+
+void sink_led(uint8_t r, uint8_t g, uint8_t b) {
+    // Active-low lines: a channel is ON when driven low. Map the
+    // 0-255 intensity to on/off (patterns use full-scale values).
+    digitalWrite(kLedR, r > 127 ? LOW : HIGH);
+    digitalWrite(kLedG, g > 127 ? LOW : HIGH);
+    digitalWrite(kLedB, b > 127 ? LOW : HIGH);
+}
+
+void sink_tone(uint16_t freq_hz, uint16_t dur_ms) {
+    if (freq_hz == 0) return;
+    tone(kSpeakerPin, freq_hz, dur_ms);
+}
+
+const BlueAlertSink kSink = {sink_led, sink_tone, nullptr};
+
+}  // namespace
+
+void alert_bind_init() {
+    pinMode(kLedR, OUTPUT);
+    pinMode(kLedG, OUTPUT);
+    pinMode(kLedB, OUTPUT);
+    digitalWrite(kLedR, HIGH);
+    digitalWrite(kLedG, HIGH);
+    digitalWrite(kLedB, HIGH);
+    blue_alert_bind(&kSink);
+}
+
+#endif

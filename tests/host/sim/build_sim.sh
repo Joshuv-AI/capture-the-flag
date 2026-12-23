@@ -90,6 +90,7 @@ g++ -O1 -g -std=gnu++17 -Wall -Wextra -Wno-unused-parameter \
     "$SIM_DIR/stubs.cpp" \
     "$SIM_DIR/scan_stubs.cpp" \
     "$REPO/src/app/ui.cpp" \
+    "$REPO/src/app/alert_bind.cpp" \
     "$REPO/src/app/ui_style.cpp" \
     "$REPO/src/app/shell_screens.cpp" \
     "$REPO/src/app/feature_registry.cpp" \
