@@ -1263,6 +1263,7 @@ void phase_a() {
             check(tap_labelled(lv_scr_act(), "Stop Test"), "A238 LED test Stop tappable");
             check(!led_cal_active(), "A239 Stop ends calibration");
         }
+    }
     // ---- Lane 5 Settings: the 18 built-unverified entries ---------
     // WAVE-FINAL-COVERAGE Lane 5 debt: every remaining Settings entry
     // gets a per-entry assertion — navigate via the real path
@@ -1385,6 +1386,7 @@ void phase_a() {
         check_info("About & Board", "IR LED Test", "not faked on screen", nullptr,
                    "A247 M610 IR LED Test action states the bench-only truth (no fake pulse)");
 
+    }
     // ---- Lane 4 residuals: new Tools tiles + screens ----
     {
         lv_scr_load(feature_screen("tools_grid"));
@@ -1438,6 +1440,7 @@ void phase_a() {
         }
         lv_scr_load(feature_screen("home"));
         pump(50);
+    }
     // ---- Red RF/NFC/IR lane (A228+): every new tile reaches its
     // screen on the real grid path; adapter-absent holds show the
     // requirement explainer and transmit nothing; the adapter-present

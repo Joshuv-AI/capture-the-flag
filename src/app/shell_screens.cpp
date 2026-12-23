@@ -1156,10 +1156,13 @@ void build_tools() {
         lv_obj_set_style_bg_opa(grid, LV_OPA_TRANSP, 0);
         lv_obj_set_style_border_width(grid, 0, 0);
         lv_obj_set_style_pad_all(grid, 0, 0);
-        lv_obj_set_layout(grid, LV_LAYOUT_GRID);
-        static const lv_coord_t cols[] = {108, 108, LV_GRID_TEMPLATE_LAST};
-        static const lv_coord_t rows[] = {64, 64, 64, 64, LV_GRID_TEMPLATE_LAST};
-        lv_obj_set_grid_dsc_array(grid, cols, rows);
+        // Flex row-wrap, same as the Blue/Red grids (ui.cpp make_grid).
+        // The previous LV_LAYOUT_GRID setup never assigned grid cells
+        // in ui_build_grid_tiles, so every tile stacked at cell (0,0)
+        // and only the topmost was tappable (Lane 4 residual finding,
+        // Dec 23, 2026; fixed at integration).
+        lv_obj_set_flex_flow(grid, LV_FLEX_FLOW_ROW_WRAP);
+        lv_obj_set_flex_align(grid, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
         lv_obj_set_style_pad_column(grid, 4, 0);
         lv_obj_set_style_pad_row(grid, 4, 0);
         ui_build_grid_tiles(grid, FEATURE_GRID_TOOLS, false);
