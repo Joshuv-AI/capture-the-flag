@@ -36,8 +36,15 @@
 #include "app/ui.h"
 #include "features/atm_wall.h"
 #include "features/blue/alert_io.h"
+#include "features/blue/detect.h"
+#include "features/blue/door_census.h"
+#include "features/blue/locate.h"
+#include "features/blue/observe.h"
+#include "features/blue/wardrive.h"
 #include "features/led/led_service.h"
 #include "features/red/selftests.h"
+#include "features/scan/ble_scan.h"
+#include "features/scan/fingerprints.h"
 #include "stubs.h"
 
 namespace {
@@ -425,13 +432,14 @@ void phase_a() {
     check(tap_labelled(act, "BLUE TEAM"), "A03 home BLUE TEAM button tappable");
     check(screen_id() == "blue", "A04 blue grid loads");
 
-    // Blue grid census: 12 tiles (6 scaffold + 6 locked-feature planned).
+    // Blue grid census: 21 tiles (Live Feed + 19 Lane-2 working +
+    // the parked M60 Mesh Sensing planned tile, Lane 2 residual).
     act = lv_scr_act();
     lv_obj_t *live_tile = find_clickable(act, "Live Feed");
     check(live_tile != nullptr, "A05 blue Live Feed tile exists");
     lv_obj_t *grid = live_tile ? lv_obj_get_parent(live_tile) : nullptr;
-    check(grid != nullptr && lv_obj_get_child_cnt(grid) == 12,
-          "A06 blue grid has 12 tiles");
+    check(grid != nullptr && lv_obj_get_child_cnt(grid) == 21,
+          "A06 blue grid has 21 tiles");
 
     // Lane 2 landed its Blue module and Lane 5 removed the 11 planned
     // core tiles (same names/orders): every Blue tile is now a working
@@ -439,7 +447,10 @@ void phase_a() {
     const char *blue_working[] = {"Baseline",   "CSI Room Sense", "Sentry",
                                   "Locate",     "Spectrum",       "Watchlist",
                                   "Attack-Against-You", "Guided Sweeps",
-                                  "Echo Guard", "Door Census",    "Grid-Down"};
+                                  "Echo Guard", "Door Census",    "Grid-Down",
+                                  "Observe",    "BLE Observe",    "Camera & Mic Hunt",
+                                  "Pentest Hardware", "AirTag Sniff", "Drone Watch",
+                                  "Wardriving", "Recon Missions"};
     bool working_ok = true;
     for (const char *name : blue_working) {
         lv_obj_t *t = find_clickable(lv_scr_act(), name);
@@ -452,7 +463,7 @@ void phase_a() {
             break;
         }
     }
-    check(working_ok, "A07 all 11 Lane-2 blue tiles navigate + Back returns to blue");
+    check(working_ok, "A07 all 19 Lane-2 blue tiles navigate + Back returns to blue");
 
     // Grid scrolls: reset to the top first (earlier tile taps may have
     // scrolled it), then a drag up must move the offset, and the bottom
@@ -499,6 +510,153 @@ void phase_a() {
     check(screen_id() == "blue", "A15 feed back returns to blue");
     check(tap_labelled(lv_scr_act(), "Back"), "A16 blue Back tappable");
     check(screen_id() == "home", "A17 blue back returns home");
+
+    // ---- Lane 2 residual (A228+): feed the new engines scripted
+    // observations through their real APIs, then verify each new
+    // screen renders the resulting state end-to-end.
+    {
+        auto dobs = [](const char *id, const char *name, const char *disp,
+                       uint8_t cat, int8_t rssi, uint32_t now) {
+            DetectObs d{};
+            std::snprintf(d.id, sizeof(d.id), "%s", id);
+            std::snprintf(d.name, sizeof(d.name), "%s", name);
+            std::snprintf(d.display, sizeof(d.display), "%s", disp);
+            d.category = cat;
+            d.confidence = 95;
+            d.rssi = rssi;
+            d.now_s = now;
+            detect_observe(d);
+        };
+        dobs("CC:01", "Flock-123", "Flock Safety camera", FP_CAMERA, -60, 0);
+        dobs("PP:01", "Flipper Zero", "Flipper Zero", FP_AP_CLIENT, -55, 0);
+        dobs("DD:01", "", "Drone (Remote ID)", FP_DRONE, -45, 0);
+        for (int e = 0; e < 3; ++e) {
+            DetectObs t{};
+            std::snprintf(t.id, sizeof(t.id), "TT:01");
+            t.category = FP_TRACKER;
+            t.findmy = true;
+            t.now_s = static_cast<uint32_t>(e * 1000);
+            detect_observe(t);
+        }
+        observe_wifi_frame(OBS_BEACON, "AA:01", "HomeNet", 6, -50);
+        observe_wifi_frame(OBS_BEACON, "AA:02", "", 6, -60);
+        observe_wifi_frame(OBS_PROBE_RESP, "AA:02", "SecretNet", 6, -55);
+        observe_wifi_frame(OBS_PROBE_REQ, "BB:01", "", 1, -70);
+        observe_wifi_frame(OBS_DEAUTH, "AA:01", "", 6, -50);
+        observe_station("BB:01");
+        ScanResult ap{};
+        std::snprintf(ap.ssid, sizeof(ap.ssid), "HomeNet");
+        std::snprintf(ap.bssid, sizeof(ap.bssid), "AA:01");
+        ap.channel = 6;
+        ap.rssi = -50;
+        apinfo_set(ap, "WPA2", "192.168.1.50", "192.168.1.1");
+        door_motion_event(100);
+        door_motion_event(160);
+        WardriveEntry we{};
+        std::snprintf(we.id, sizeof(we.id), "AA:01");
+        std::snprintf(we.name, sizeof(we.name), "HomeNet");
+        we.radio = SCAN_RADIO_WIFI;
+        we.channel = 6;
+        we.rssi = -50;
+        wardrive_log(we);
+        recon_start_wifi();
+        for (int i = 0; i < 20; ++i) recon_observe(true);
+        // Let the BLE stub cycle to its iBeacon device (batch 2).
+        pump(20000);
+        BleObserveStats bs{};
+        ble_observe_stats(bs);
+        check(bs.ibeacon_seen >= 1 && bs.last_ibeacon_major == 1000 &&
+                  bs.last_ibeacon_minor == 1,
+              "A228 BLE stub iBeacon reached Lane 1 observe stats (M139)");
+
+        check(tap_labelled(lv_scr_act(), "BLUE TEAM"), "A229 home BLUE TEAM tappable");
+        check(tap_labelled(lv_scr_act(), "Observe"), "A230 Observe tile tappable");
+        check(lv_scr_act() == feature_screen("observe"), "A231 observe screen loads (M118)");
+        check(subtree_has_label(lv_scr_act(), "APs: 2", true),
+              "A232 observe shows AP/station counts (M118/M119)");
+        check(subtree_has_label(lv_scr_act(), "Hidden SSIDs revealed: 1", true),
+              "A233 observe shows hidden-SSID reveal (M493)");
+        check(subtree_has_label(lv_scr_act(), "T-Dongle: DETECT - 5 seen", true),
+              "A234 T-Dongle detect state renders (M557)");
+        check(tap_labelled(lv_scr_act(), "AP Info"), "A235 observe AP Info child tappable");
+        check(lv_scr_act() == feature_screen("ap_info"), "A236 AP Info screen loads (M193)");
+        check(subtree_has_label(lv_scr_act(), "HomeNet", true),
+              "A237 AP Info shows own-link SSID (M193)");
+        check(tap_labelled(lv_scr_act(), "Back"), "A238 AP Info Back tappable");
+        check(lv_scr_act() == feature_screen("observe"), "A239 back returns to observe");
+        check(tap_labelled(lv_scr_act(), "Back"), "A240 observe Back tappable");
+        check(lv_scr_act() == feature_screen("blue"), "A241 back returns to blue");
+
+        check(tap_labelled(lv_scr_act(), "BLE Observe"), "A242 BLE Observe tile tappable");
+        check(lv_scr_act() == feature_screen("ble_observe"), "A243 BLE Observe screen loads (M135)");
+        check(subtree_has_label(lv_scr_act(), "major 1000 minor 1", true),
+              "A244 BLE Observe renders iBeacon info (M139)");
+        check(tap_labelled(lv_scr_act(), "Back"), "A245 BLE Observe Back tappable");
+
+        check(tap_labelled(lv_scr_act(), "Camera & Mic Hunt"), "A246 hunt tile tappable");
+        check(lv_scr_act() == feature_screen("cam_hunt"), "A247 hunt screen loads (M25)");
+        check(subtree_has_label(lv_scr_act(), "Flock/ALPR: 1", true),
+              "A248 hunt shows Flock count (M107)");
+        check(tap_labelled(lv_scr_act(), "Back"), "A249 hunt Back tappable");
+
+        check(tap_labelled(lv_scr_act(), "Pentest Hardware"), "A250 pentest tile tappable");
+        check(lv_scr_act() == feature_screen("pentest_hw"), "A251 pentest screen loads (M26)");
+        check(subtree_has_label(lv_scr_act(), "Flipper Zero: 1 (best -55 dBm)", true),
+              "A252 pentest shows Flipper finder RSSI (M296)");
+        check(tap_labelled(lv_scr_act(), "Back"), "A253 pentest Back tappable");
+
+        check(tap_labelled(lv_scr_act(), "Drone Watch"), "A254 drone tile tappable");
+        check(subtree_has_label(lv_scr_act(), "Threat class: Remote ID, close", true),
+              "A255 drone threat classification renders (M109/M299)");
+        check(tap_labelled(lv_scr_act(), "Back"), "A256 drone Back tappable");
+
+        check(tap_labelled(lv_scr_act(), "AirTag Sniff"), "A257 airtag tile tappable");
+        check(subtree_has_label(lv_scr_act(), "may be following you", true),
+              "A258 airtag persistence verdict renders (M137)");
+        check(tap_labelled(lv_scr_act(), "Back"), "A259 airtag Back tappable");
+
+        check(tap_labelled(lv_scr_act(), "Wardriving"), "A260 wardriving tile tappable");
+        check(subtree_has_label(lv_scr_act(), "Logged: 1 (BLE: 0)", true),
+              "A261 wardrive log count renders (M86)");
+        check(subtree_has_label(lv_scr_act(), "none paired - single node", true),
+              "A262 wardrive slave state honest (M113/M114)");
+        check(tap_labelled(lv_scr_act(), "Back"), "A263 wardriving Back tappable");
+
+        check(tap_labelled(lv_scr_act(), "Recon Missions"), "A264 recon tile tappable");
+        check(subtree_has_label(lv_scr_act(), "Classified: 20 / 20", true),
+              "A265 recon mission completed state renders (M169)");
+        check(tap_labelled(lv_scr_act(), "Back"), "A266 recon Back tappable");
+
+        check(tap_labelled(lv_scr_act(), "Door Census"), "A267 door tile tappable");
+        check(subtree_has_label(lv_scr_act(), "Snapshots on SD: 2", true),
+              "A268 door hub shows motion snapshots (M374)");
+        check(tap_labelled(lv_scr_act(), "Back"), "A269 door Back tappable");
+
+        // M19 RING IT: absent for a generic target, present for
+        // FindMy. "Absent" is checked on the button object itself
+        // (its HIDDEN flag): find_clickable would match the screen
+        // as an ancestor of the hidden button's label.
+        auto ring_button = []() -> lv_obj_t * {
+            for (lv_obj_t *x : tree(lv_scr_act()))
+                if (label_text(x) == "RING IT") return lv_obj_get_parent(x);
+            return nullptr;
+        };
+        locate_set_target("TT:09", ECO_GENERIC_BLE);
+        check(tap_labelled(lv_scr_act(), "Locate"), "A270 locate tile tappable");
+        pump(1500);
+        lv_obj_t *rb = ring_button();
+        check(rb != nullptr && lv_obj_has_flag(rb, LV_OBJ_FLAG_HIDDEN),
+              "A271 RING IT absent for generic target (M19)");
+        locate_set_target("TT:10", ECO_APPLE_FINDMY);
+        pump(1500);
+        rb = ring_button();
+        check(rb != nullptr && !lv_obj_has_flag(rb, LV_OBJ_FLAG_HIDDEN),
+              "A272 RING IT present for FindMy target (M19)");
+        check(tap_labelled(lv_scr_act(), "Back"), "A273 locate Back tappable");
+        check(lv_scr_act() == feature_screen("blue"), "A274 residual walk ends on blue");
+        check(tap_labelled(lv_scr_act(), "Back"), "A275 blue Back tappable");
+        check(screen_id() == "home", "A276 residual walk ends home");
+    }
 
     // Home -> Red.
     check(tap_labelled(lv_scr_act(), "RED TEAM"), "A18 home RED TEAM button tappable");
