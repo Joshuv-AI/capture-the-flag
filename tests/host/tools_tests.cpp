@@ -20,6 +20,7 @@
 #include "features/tools/tools_mesh_bus.h"
 #include "features/tools/tools_report.h"
 #include "features/tools/tools_scripts.h"
+#include "features/tools/tools_residual.h"
 #include "features/tools/tools_storage.h"
 
 static int g_checks = 0, g_fails = 0;
@@ -446,6 +447,74 @@ int main() {
         check(script_list(st, "/scripts", scripts) && scripts.size() == 1 &&
                   scripts[0].name == "Demo",
               "script list from storage");
+    }
+
+
+    // ---------- Lane 4 residuals ----------
+    {
+        UsbDeviceDesc kb; kb.vid=0x1234; kb.interfaces={{3,1,1},{8,0,0}};
+        auto hv = badusb_hunter_assess(kb);
+        check(hv.level=="DANGEROUS", "badusb hunter: kb+storage composite dangerous (M69)");
+        UsbDeviceDesc mouse; mouse.vid=0x046d; mouse.has_serial=true; mouse.interfaces={{3,0,2}};
+        check(badusb_hunter_assess(mouse).level=="LOW RISK", "badusb hunter: known mouse low risk");
+        std::vector<DuckyAction> acts; std::string err;
+        check(ducky_parse("STRING hi\nDELAY 100\nENTER\n", acts, err) && acts.size()==3, "ducky dry-run parse (M103)");
+        check(!ducky_parse("FLYAWAY\n", acts, err), "ducky unknown command rejected");
+        DuckyIdentity did; check(ducky_identity_valid(did, err), "ducky identity valid (M304)");
+        check(jiggler_pattern(42,5).size()==5, "mouse jiggler pattern (M306)");
+        PrinterService pr{"OfficeJet","192.168.1.50",9100,"_pdl-datastream._tcp"};
+        check(printer_classify(pr).find("9100")!=std::string::npos, "printer classify 9100 (M98)");
+        check(printer_risk_flags(pr)[0].find("unauthenticated")!=std::string::npos, "printer risk flag");
+        SerialCliState cli; cli.live_log={"boot ok","scan done"}; cli.prev_log={"old"};
+        check(serial_cli_execute(cli,"help").find("dump_session")!=std::string::npos, "serial CLI help (M183)");
+        check(serial_cli_execute(cli,"dump_session prev").find("old")!=std::string::npos, "dump_session prev (M559)");
+        check(companion_parse_summary("{\"device\":\"detector2\",\"kind\":\"hit\"}").find("detector2")!=std::string::npos, "companion line summary (M270/M560)");
+        check(clock_format_12h(13,5,9)=="1:05:09 PM", "clock 12h format (M258)");
+        FocusTimer ft; ft.tick(1500); check(ft.resting, "focus timer enters rest (M470)"); ft.tick(300); check(ft.done, "focus timer completes");
+        DrawCanvas dc; dc.add(0,0); dc.add(10,5); check(dc.width()==10&&dc.height()==5, "draw canvas bbox (M189)"); check(dc.undo()&&dc.pts.size()==1, "draw undo");
+        std::vector<CanFrame> frames; for(int i=0;i<20;++i){ CanFrame f; f.id=0x7E8; f.len=3; f.ts_ms=i*50; frames.push_back(f);} 
+        auto car = car_mode_analyze(frames, {0x100});
+        check(car.unknown_ids==1 && car.karr_score>=60, "car mode + KARR verdict (M61/M93)");
+        MeshPacket mp; mp.to=1; mp.from=2; mp.channel=3; mp.payload="hello mesh";
+        auto wire = mesh_packet_encode(mp); MeshPacket back;
+        check(mesh_packet_decode(wire.data(), wire.size(), back) && back.payload=="hello mesh", "mesh packet round-trip (M65/M88)");
+        wire[5]^=1; check(!mesh_packet_decode(wire.data(), wire.size(), back), "mesh packet CRC rejects corruption");
+        MeshContact mc; check(meshcore_advert_parse("Base|"+std::string(64,'a')+"|28.8|-81.3", mc) && mc.name=="Base", "meshcore advert parse (M389)");
+        std::string sealed = meshcore_dm_seal("secret","meet at noon"); std::string opened;
+        check(meshcore_dm_open("secret", sealed, opened) && opened=="meet at noon", "meshcore DM seal/open (M388)");
+        check(!meshcore_dm_open("wrong", sealed, opened) || opened!="meet at noon", "meshcore DM wrong secret does not recover plaintext");
+        check(webui_route("GET","/api/status",true).body.find("M253")!=std::string::npos, "webui status route (M253/M369)");
+        check(webui_route("GET","/nope",false).status==404, "webui 404 honest");
+        HeadlessState hs; headless_enter(hs); check(hs.enabled&&!hs.display_on, "headless enter (M186)"); headless_wake(hs,"serial"); check(hs.display_on, "headless wake");
+        std::string fc, fp; check(flipper_parse(flipper_frame("storage_list","/ext"), fc, fp) && fc=="storage_list", "flipper companion frame (M184)");
+        Ghostchi g; g.feed(); check(g.hunger==100, "ghostchi feed caps (M365)"); check(g.greet("PwnPeer").find("PwnPeer")!=std::string::npos, "ghostchi visitor greet (M474)"); check(!g.face().empty(), "ghostchi face");
+        check(morse_encode("SOS")=="... --- ...", "morse encode (M613)");
+        double cv=0; check(calc_eval("2*(3+4)", cv) && cv==14, "calculator eval (M613)"); check(!calc_eval("2+", cv), "calculator rejects bad expr");
+        check(dice_roll(1,6)>=1&&dice_roll(1,6)<=6, "dice bounds (M613)");
+        check(qr_payload_pix("k","n",1.5).find("PIX")!=std::string::npos, "QR PIX payload (M249)");
+        check(compass_heading_deg(1,0)==0 && compass_heading_deg(0,1)==90, "compass heading (M350)");
+        double pitch=0, roll=0; accel_tilt_deg(0,0,1,pitch,roll); check(pitch==0&&roll==0, "accel flat (M351)");
+        check(env_comfort(22,45)=="comfortable", "env comfort (M352)");
+        uint8_t sd[4]={0x5D,0,80,3}; int bat=0, cmd=0; check(salty_deep_parse(sd,4,bat,cmd)&&bat==80, "salty deep frame decode (M591)");
+        SubFile sub; check(sub_parse("Frequency: 433920000\nProtocol: Princeton\nBit: 24\nKey: 00 00 00 00 00 12 34 56\nTE: 400\n", sub) && sub.frequency==433920000, "sub import parse (M112)");
+        check(sub_write(sub).find("Flipper SubGhz")!=std::string::npos, "sub export write (M112)");
+        check(hashcat22000_pmkid("0123456789abcdef0123456789abcdef","AA:BB:CC:DD:EE:FF","11:22:33:44:55:66","Net").rfind("WPA*01*",0)==0, "hashcat 22000 line (M112)");
+        uint8_t pc[40]={0xd4,0xc3,0xb2,0xa1, 0,2,0,4, 0,0,0,0, 0,0,0,0, 0,0,0,0, 1,0,0,0}; uint32_t lt=0, pk=99; check(pcap_check(pc,24,lt,pk)&&lt==1&&pk==0, "pcap header check (M112)");
+        check(mbtiles_key(2,1,1)!=mbtiles_key(2,1,2), "mbtiles TMS key distinct (M570)");
+        TrackObs good{"dev1",28.8,-81.3,2.0,8,1}; TrackObs badfix{"dev1",28.9,-81.4,9.0,2,2};
+        check(tracked_obs_accept(good)&&!tracked_obs_accept(badfix), "tracked obs fix-quality rejection (M575)");
+        std::vector<TrackObs> obs={good, {"dev1",29.5,-82.0,2.0,8,3}};
+        check(tracked_recurrence_label(obs,"dev1")=="recurring_across_locations", "recurrence label (M573)");
+        check(map_cache_put(st,12,100,200,{1,2,3}), "map cache put verified (M570)");
+        std::vector<uint8_t> tile; check(map_cache_get(st,12,100,200,tile)&&tile.size()==3, "map cache get (M570)");
+        check(upload_chunks(3*1048576)==3 && upload_retry_delay_s(10)<=300, "direct upload plan (M172)");
+        uint8_t mp3[16]={0xFF,0xFB,0x90,0x00}; int br=0, sr=0; std::size_t sk=0; check(mp3_frame_info(mp3,sizeof(mp3),br,sr,sk)&&br==128&&sr==44100, "mp3 frame header (M335)");
+        AppManifest am; std::string merr; check(app_manifest_parse("name=Demo\nentry=main.js\nsdk=1\n", am, merr)&&am.name=="Demo", "app manifest parse (M359/M361)"); check(!app_manifest_parse("name=X\n", am, merr), "app manifest missing entry rejected");
+        check(llm_sse_extract("data: {\"content\":\"Hel\"} data: {\"content\":\"lo\"}")=="Hello", "LLM SSE extract (M427)");
+        check(theater_frame_at(1000,10,10,true)==0, "theater frame wrap (M473)");
+        auto gl = ghostlink_encode(7,"display text"); uint8_t gc=0; std::string gt; check(ghostlink_decode(gl.data(),gl.size(),gc,gt)&&gc==7&&gt=="display text", "ghostlink round-trip (M377)");
+        uint8_t img[32]={}; img[0]=0xE9; img[1]=2; std::string why; check(esp_image_validate(img,sizeof(img),why), "esp image validate (M488)"); img[0]=0; check(!esp_image_validate(img,sizeof(img),why), "esp image bad magic rejected");
+        check(waterfall_row({-100,-30},4).size()==4, "waterfall row scaling (M533)");
     }
 
     std::printf("TOOLS TESTS: %d checks, %d failures\n", g_checks, g_fails);
