@@ -10,6 +10,7 @@
 #include <boards/board_config.h>
 
 #include "core/scan_core.h"
+#include "feature_registry.h"
 #include "features/atm_wall.h"
 #include "features/fpv_watch.h"
 #include "hold_confirm.h"
@@ -242,9 +243,15 @@ void splash_done_cb(lv_timer_t *timer) {
 // Drain scan results into the feed list. Runs on the UI core via LVGL timer,
 // so list mutation never races the renderer. Rows are keyed by BSSID and
 // capped — see the FeedRow table above (Fix F-2).
+// Results come from every registered FeedSourceDef (feature registry):
+// Wi-Fi today; BLE / sub-GHz producers register their own source and
+// are drained here without this code changing.
 void feed_poll_cb(lv_timer_t *) {
     ScanResult r;
-    while (scan_core_poll(r)) {
+    for (std::size_t m = 0; m < feature_module_count(); ++m) {
+        const FeatureModule &mod = *feature_module_at(m);
+        for (std::size_t s = 0; s < mod.feed_source_count; ++s) {
+            while (mod.feed_sources[s].poll(r)) {
         ++feed_tick;
         char line[96];
         snprintf(line, sizeof(line), "%s\n%d dBm  ch %u%s", r.ssid, r.rssi,
@@ -281,6 +288,8 @@ void feed_poll_cb(lv_timer_t *) {
         row->btn = lv_list_add_btn(feed_list, nullptr, line);
         lv_obj_set_style_text_font(row->btn, &lv_font_montserrat_14, 0);
         style_list_btn(row->btn);
+            }
+        }
     }
     if (feed_count > 0) {
         char buf[32];
@@ -499,56 +508,50 @@ void build_home() {
     lv_obj_align(rc, LV_ALIGN_RIGHT_MID, -14, 0);
 }
 
-// Grid tiles are data, not hand-built call sites: the navigation
-// model (docs/NAVIGATION-MODEL.md) slots its categories in by editing
-// these tables — order in the table is order on the grid. A null cb
-// renders a "planned" tile with no action (no fake results).
-struct TileDef {
-    const char *name;
-    const char *state;
-    lv_event_cb_t cb;
-    bool fpv_only;  // tile exists only on boards with the FPV receiver
-};
+// Grid tiles are data, not hand-built call sites — and since the
+// feature registry (feature_registry.h) they are MODULE data: each
+// feature lane registers its own tiles from its own files, and the
+// grids below render whatever registered, sorted by FeatureTile::order
+// (the navigation model, docs/NAVIGATION-MODEL.md). The core module
+// further down owns the tiles for features that have no lane yet:
+// their entries move to the lane's module, unchanged, when it lands.
+// A null cb renders a "planned" tile with no action (no fake results).
 
-const TileDef kBlueTiles[] = {
-    {"Live Feed", "working", go_feed_cb, false},
-    {"Baseline", "planned", nullptr, false},
-    {"CSI Room Sense", "planned", nullptr, false},
-    {"Sentry", "planned", nullptr, false},
-    {"Locate", "planned", nullptr, false},
-    {"Spectrum", "planned", nullptr, false},
-    // Locked Blue/defensive features (CURATED-FEATURES.md) awaiting
-    // implementation: shown honestly as planned, no fake action.
-    // Door Census is Blue, Echo Guard is Blue countermeasures, and
-    // Grid-Down is the survival lane, placed Blue.
-    {"Watchlist", "planned", nullptr, false},
-    {"Attack-Against-You", "planned", nullptr, false},
-    {"Guided Sweeps", "planned", nullptr, false},
-    {"Echo Guard", "planned", nullptr, false},
-    {"Door Census", "planned", nullptr, false},
-    {"Grid-Down", "planned", nullptr, false},
-};
-
-const TileDef kRedTiles[] = {
-    {"ATM Wall", "working", go_atm_cb, false},
-    {"Camera Census", "planned", nullptr, false},
-    {"FPV Watch", "working", go_fpv_cb, true},
-    {"Overwatch", "planned", nullptr, false},
-    {"Parity tools", "planned", nullptr, false},
-    // Replay Lab is the Red pair to Echo Guard: self-test against
-    // Joshua's own gear/mesh only.
-    {"Replay Lab", "planned", nullptr, false},
-};
+// Collect one grid's tiles from every registered module, sorted by
+// `order` (stable insertion sort — tile counts are tens, not
+// thousands, and this runs once at build time).
+void build_grid_tiles(lv_obj_t *grid, FeatureGrid side, bool red) {
+    const FeatureTile *tiles[64];
+    std::size_t n = 0;
+    for (std::size_t m = 0; m < feature_module_count(); ++m) {
+        const FeatureModule &mod = *feature_module_at(m);
+        for (std::size_t i = 0; i < mod.tile_count; ++i) {
+            const FeatureTile &t = mod.tiles[i];
+            if (t.grid != side) continue;
+            if (t.fpv_only && !BOARD_HAS_FPV_RX) continue;
+            if (n < CTF_ARRAY_LEN(tiles)) tiles[n++] = &t;
+        }
+    }
+    for (std::size_t i = 1; i < n; ++i) {
+        const FeatureTile *key = tiles[i];
+        std::size_t j = i;
+        while (j > 0 && tiles[j - 1]->order > key->order) {
+            tiles[j] = tiles[j - 1];
+            --j;
+        }
+        tiles[j] = key;
+    }
+    for (std::size_t i = 0; i < n; ++i) {
+        make_tile(grid, tiles[i]->name, tiles[i]->state, tiles[i]->cb, red);
+    }
+}
 
 void build_blue() {
     scr_blue = lv_obj_create(nullptr);
     style_screen(scr_blue);
     make_header(scr_blue, "Blue Team", kColBlue, go_home_cb);
     lv_obj_t *grid = make_grid(scr_blue);
-    for (const TileDef &t : kBlueTiles) {
-        if (t.fpv_only && !BOARD_HAS_FPV_RX) continue;
-        make_tile(grid, t.name, t.state, t.cb, false);
-    }
+    build_grid_tiles(grid, FEATURE_GRID_BLUE, false);
 }
 
 void build_red() {
@@ -595,10 +598,7 @@ void build_red() {
     lv_obj_t *grid = make_grid(scr_red);
     lv_obj_set_y(grid, 152);
     lv_obj_set_height(grid, 164);
-    for (const TileDef &t : kRedTiles) {
-        if (t.fpv_only && !BOARD_HAS_FPV_RX) continue;
-        make_tile(grid, t.name, t.state, t.cb, true);
-    }
+    build_grid_tiles(grid, FEATURE_GRID_RED, true);
 }
 
 void build_atm() {
@@ -689,8 +689,8 @@ void build_fpv() {
     lv_obj_set_size(fpv_list, lv_pct(100), 182);
     lv_obj_set_y(fpv_list, 132);
     style_list(fpv_list);
-
-    lv_timer_create(fpv_poll_cb, 500, nullptr);
+    // The 500 ms fpv_poll_cb timer is registered as a PollDef in
+    // kFpvModule below; ui_init() creates it from the registry.
 }
 
 void build_feed() {
@@ -708,19 +708,113 @@ void build_feed() {
     lv_obj_set_size(feed_list, lv_pct(100), 242);
     lv_obj_set_y(feed_list, 74);
     style_list(feed_list);
-
-    lv_timer_create(feed_poll_cb, 250, nullptr);
+    // The 250 ms feed_poll_cb timer is registered as a PollDef in
+    // kCoreModule below; ui_init() creates it from the registry.
 }
+
+// ---------------------------------------------------------------------
+// Feature-module records for the screens this file still owns
+// (docs/FEATURE-MODULE-INTERFACE.md). TRANSITION NOTE: the atm / fpv
+// screen builders live here today, so their module records do too.
+// When a lane extracts a screen into src/features/<area>/, the
+// builder AND its record move together in the same commit, and
+// ui.cpp loses both. New features never add records here — the core
+// module below is closed except for removing a planned tile when its
+// lane lands (the tile reappears in the lane's own module).
+
+// Core UI: the Live Feed screen's poll + the Wi-Fi feed source, and
+// the planned tiles for locked features that have no lane yet.
+// Door Census is Blue, Echo Guard is Blue countermeasures, and
+// Grid-Down is the survival lane, placed Blue. Replay Lab is the Red
+// pair to Echo Guard: self-test against Joshua's own gear/mesh only.
+const FeatureTile kCoreTiles[] = {
+    {"Live Feed", "working", go_feed_cb, false, FEATURE_GRID_BLUE, 10},
+    {"Baseline", "planned", nullptr, false, FEATURE_GRID_BLUE, 20},
+    {"CSI Room Sense", "planned", nullptr, false, FEATURE_GRID_BLUE, 30},
+    {"Sentry", "planned", nullptr, false, FEATURE_GRID_BLUE, 40},
+    {"Locate", "planned", nullptr, false, FEATURE_GRID_BLUE, 50},
+    {"Spectrum", "planned", nullptr, false, FEATURE_GRID_BLUE, 60},
+    {"Watchlist", "planned", nullptr, false, FEATURE_GRID_BLUE, 70},
+    {"Attack-Against-You", "planned", nullptr, false, FEATURE_GRID_BLUE, 80},
+    {"Guided Sweeps", "planned", nullptr, false, FEATURE_GRID_BLUE, 90},
+    {"Echo Guard", "planned", nullptr, false, FEATURE_GRID_BLUE, 100},
+    {"Door Census", "planned", nullptr, false, FEATURE_GRID_BLUE, 110},
+    {"Grid-Down", "planned", nullptr, false, FEATURE_GRID_BLUE, 120},
+    {"Camera Census", "planned", nullptr, false, FEATURE_GRID_RED, 20},
+    {"Overwatch", "planned", nullptr, false, FEATURE_GRID_RED, 40},
+    {"Parity tools", "planned", nullptr, false, FEATURE_GRID_RED, 50},
+    {"Replay Lab", "planned", nullptr, false, FEATURE_GRID_RED, 60},
+};
+const PollDef kCorePolls[] = {
+    {"feed", feed_poll_cb, 250},
+};
+const FeedSourceDef kCoreFeedSources[] = {
+    {"wifi", scan_core_poll},
+};
+const FeatureModule kCoreModule = {
+    "core", kCoreTiles, CTF_ARRAY_LEN(kCoreTiles),
+    nullptr, 0,
+    kCorePolls, CTF_ARRAY_LEN(kCorePolls),
+    kCoreFeedSources, CTF_ARRAY_LEN(kCoreFeedSources),
+    nullptr, 0,
+};
+CTF_REGISTER_MODULE(kCoreModule);
+
+const FeatureTile kAtmTiles[] = {
+    {"ATM Wall", "working", go_atm_cb, false, FEATURE_GRID_RED, 10},
+};
+const ScreenDef kAtmScreens[] = {
+    {"atm", &scr_atm, build_atm},
+};
+const FeatureModule kAtmModule = {
+    "atm_wall", kAtmTiles, CTF_ARRAY_LEN(kAtmTiles),
+    kAtmScreens, CTF_ARRAY_LEN(kAtmScreens),
+    nullptr, 0, nullptr, 0, nullptr, 0,
+};
+CTF_REGISTER_MODULE(kAtmModule);
+
+const FeatureTile kFpvTiles[] = {
+    {"FPV Watch", "working", go_fpv_cb, true, FEATURE_GRID_RED, 30},
+};
+const ScreenDef kFpvScreens[] = {
+    {"fpv", &scr_fpv, build_fpv},
+};
+const PollDef kFpvPolls[] = {
+    {"fpv", fpv_poll_cb, 500},
+};
+const FeatureModule kFpvModule = {
+    "fpv_watch", kFpvTiles, CTF_ARRAY_LEN(kFpvTiles),
+    kFpvScreens, CTF_ARRAY_LEN(kFpvScreens),
+    kFpvPolls, CTF_ARRAY_LEN(kFpvPolls),
+    nullptr, 0, nullptr, 0,
+};
+CTF_REGISTER_MODULE(kFpvModule);
 
 } // namespace
 
 void ui_init() {
+    // Core screens first: the grids consume the tile registry, so
+    // they build after every module has self-registered (static init,
+    // before setup()) — which is guaranteed by program structure.
     build_splash();
     build_home();
     build_blue();
     build_red();
     build_feed();
-    build_atm();
-    build_fpv();
+    // Feature-module screens and polls come from the registry only:
+    // ui_init never names a feature. A lane's screen builds itself by
+    // being registered, and its polls start here too.
+    for (std::size_t m = 0; m < feature_module_count(); ++m) {
+        const FeatureModule &mod = *feature_module_at(m);
+        for (std::size_t s = 0; s < mod.screen_count; ++s) {
+            mod.screens[s].build();
+        }
+    }
+    for (std::size_t m = 0; m < feature_module_count(); ++m) {
+        const FeatureModule &mod = *feature_module_at(m);
+        for (std::size_t p = 0; p < mod.poll_count; ++p) {
+            lv_timer_create(mod.polls[p].cb, mod.polls[p].period_ms, nullptr);
+        }
+    }
     load(scr_splash);
 }

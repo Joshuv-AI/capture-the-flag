@@ -88,6 +88,7 @@ g++ -O1 -g -std=gnu++17 -Wall -Wextra -Wno-unused-parameter \
     "$SIM_DIR/sim_main.cpp" \
     "$SIM_DIR/stubs.cpp" \
     "$REPO/src/app/ui.cpp" \
+    "$REPO/src/app/feature_registry.cpp" \
     "$REPO/src/app/hold_confirm.cpp" \
     "$REPO/src/features/atm_wall.cpp" \
     "$OUT/liblvgl.a" -lm \
