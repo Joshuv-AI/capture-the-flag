@@ -66,12 +66,42 @@ Round completion times ran from 02:30:09 ET (round 1) to 02:34:09 ET
   20-round run after finalization is the gate; its results belong in the
   Run 2 section below.
 
-## Run 2 — post-finalization gate (placeholder)
+## Run 2 — post-finalization gate, 2026-12-23, 2:41:57 AM–2:48:37 AM ET
 
-> **Not yet run at the time this file was written.** This section is a
-> placeholder for the second 20-round stress run, to be executed after the
-> finalization queue is worked and appended here with its actual dates,
-> duration, per-stage results, totals, and honest limits. No Run 2 numbers
-> exist yet — do not read any figure above as a Run 2 result.
+**Result: 20/20 rounds complete, fails=0 in every round.** This is the
+final gate Joshua ordered (stress last, after finalization), run against
+the finalized tree (commit e7157ab) under the supervisor/watchdog in
+`tests/host/supervisor.sh`.
 
-<!-- Run 2 results to be appended here after the post-finalization run. -->
+- Window: supervisor launched runner 02:41:57 ET; round 1 started
+  02:41:59 ET; round 20 done 02:48:28 ET; supervisor stood down
+  02:48:37 ET. About 6 minutes 40 seconds — again a short suite, not
+  all night.
+- Expanded counts vs Run 1: 600 ONVIF fuzz cases per round (was 300)
+  and 120 ATM pack mutations per round (was 60), seeds rotating per round.
+- Every round: PlatformIO build OK (`cyd_2432s028`, RAM 37.2%
+  121,816/327,680, Flash 40.9% 1,287,455/3,145,728), host unit OK,
+  `fuzz: 0 crashes of 600`, `pack_mutate: 120 rejected, 0 wrongly
+  accepted, 0 crashed/timeout of 120`, UI inventory OK with the new
+  18-tile set (ATM Wall, Attack-Against-You, Baseline, CSI Room Sense,
+  Camera Census, Door Census, Echo Guard, FPV Watch, Grid-Down,
+  Guided Sweeps, Live Feed, Locate, Overwatch, Parity tools, Replay Lab,
+  Sentry, Spectrum, Watchlist).
+
+### Totals across Run 2
+
+| Check | Per round | 20-round total | Result |
+|---|---|---|---|
+| PlatformIO builds | 1 | 20 | 20 OK |
+| Host unit test runs | 1 | 20 | 20 OK |
+| ONVIF fuzz cases (ASan/UBSan) | 600 | 12,000 | 0 crashes |
+| ATM pack mutations | 120 | 2,400 | all rejected, 0 wrongly accepted, 0 crashed/timed out |
+| UI tile inventory | 1 | 20 | 20 OK, same 18 tiles each round |
+
+### Honest limits of Run 2
+
+Same as Run 1: host-side only, no hardware flashed or exercised, no
+touch/button/radio/SD/display verification. The new grid scrolling and
+planned tiles are compile- and inventory-verified only; bench checks
+(boot, display, touch incl. grid scroll + tile taps, radio, SD) are
+still owed before any on-device claim.
