@@ -294,6 +294,18 @@ these is verified; sim exercised at most the UI/arming path:**
 5. SD mount/read/write + export to a real card (M8/M111 hardware half).
 6. FPV Watch with a real RX5808 fitted (M37) — incl. the GPIO17 LE tap
    + RSSI divider verification Lane 3 recorded in `docs/FPV-WATCH.md`.
+
+   > **Supersession note (Dec 23, 2026, ~3:29 PM ET; applied in
+   > commits 6d6744b + 7848878):** the GPIO17 LE tap in item 6 above
+   > is **OFF** the bench list — GPIO17 is RESERVED for the RGB LED
+   > (Joshua, Dec 23, 2026), so no adapter may use it. In its place,
+   > **derived-LE latch verification is ON the bench list**: the
+   > RX5808's LE is derived on the adapter from CLK by an idle-detect
+   > circuit, and the bench must verify that latch actually fires
+   > (with the firmware's guaranteed inter-frame idle gap). The RSSI
+   > divider verification in item 6 is unchanged. Original item-6
+   > text above is left as written, as a record; live pin record is
+   > `docs/ADAPTERS.md`.
 7. Sub-GHz with a real CC1101 fitted (L1-3; M105 family if built).
 8. NFC with a real PN532 fitted; LoRa link with a real SX1276/SX1262;
    GPS fix with a real u-blox module; IR TX/RX with real hardware.
