@@ -24,6 +24,17 @@ def main(path="data/atm_malware_wall.json"):
     for f in fams:
         for key in ("name", "variants", "first_seen", "tags", "summary"):
             assert key in f, f"{f.get('name')}: missing {key}"
+        # Type/shape contract the firmware UI relies on (it prints the
+        # summary as the profile text and lists variants/tags verbatim).
+        # Found by the host mutation suite, Dec 23 2026: these were
+        # previously unchecked, so a pack with an empty or non-string
+        # summary validated clean and would have shipped a broken
+        # detail screen.
+        assert isinstance(f["name"], str) and f["name"], "name must be a non-empty string"
+        assert isinstance(f["variants"], list), f"{f['name']}: variants must be a list"
+        assert isinstance(f["tags"], list), f"{f['name']}: tags must be a list"
+        assert isinstance(f["summary"], str) and len(f["summary"]) >= 40, \
+            f"{f['name']}: summary must be a string of 40+ chars"
         assert DATE_RE.match(f["first_seen"]), f"{f['name']}: bad first_seen"
         assert set(f["tags"]) <= ALLOWED_TAGS, f"{f['name']}: unknown tags {f['tags']}"
         assert f["name"] not in names, f"duplicate family {f['name']}"
