@@ -290,3 +290,82 @@ labels stand; only the missing-menu-entry gap is closed. Gap #7
 (ATM Wall "searchable" claim) and gap #11 (GRID-DOWN lock status) were
 corrected in their docs the same night. All other gaps remain open as
 listed.
+
+---
+
+## Wave-final reconciliation (Dec 23, 2026, WAVE-FINAL gate lane)
+
+**This addendum supersedes the Status label column of every row above
+where they differ.** The full per-row accounting (381 assignment rows,
+§2 states, gate evidence) is `docs/WAVE-FINAL-COVERAGE.md`. Headline:
+**83/370 testable rows sim-exercised**; CYD build SUCCESS (RAM 34.3% /
+Flash 69.8%); sim gate PASS (256 Phase-A checks ×3 seeds, 0 failures);
+regression 20/20 rounds, 0 fails. **Nothing is hardware-verified —
+every screen and radio path remains bench-owed.**
+
+Updated status labels for this audit's rows (audit row # → wave-final
+state; "sim-exercised" is the only state that may read "working"):
+
+- **Now working (sim-exercised):** #1 boot animation (real animation,
+  tap-skip verified in sim; smoothness on the real panel bench-owed) ·
+  #4 Dashboard (built, S8) · #5 Live Feed (Wi-Fi + BLE + gated sub-GHz
+  producers; real radios bench-owed) · #6 tap-a-device detail (S9,
+  renders #27 verdicts, #50 Signal Integrity in honest unscored state,
+  OUI ID #108-class data) · #7 log viewer (S40) · #8 export flow (S41,
+  verified-write result shown) · #9 smart scan schedules (dwell/duty
+  numbers defined and implemented) · #10 fingerprint packs (six
+  classes incl. composite; cameras/doors field specs landed) · #11
+  false-positive filtering (thresholds defined; confidence rendered) ·
+  #14 Baseline · #15 CSI Room Sense · #16 Sentry · #17 Watchlist ·
+  #18 Locate · #20 Attack-Against-You · #22 Guided Sweeps (+ #23
+  Privacy Checkup step) · #24 Spectrum · #28 hold-to-confirm (wired to
+  real actions: Camera Census gates) · #29 Overwatch (screen S32 +
+  witness log built; its Red **grid tile still reads "planned" and is
+  inert** — named debt in WAVE-FINAL-COVERAGE §5) · #30 ATM Wall ·
+  #31 Camera Census (network runner built; real-LAN bench-owed) ·
+  #32 Camera Posture (engine + Lane 6 rubric; host-tested) · #33 Blind
+  Spot Test (logic + S33 results screen) · #37 FPV Watch (unchanged:
+  working, bench-owed) · #38 Grid-Down hub + #39 Outage Sentinel +
+  #40 Emergency Radio tuner (S37) + #43 Beacon compose (S38) + #41/#42/
+  #44 member screens (S39a–d) — **hub duplication debt**: Lane 2's hub
+  and Lane 5's shell member screens are two paths, dedupe decision
+  open · #46 Echo Guard hub + #47 Mesh Anti-Replay + #48 Meaconing
+  Guard + #49 Replay Watch + #52 Replay Lab (logic + S34 screen; Red
+  grid tile still "planned"/inert — named debt) · #54 Door Census +
+  #55 Door Posture + #56 Threshold Lab (logic + S35 screen) · #57
+  Definition Updates UI (S31, FT-75 bad-pack rejection sim-verified) ·
+  #58 Signed reporting (Ed25519, host-tested) · #62 Duress PIN (S36,
+  sim-verified incl. silent wipe → dark reboot) · #66 SATCOM Tracker ·
+  #67 NTLMv2 cracker · #68 WiFi Dead Drop (all three built in the
+  Tools Intel Library screens).
+- **Built-unverified (code/screen exists, no sim assertion yet):**
+  #19 RING IT (inside Locate; per-ecosystem treatment unasserted) ·
+  #50 Signal Integrity (renders honest unscored state; scoring not
+  asserted) · #59 GPS-tagged logs · #63 UPDATE SQUAD (state shown on
+  the Updates screen; fleet propagation not built) · Settings entries
+  M63/M96/M165/M167/M168/M177/M179/M180/M224/M347/M355/M384/M471/
+  M477/M518/M535/M564/M610 (group screens render them; per-entry
+  persistence unasserted; NVS-across-reboot bench-owed).
+- **Still planned / not built (labels stand as audited):** #21 RF Jam
+  Detect has no separate screen (its detection lives inside #20's
+  family per the assignments; the standalone row remains unbuilt) ·
+  #25 Recorder detection · #26 Pentest-hardware detection (both now
+  named Red/Blue assignment rows M25/M26 — not built) · #34 NVR/DVR
+  Audit · #35 Pocket Shodan · #45 Offline Reference reader (member
+  screen exists in the Grid-Down shell set; reference content/reader
+  not built) · #51 EW intel entries ship only as starter content in
+  the Intel Library (full packs ride #57) · #53 ESM Daughterboard
+  (hardware-track, dispositioned) · #60 Mesh sensing (Phase 2) ·
+  #61 Car Mode · #64 LoRaWAN operator ID · #65 Meshtastic (parked
+  label stands) · #69 BadUSB Hunter · #70/#71/#72 (Red flow-steps of
+  unbuilt parents) · #73 BLE spam-flood Hunter — **label corrected**:
+  adopted and built as a detector inside #20 (M73, `attack.cpp`); the
+  MERGE-POOL "not adopted" note is stale · #80–#100 parity-union rows:
+  the parity matrix now exists (`PARITY-MATRIX.md`,
+  `NAVIGATION-ASSIGNMENTS.md` — gap #1 closed as a document), but of
+  the individually named rows only the Camera/ATM/FPV cluster is
+  built; the rest remain **not built**, enumerated row-by-row in
+  WAVE-FINAL-COVERAGE Lane 3/Lane 4 lists.
+- **Parked/R&D/cut rows (#74–#79): labels stand**, except #74's
+  blocker note: the C5/C6 board envs now exist as config-only
+  (Lane 7); the detection features themselves remain parked/not built.
