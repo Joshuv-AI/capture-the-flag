@@ -49,11 +49,21 @@
 #define BOARD_HAS_802154 0 // no native 802.15.4 radio; UART module instead
 #define BOARD_HAS_SD 1 // microSD slot on the back of the CYD
 #define BOARD_HAS_FPV_RX 1 // RX5808 5.8 GHz module fitted (Joshua, Dec 23, 2026)
-// RX5808 wiring on the CYD's free lines (CN1 + one LED line):
-//   DATA -> GPIO27, CLK -> GPIO22 (both on the P3/CN1 expansion header)
-//   LE   -> GPIO17 (shares the RGB LED green line while the module is used)
-//   RSSI -> GPIO35 (input-only pin, ideal for the module's analog RSSI out)
+// RX5808 wiring — CN1 is the standard primary adapter port, P3 the
+// companion port (Joshua, Dec 23, 2026):
+//   DATA -> GPIO27, CLK -> GPIO22 (CN1: the two bidirectional lines)
+//   RSSI -> GPIO35 (P3 companion line, input-only — correct direction
+//           for the module's analog RSSI out)
+//   LE   -> NO GPIO. GPIO17 is RESERVED for the RGB LED and is never
+//           an adapter line; GPIO35 is input-only and cannot drive LE;
+//           a fixed-level LE does not work (RTC6715: LE must be LOW
+//           while bits shift, then pulse to latch — tied LOW never
+//           latches, tied HIGH violates the transfer condition). LE is
+//           derived ON THE ADAPTER from CLK by an idle-detect circuit
+//           (LOW while clocks arrive, pulse after CLK goes idle);
+//           src/features/fpv_watch.cpp guarantees the inter-frame idle
+//           gap that circuit needs. See docs/FPV-WATCH.md.
 #define BOARD_FPV_RX_DATA 27
 #define BOARD_FPV_RX_CLK 22
-#define BOARD_FPV_RX_LE 17
+#define BOARD_FPV_RX_LE (-1) // no GPIO — derived on the adapter, never pinMode/write this
 #define BOARD_FPV_RX_RSSI 35

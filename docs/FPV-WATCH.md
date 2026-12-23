@@ -99,26 +99,54 @@ same bearing corroborate each other in the feed.
 Per the datasheet review (Joshua, Dec 23, 2026; datasheets in
 `~/workspace/esp32-firmware-project/datasheets/`): the CYD's spare
 GPIOs broken out on connectors are **GPIO22, GPIO27, and GPIO35
-(input-only) — only those three**. The RX5808 needs three outputs
-(DATA, CLK, LE) plus one analog input (RSSI), so the connector budget
-cannot cover it:
+(input-only) — only those three**. **CN1 is the standard primary
+adapter port** (GND, GPIO22, GPIO27, 3V3) and **P3 is the companion
+port**: its unique line GPIO35 is input-only and P3 carries no power,
+so no adapter standardises on P3 alone. The RX5808 needs three
+outputs (DATA, CLK, LE) plus one analog input (RSSI), so the
+connector budget cannot cover LE directly:
 
-| RX5808 line | Pin | Connector spare? |
+| RX5808 line | Pin | Where |
 |---|---|---|
-| DATA | GPIO27 | yes (P3/CN1) |
-| CLK | GPIO22 | yes (P3/CN1) |
-| RSSI | GPIO35 | yes — input-only, ideal for analog RSSI |
-| LE | GPIO17 | **NO — LED-line tap required** |
+| DATA | GPIO27 | CN1 (primary) |
+| CLK | GPIO22 | CN1 (primary) |
+| RSSI | GPIO35 | P3 (companion) — input-only, ideal for analog RSSI |
+| LE | **no GPIO** | **derived on the adapter** (see below) |
 
-**LE on GPIO17 is not a connector spare.** GPIO17 is the RGB LED's
-green line; using it for LE means physically tapping that line, and
-the green LED channel is shared/unavailable while FPV Watch runs.
-LE **cannot** be re-mapped inside the 22/27/35 budget: 27 and 22 are
-DATA/CLK, and 35 is input-only while LE must be driven. This is
-recorded explicitly (per the Dec 23 reference update) rather than
-assumed: **bench verification owed** — (1) the GPIO17 LED-line tap
-works for LE and the shared-LED side effect is as expected, and
-(2) the RX5808 RSSI divider math (already owed from the original
-bench list). Pin defines live in `include/boards/cyd_2432s028.h`
-(`BOARD_FPV_RX_*`); `src/features/fpv_watch.cpp` consumes them and
-contains no pin numbers of its own.
+**LE re-plan (Joshua, Dec 23, 2026).** GPIO17 is **RESERVED for the
+RGB LED** — "the LED colour stays" — and is not available to this or
+any adapter, in any form. LE cannot be re-mapped inside the
+22/27/35 budget either: 27 and 22 are DATA/CLK, and **GPIO35 is
+input-only while LE must be driven, so LE cannot go there**. A
+fixed-level LE does not work: the RTC6715 datasheet requires LE to
+be **LOW while data is transferred into the shift register**, then
+pulse to latch it — tied LOW the frame never latches (no tuning at
+all), tied HIGH the transfer condition itself is violated. The
+honest scheme is therefore **adapter-derived LE**: the adapter
+carrier carries an idle-detect (missing-pulse) circuit on CLK that
+holds LE LOW while clocks arrive and pulses LE once CLK has been
+idle past its timeout. Firmware's part of the contract is in
+`src/features/fpv_watch.cpp`: intra-frame clock gaps stay at 2 µs
+(far below the timeout) and every write ends with a 500 µs
+inter-frame idle gap so the LE pulse fires and completes before the
+next frame — otherwise two frames would merge in the shift register.
+
+**Cost, stated plainly:** a plain direct-wired RX5808 no longer fits
+board #1 — FPV Watch now requires the derived-LE adapter carrier (a
+small amount of extra logic on the adapter, no extra GPIO). The
+500 µs per-write gap is negligible against the 30 ms per-channel
+dwell. No channel, sweep, or RSSI functionality is lost *if* the
+derived-LE circuit works as designed — and that is not yet proven.
+
+**Bench verification owed** — (1) the adapter-derived LE circuit:
+its timeout sits between the intra-frame clock gaps and the
+firmware's inter-frame idle gap, it latches every frame exactly
+once (no merged or missed frames), and tuning lands on the intended
+channel grid across a full sweep; and (2) the RX5808 RSSI divider
+math (already owed from the original bench list). The earlier
+GPIO17 LED-line tap item is **off** the bench list — that tap no
+longer exists in any plan. Pin defines live in
+`include/boards/cyd_2432s028.h` (`BOARD_FPV_RX_*`, with
+`BOARD_FPV_RX_LE` = −1: no GPIO, derived on the adapter);
+`src/features/fpv_watch.cpp` consumes them and contains no pin
+numbers of its own.

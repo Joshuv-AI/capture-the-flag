@@ -31,14 +31,27 @@ namespace {
 // RX5808 implementation (datasheet synthesizer: regB = (A << 7) | N with
 // N/A split from (freq - 479) / 2). Bench verification against a live VTX
 // is still owed — see docs/FPV-WATCH.md.
+//
+// LE has NO GPIO (Joshua, Dec 23, 2026): GPIO17 is reserved for the RGB
+// LED, GPIO35 is input-only and cannot drive LE, and a fixed-level LE
+// does not work — the RTC6715 datasheet requires LE LOW while bits are
+// shifted into the register, then a pulse to latch. LE is therefore
+// derived on the adapter from CLK by an idle-detect circuit: it holds
+// LE LOW while clocks arrive and pulses LE once CLK has been idle past
+// its timeout. That scheme imposes two firmware guarantees, both kept
+// here: intra-frame clock gaps stay far below the adapter timeout
+// (2 us bit delays), and every write ends with an inter-frame idle gap
+// (kLeLatchIdleUs) long enough for the LE pulse to fire and complete
+// before the next frame's first clock — otherwise two frames would
+// merge in the shift register. BOARD_FPV_RX_LE is -1 by design.
 constexpr uint8_t kRegSynth = 0x01;
 constexpr uint8_t kRegPower = 0x0A;
 constexpr uint32_t kPowerOnValue = 0x00000;   // per the standard open-source implementation; bench verification owed
 constexpr int kLockThresholdPct = 38;         // starting value; bench tuning still owed
 constexpr int kDwellMs = 30;                  // settle + measure per channel
+constexpr int kLeLatchIdleUs = 500;           // post-write CLK idle so the adapter's derived LE can pulse + complete; adapter timeout/pulse are design targets, bench-owed
 
 void rx5808_write(uint8_t addr, uint32_t data20) {
-    digitalWrite(BOARD_FPV_RX_LE, LOW);
     auto shift_bit = [](uint8_t bit) {
         digitalWrite(BOARD_FPV_RX_DATA, bit ? HIGH : LOW);
         digitalWrite(BOARD_FPV_RX_CLK, HIGH);
@@ -48,7 +61,9 @@ void rx5808_write(uint8_t addr, uint32_t data20) {
     for (int i = 0; i < 4; ++i) shift_bit((addr >> i) & 1);
     shift_bit(1); // write
     for (int i = 0; i < 20; ++i) shift_bit((data20 >> i) & 1);
-    digitalWrite(BOARD_FPV_RX_LE, HIGH);
+    // No LE line to raise: leave CLK idle so the adapter-side
+    // idle-detect circuit pulses LE and latches this frame.
+    delayMicroseconds(kLeLatchIdleUs);
 }
 
 void rx5808_tune(uint16_t freq_mhz) {
@@ -87,7 +102,7 @@ void publish(FpvLock *locks, std::size_t count) {
 void sweep_task(void *) {
     pinMode(BOARD_FPV_RX_DATA, OUTPUT);
     pinMode(BOARD_FPV_RX_CLK, OUTPUT);
-    pinMode(BOARD_FPV_RX_LE, OUTPUT);
+    // No LE pinMode: LE is derived on the adapter (BOARD_FPV_RX_LE is -1).
     rx5808_write(kRegPower, kPowerOnValue);
 
     uint8_t prev_rssi[kFpvChannelCount] = {0};

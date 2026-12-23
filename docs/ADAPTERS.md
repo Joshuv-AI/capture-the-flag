@@ -82,19 +82,32 @@ budget every adapter plan on board #1 must fit — no other pins exist.
 | GPIO21 | Backlight gate (Q2) — it sits on P3 pin 1 but is **not** a free GPIO |
 | GPIO25/32/39/33/36 | XPT2046 touch (CLK/MOSI/MISO/CS/IRQ). GPIO36 PENIRQ has a board-fitted external 10 kΩ pull-up (R3); GPIO34–39 have **no internal** pull-ups/downs |
 | GPIO18/19/23/5 | microSD SPI (SCK/MISO/MOSI/CS) |
-| GPIO4/16/17 | RGB LED cathodes (LOW = on). GPIO17 is the one shared line an adapter may borrow (see below) |
+| GPIO4/16/17 | RGB LED cathodes (LOW = on). **GPIO17 is RESERVED for the RGB LED (Joshua, Dec 23, 2026) — it is not available to any adapter, in any plan, reduced form included. "The LED colour stays."** |
 | GPIO26 | Speaker amplifier input (DAC2) |
 | GPIO34 | Light sensor divider (input-only, ADC1_CH6) |
 | GPIO1/3 | UART0 — CH340C USB-serial, also on the P5 header |
+
+**Adapter ports (Joshua, Dec 23, 2026):**
+
+- **CN1 is the STANDARD primary adapter port** — GND, GPIO22, GPIO27,
+  3V3: two bidirectional lines plus power. Every adapter standardises
+  on CN1 first.
+- **P3 is the companion port.** Its unique line is GPIO35,
+  **input-only**, for analog / interrupt / status duties (RSSI, GDO,
+  pulse counting). P3 carries **no power pin**, so **no adapter
+  standardises on P3 alone** — P3 only ever accompanies CN1.
+- **GPIO17 is RESERVED for the RGB LED** (see above). It appears in no
+  adapter allocation below; earlier plans that borrowed it (RX5808 LE,
+  LoRa CS, W5500 CS) were re-planned Dec 23, 2026 — see each row.
 
 **The whole expansion budget:**
 
 | Line | Where | Direction | Notes |
 |---|---|---|---|
-| GPIO22 | P3 / CN1 | in/out | the only fully free line |
-| GPIO27 | CN1 | in/out | board-fitted external 10 kΩ pull-up (R18) — idles high |
-| GPIO35 | P3 | **input only** | no pull-up/down; ADC1_CH7 |
-| GPIO17 | board trace | output | shared: RGB LED channel; borrowing it costs that LED colour while the adapter is fitted |
+| GPIO22 | CN1 (also on P3) | in/out | CN1 primary line; fully free |
+| GPIO27 | CN1 | in/out | CN1 primary line; board-fitted external 10 kΩ pull-up (R18) — idles high |
+| GPIO35 | P3 | **input only** | companion-port line only; no pull-up/down; ADC1_CH7; analog/interrupt/status duties (RSSI, GDO, pulse counting) |
+| GPIO17 | board trace | output | **RESERVED — RGB LED only; never an adapter line** |
 
 **What that means, stated plainly: board #1 fits ONE bus adapter at a
 time.** Every SPI adapter below wants the same 22/27/35 lines, and the
@@ -105,18 +118,18 @@ not a stack. Per-adapter verdicts:
 
 | Adapter | Board #1 wiring | Verdict |
 |---|---|---|
-| CC1101 | 22=SCLK, 27=SI, 35=SO, CSn tied GND, GDO unwired (RSSI polled) — as built in `src/features/scan/subghz_scan.cpp` | ✅ fits; owns 22/27/35 while fitted |
-| RX5808 (FPV) | 27=DATA, 22=CLK, 35=RSSI (analog in), 17=LE (shared LED line) — as built | ✅ fits; mutually exclusive with CC1101 (same lines); LE costs the GPIO17 LED channel while fitted |
+| CC1101 | **CN1-first:** 22=SCLK, 27=SI on CN1, power from CN1; 35=SO on companion P3 (input-only line carrying an input — correct direction), CSn tied GND, GDO unwired (RSSI polled) — as built in `src/features/scan/subghz_scan.cpp` | ✅ fits; owns 22/27/35 while fitted |
+| RX5808 (FPV) | **CN1:** 27=DATA, 22=CLK; **P3 companion:** 35=RSSI (analog in). **LE is NOT a GPIO** — GPIO17 is reserved for the RGB LED, GPIO35 is input-only and cannot drive LE, and a fixed-level LE does not work (RTC6715 datasheet: LE must be LOW while bits shift, then pulse to latch; tied LOW never latches, tied HIGH violates the transfer condition). LE is therefore **derived on the adapter** from CLK by an idle-detect (missing-pulse) circuit: LE stays LOW while clocks arrive and pulses after CLK goes idle; firmware guarantees an inter-frame idle gap after every write (see `docs/FPV-WATCH.md`) | ⚠ fits only with the derived-LE adapter carrier — a plain direct-wired RX5808 no longer fits board #1; mutually exclusive with CC1101 (same lines); derived-LE circuit is design/bench-owed, not verified |
 | PN532 | **I2C mode**: 22=SCL, 27=SDA, IRQ=35; RST not wired (reset via I2C config / power cycle) | ✅ fits; exclusive with UART adapters on 22/27 |
 | Si4732/Si4735 (Grid-Down Emergency Radio) | I2C on 22=SCL, 27=SDA | ✅ fits — and unlike the SPI fits, I2C is a true bus: it can **share** 22/27 with the PN532 (different addresses) |
-| LoRa SX1276/SX1262 | SPI on 22/27/35 **only when no other SPI adapter is fitted**; CS on GPIO17 (shared LED line); RST tied to EN/power-on reset; DIO0 **polled**, not interrupt (no input line left — the CC1101 pattern) | ⚠ fits only in this reduced form; a full CS+RST+DIO0 wiring does not exist in this budget |
+| LoRa SX1276/SX1262 | SPI would be CN1 22/27 + P3-companion 35, but there is **no legal CS line**: GPIO17 is reserved, GPIO35 is input-only, and — unlike the CC1101 — no documented tied-low NSS configuration is claimed for SX1276/SX1262 (NSS frames each transaction; its rising edge terminates it), so the CC1101 GND-tie trick is **not** borrowed here | ❌ **does not fit board #1** in any form after the GPIO17 reservation. LoRa is a board-variant adapter: it needs a board with a real driven CS output (RST/DIO0 budgeting is then that board's question). The earlier CS-on-GPIO17 reduced form is withdrawn, not reduced further |
 | GPS (UART) | UART2 remapped: 22=TX, 27=RX — or the P5 UART0 header (shared with the CH340C: debug/upload contention, documented) | ✅ fits; exclusive with PN532-I2C and CAN on 22/27 |
 | PMS5003 (UART, Grid-Down) | same UART pool as GPS | ✅ fits; GPS and PMS5003 cannot both use 22/27 |
 | CAN transceiver (SN65HVD230) | TWAI TX/RX on 22/27 | ✅ fits; same UART-pool contention |
-| W5500 Ethernet | SPI class: 22/27/35 + a real CS on GPIO17 | ⚠ fits only as the sole SPI adapter, with the GPIO17 cost |
+| W5500 Ethernet | SPI class: CN1 22/27 + P3-companion 35, but it needs a real, toggling CS (each SPI frame is CS-framed) — GPIO17 is reserved and no tied-low CS is claimed for the W5500 | ❌ **does not fit board #1** after the GPIO17 reservation; Ethernet is a board-variant adapter for boards with a real driven CS output. The earlier CS-on-GPIO17 form is withdrawn |
 | IR TX/RX | TX on 27, RX on 35 | ✅ fits when no SPI adapter is fitted |
-| Geiger counter (Grid-Down) | pulse input on GPIO35 only; the tube board's output must be push-pull or externally pulled (no internal pull on 34–39) | ⚠ third claimant on GPIO35 (CC1101 SO / RX5808 RSSI / PN532 IRQ) — one at a time |
-| ESM daughterboard | interface pins **unassigned** in its spec | ⚠ must be budgeted from this map when designed; nothing is reserved |
+| Geiger counter (Grid-Down) | pulse input on GPIO35 (P3 companion — pulse counting is a named GPIO35 duty); power/ground come from CN1, so this is **not** a P3-alone standardisation; the tube board's output must be push-pull or externally pulled (no internal pull on 34–39) | ⚠ third claimant on GPIO35 (CC1101 SO / RX5808 RSSI / PN532 IRQ) — one at a time |
+| ESM daughterboard | interface pins **unassigned** in its spec | ⚠ must be budgeted from this map when designed, CN1-first with P3 as companion only and GPIO17 reserved; nothing is reserved |
 
 ## How features must be specced from now on
 
