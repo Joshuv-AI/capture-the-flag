@@ -9,9 +9,19 @@
 //
 // CYD onboard lines (board schematic conventions for the
 // ESP32-2432S028 family):
-//   RGB LED  R=GPIO4, G=GPIO16, B=GPIO17, active-low.
+//   RGB LED  pins from the board header's bench-verify config table
+//            (BOARD_LED_PIN_R/G/B in include/boards/cyd_2432s028.h;
+//            defaults R=GPIO4, G=GPIO16, B=GPIO17, active-low).
 //            NOTE: GPIO17 is RESERVED for this RGB LED (Joshua,
 //            Dec 23, 2026) — it is not shared with any adapter.
+//            Which colour GPIO17 actually drives is datasheet-audit
+//            open item 19 (sources disagree); the LED service works
+//            in colours and this binding maps colour channels to
+//            pins strictly through that config table, so the bench
+//            correction lands in the header, never in feature code.
+//            The LED service (src/features/led/) owns what this sink
+//            is told to show; alert_io delegates its LED half to it
+//            and forwards this sink via blue_alert_bind().
 //            The earlier GPIO17 contention with RX5808 LE is
 //            resolved: FPV LE was re-planned off GPIO17 entirely
 //            (LE is derived on the RX5808 adapter; see
@@ -32,6 +42,7 @@
 
 #include "alert_bind.h"
 
+#include "boards/board_config.h"
 #include "features/blue/alert_io.h"
 
 #if defined(CTF_HOST_TEST)
@@ -46,14 +57,21 @@ void alert_bind_init() {}
 
 namespace {
 
+#ifdef BOARD_LED_PIN_R
+constexpr int kLedR = BOARD_LED_PIN_R;
+constexpr int kLedG = BOARD_LED_PIN_G;
+constexpr int kLedB = BOARD_LED_PIN_B;
+#else
 constexpr int kLedR = 4;
 constexpr int kLedG = 16;
 constexpr int kLedB = 17;
+#endif
 constexpr int kSpeakerPin = 26;
 
 void sink_led(uint8_t r, uint8_t g, uint8_t b) {
-    // Active-low lines: a channel is ON when driven low. Map the
-    // 0-255 intensity to on/off (patterns use full-scale values).
+    // Active-low lines (BOARD_LED_ACTIVE_LOW): a channel is ON when
+    // driven low. Map the 0-255 intensity to on/off (the binding is
+    // digital; per-channel PWM brightness is bench/HAL-owed).
     digitalWrite(kLedR, r > 127 ? LOW : HIGH);
     digitalWrite(kLedG, g > 127 ? LOW : HIGH);
     digitalWrite(kLedB, b > 127 ? LOW : HIGH);

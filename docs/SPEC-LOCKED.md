@@ -105,3 +105,77 @@ Spec locked Dec 22, 2026. **Build started Dec 22, 2026 at Joshua's go.** GitHub 
 
 ## RGB LED — semantic colour language (Joshua, Dec 23, 2026 — design directive, not scheduled)
 The board's RGB LED is a KEY feature element, not decoration: specific colours are bound to specific states/features (a deliberate colour language the user can read at a glance), never random flashing. This is why GPIO17 is reserved for the LED and unavailable to adapters. Design the colour bindings when the relevant features are built; it depends on the bench-verified pin→colour mapping (audit open item: which colour GPIO17 actually drives on the two-USB unit).
+
+### The full language (Joshua approved Dec 23, 2026 — implemented by the LED lane)
+
+The LED speaks in three independent dimensions, so any signal can be
+read even when one dimension is missed:
+
+- **Colour = category.** Blue = Blue Team (defensive), red = Red Team /
+  danger, green = all-clear, amber = caution / unknown, purple =
+  mesh / comms, white = system.
+- **Pattern = urgency.** Steady = state (it is so, for as long as it
+  shows), slow breathe = noticed, no action needed, slow pulse =
+  noticed, worth a look, fast pulse = act now, **strobe = reserved for
+  an active attack against you ONLY** — nothing else may strobe, ever.
+- **Brightness = proximity / confidence.** In Locate Mode the LED is a
+  hot–cold gauge: dim/far → bright/close. Elsewhere brightness is the
+  confidence of the state (a dim signal is a weak signal).
+
+#### Bindings (normative — every row is asserted by host tests)
+
+| Signal | Colour | Pattern | Brightness |
+|---|---|---|---|
+| Sentry armed & quiet | green | slow breathe | dim |
+| New device seen | blue | slow pulse | medium |
+| Locate closing in | blue | steady | rises with proximity (hot–cold) |
+| Unclassified device, or posture grade drop | amber | slow breathe | medium |
+| Watchlist / tracker hit | red | slow pulse | high |
+| Active attack against you | red | **strobe** | full |
+| Confirmed outage (Grid-Down) | red | fast pulse | full |
+| Mesh check-in received | purple | slow pulse | medium-high |
+| Boot / updates running | white | steady | medium |
+
+Priority when several states compete: active attack > outage >
+watchlist hit > caution > system > mesh check-in > new device >
+Locate > Sentry quiet > off. Transient events (new device, mesh
+check-in) show for a few seconds, then the underlying state returns.
+
+#### Rules (normative)
+
+- **GPIO17 stays RESERVED for the LED** — never an adapter line, no
+  exceptions (see ADAPTERS.md; the RX5808 LE re-plan stands).
+- **Night auto-dim:** the light sensor dims the LED after dark using
+  the same ambient curve as the Blue backlight dimming
+  (`blue_backlight_pct()` in `src/features/blue/alert_io.cpp`). A dark
+  room never gets a full-bright LED. No lux feed = no dimming applied
+  (never faked sensor data).
+- **Colour is never the only signal.** Pattern carries the urgency on
+  its own, so the language stays readable to a colour-blind user:
+  strobe always means attack, breathe always means no action, steady
+  always means state, whatever the colour.
+- **Settings legend screen** ("LED Legend", registry screen
+  `led_legend`) mirrors the live LED state in plain words — state name
+  plus what it means — and updates live. If the LED and the legend
+  ever disagree, that is a bug.
+- **Settings LED test / calibration screen** ("LED Test", registry
+  screen `led_test`) steps through every colour and pattern one at a
+  time so the bench can verify the pin→colour mapping against this
+  table.
+- **Pin→colour mapping is a bench-verified config, not a hard-coded
+  assumption.** The mapping lives as a config table in the board
+  header (`BOARD_LED_PIN_*` / `BOARD_LED_GPIO17_COLOUR` in
+  `include/boards/cyd_2432s028.h`), defaulting to the DS-AJ001
+  attribution (R=GPIO4, G=GPIO16, B=GPIO17) and marked BENCH-VERIFY:
+  datasheet-audit open item 19 records that project ground truth
+  called GPIO17 green while DS-AJ001 calls it blue. The bench lights
+  each channel via the LED Test screen, records which colour each pin
+  actually drives, and the config — not feature code — is corrected.
+- **Features never touch raw GPIO or raw RGB.** Features call the
+  semantic LED service (`src/features/led/led_service.h`) by meaning —
+  `led_sentry_quiet()`, `led_new_device()`, `led_locate_proximity()`,
+  `led_caution()`, `led_watchlist_hit()`, `led_active_attack()`,
+  `led_mesh_checkin()`, `led_system()` — and the service owns colour,
+  pattern, brightness, priority, and the pin sink. The Blue alert
+  channel (`alert_io`) delegates its LED half to this service; its
+  speaker and backlight halves are unchanged.

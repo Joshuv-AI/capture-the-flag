@@ -36,6 +36,7 @@
 #include "app/ui.h"
 #include "features/atm_wall.h"
 #include "features/blue/alert_io.h"
+#include "features/led/led_service.h"
 #include "features/red/selftests.h"
 #include "stubs.h"
 
@@ -1020,6 +1021,46 @@ void phase_a() {
         pump(50);
         check(lv_scr_act() == feature_screen("tools_gps"),
               "A227 category entry reaches the category screen (2 taps from home)");
+        lv_scr_load(feature_screen("home"));
+        pump(50);
+    }
+
+    // ---- LED lane: semantic colour language Settings screens ----
+    // Legend mirrors the live LED state in plain words; the test
+    // screen steps the calibration sequence. Both are registry
+    // screens (no tiles — Settings surfaces).
+    {
+        lv_obj_t *legend = feature_screen("led_legend");
+        check(legend != nullptr, "A228 LED legend screen registered");
+        lv_obj_t *test = feature_screen("led_test");
+        check(test != nullptr, "A229 LED test screen registered");
+        led_watchlist_hit();
+        if (legend != nullptr) {
+            lv_scr_load(legend);
+            pump(700);  // legend poll (500 ms) refreshes the live state
+            check(lv_scr_act() == legend, "A230 LED legend screen loads");
+            check(subtree_has_label(lv_scr_act(), "Watchlist hit", true),
+                  "A231 legend shows the set state name in plain words");
+            check(subtree_has_label(lv_scr_act(), "watchlist or tracker device was seen", true),
+                  "A232 legend shows the set state's meaning");
+            check(subtree_has_label(lv_scr_act(), "slow pulse", true),
+                  "A233 legend shows the state's colour/pattern words");
+        }
+        led_clear();
+        if (test != nullptr) {
+            lv_scr_load(test);
+            pump(120);
+            check(tap_labelled(lv_scr_act(), "Start Test"), "A234 LED test Start tappable");
+            pump(700);
+            check(subtree_has_label(lv_scr_act(), "Red steady", true),
+                  "A235 calibration step 1 is red steady");
+            check(tap_labelled(lv_scr_act(), "Next Step"), "A236 LED test Next tappable");
+            pump(700);
+            check(subtree_has_label(lv_scr_act(), "Green steady", true),
+                  "A237 calibration step 2 is green steady");
+            check(tap_labelled(lv_scr_act(), "Stop Test"), "A238 LED test Stop tappable");
+            check(!led_cal_active(), "A239 Stop ends calibration");
+        }
         lv_scr_load(feature_screen("home"));
         pump(50);
     }
