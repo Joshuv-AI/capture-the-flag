@@ -10,11 +10,13 @@
 // CYD onboard lines (board schematic conventions for the
 // ESP32-2432S028 family):
 //   RGB LED  R=GPIO4, G=GPIO16, B=GPIO17, active-low.
-//            NOTE: GPIO17 is shared with the RX5808 LE line while
-//            the FPV module is fitted (include/boards header) —
-//            alert green and FPV LE contend; last writer wins, and
-//            FPV use is an explicit user session, so this is
-//            acceptable and recorded here, not hidden.
+//            NOTE: GPIO17 is RESERVED for this RGB LED (Joshua,
+//            Dec 23, 2026) — it is not shared with any adapter.
+//            The earlier GPIO17 contention with RX5808 LE is
+//            resolved: FPV LE was re-planned off GPIO17 entirely
+//            (LE is derived on the RX5808 adapter; see
+//            include/boards header and docs/FPV-WATCH.md), so no
+//            adapter writer contends for this line.
 //   Speaker  GPIO26 (DAC/amp output); Arduino tone() drives it.
 //   Backlight sink: NOT bound yet — the display HAL owns the
 //            backlight through LovyanGFX (tft.setBrightness) and
