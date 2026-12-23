@@ -31,7 +31,11 @@ planned tile = a tile exists in `ui.cpp`, labeled planned · parked = deferred
 with a named unblock condition · cut-with-reason = decided out, reason in
 evidence · UNDECIDED = named in a source, no keep/drop/dedupe decision
 recorded anywhere (none remain — all nine were adopted by Joshua on
-Dec 23, 2026; see the resolution list under Totals).
+Dec 23, 2026; see the resolution list under Totals) · deduped into
+<winner> = overlapped a stronger feature and was folded into it under
+Joshua's no-duplicates rule (Dec 23, 2026); any genuinely distinct
+sub-capability is recorded as a requirement on the winner, not as a
+surviving separate feature.
 
 ## A. UI shell & locked improvements (audit rows 1–13)
 
@@ -56,7 +60,7 @@ Dec 23, 2026; see the resolution list under Totals).
 | # | Feature | Source project(s) | License / provenance | Disposition | Menu / screen home | Hardware gate | Status evidence |
 |---|---|---|---|---|---|---|---|
 | M14 | Baseline Learning — "Know Your Normal" | Ours (flagship original) | Original | planned tile | `ui.cpp` Blue tile "Baseline" (planned); design screen 3 is its face | none | Audit #14; CURATED-FEATURES.md #1 |
-| M15 | CSI Room Sense | Ours (prior art: Espressif esp-csi, ESPectre, RuView) | Original design | planned tile | `ui.cpp` Blue tile "CSI Room Sense" (planned); design screen 10 | none (classic ESP32 OK) | Audit #15; CURATED-FEATURES.md #2 |
+| M15 | CSI Room Sense | Ours (prior art: Espressif esp-csi, ESPectre, RuView) | Original design | planned tile | `ui.cpp` Blue tile "CSI Room Sense" (planned); design screen 10 | none (classic ESP32 OK) | Audit #15; CURATED-FEATURES.md #2; cluster winner vs M85 (Joshua's no-duplicates rule, Dec 23, 2026); requirement inherited from M85: cover the Evil-M5 module's radar sweep view and CSI-Beacon functions |
 | M16 | Sentry Mode | Ours | Original | planned tile | `ui.cpp` Blue tile "Sentry" (planned); design screen 9 | none | Audit #16; CURATED-FEATURES.md #3 |
 | M17 | Watchlist + follower detection | Ours; prior art studied: Chasing Your Tail NG (ArgeliusLabs) | Original (prior art studied, not merged) | design-only | Design screen 13; tile added to firmware grid in post-audit finalization (planned) | none | Audit #17; CURATED-FEATURES.md #3 |
 | M18 | Locate Mode (RSSI homing) | Ours (from APRS FIND tool pattern) | Original | planned tile | `ui.cpp` Blue tile "Locate" (planned); design screen 6 | none | Audit #18; CURATED-FEATURES.md #4 |
@@ -126,7 +130,7 @@ Dec 23, 2026; see the resolution list under Totals).
 | M57 | Definition Updates | Ours | Original | design-only (**zero UI designed — no Settings screen exists**) | none yet | none (Wi-Fi/USB delivery) | Audit #57; CURATED-FEATURES.md #10 |
 | M58 | Signed plain-language reporting (Ed25519 logs) | Ours (witness-chain pattern from RuView) | Original | design-only | Design screen 16 | none | Audit #58; CURATED-FEATURES.md #11 |
 | M59 | GPS-tagged logs | Ours | Original | design-only | Element of screen 16 | GPS adapter or phone pairing | Audit #59; SPEC-LOCKED.md original #5 |
-| M60 | Mesh sensing (Phase 2) | Ours; prior art: ESP32 Dual Band Wardriver Node/Core (M92), SquachMesh (M97) | Original | design-only (Phase 2, designed-in) | none yet | 3+ units | Audit #60; CURATED-FEATURES.md #12 |
+| M60 | Mesh sensing (Phase 2) | Ours; prior art: ESP32 Dual Band Wardriver Node/Core (M92), SquachMesh (M97) | Original | design-only (Phase 2, designed-in) | none yet | 3+ units | Audit #60; CURATED-FEATURES.md #12; cluster winner vs M92 + M97 (Joshua's no-duplicates rule, Dec 23, 2026); requirements inherited: an aggregator/core role for multi-node wardriving (from M92), SquachMesh-grade relay behavior and fleet-propagated OTA via Definition Updates (from M97) |
 | M61 | Car Mode (listen-only CAN) | Ours | Original | design-only | none yet | **CAN/TWAI transceiver module** | Audit #61; CURATED-FEATURES.md #13 |
 | M62 | Duress PIN | SquachWatch-CYD | GPL-3.0 — MERGE | design-only (**no surface designed at all**) | none yet (no PIN/lock screen exists) | none | Audit #62; MERGE-POOL.md SquachWatch uniques |
 | M63 | UPDATE SQUAD (fleet-propagated OTA) | SquachWatch-CYD | GPL-3.0 — MERGE | design-only (one-line spec) | none yet | Mesh (Phase 2) | Audit #63; MERGE-POOL.md SquachWatch uniques |
@@ -161,19 +165,19 @@ Dec 23, 2026; see the resolution list under Totals).
 | M82 | Responder / NTLM sniffing | Evil-M5Project | MIT — MERGE | merged (parity target) | none yet | none | Audit #82; MERGE-POOL.md |
 | M83 | SMB explorer | Evil-M5Project | MIT — MERGE | merged (parity target) | none yet | none | Audit #83; MERGE-POOL.md |
 | M84 | WEP / WPA3 attack set | Evil-M5Project | MIT — MERGE | merged (parity target) | none yet | none | Audit #84; MERGE-POOL.md |
-| M85 | CSI Radar + CSI-Beacon | Evil-M5Project | MIT — MERGE | **adopted — dedupe: modes of M15 CSI Room Sense** (union preserved, nothing lost) | M15 CSI Room Sense screen (modes) | none (classic ESP32 OK) | Audit #85; MERGE-POOL.md nuance note; Adopted by Joshua, Dec 23, 2026 |
+| M85 | CSI Radar + CSI-Beacon | Evil-M5Project | MIT — MERGE | **deduped into M15 CSI Room Sense** — Joshua's no-duplicates rule, Dec 23, 2026 (Room Sense wins: it is the product-integrated presence/motion feature; Evil-M5's module is the same CSI capability as a standalone demo, and a second CSI entry would repeat it) | — (folded into M15) | none (classic ESP32 OK) | Audit #85; MERGE-POOL.md nuance note; Adopted by Joshua, Dec 23, 2026; distinct sub-capability recorded as a requirement on M15: radar sweep view + CSI-Beacon functions |
 | M86 | Wardriving master/slave rig + offline-map wardriving | Evil-M5Project | MIT — MERGE | merged (parity target) | none yet | Spare ESP32 slave nodes | Audit #86; MERGE-POOL.md |
 | M87 | FindMy advertiser | Evil-M5Project | MIT — MERGE | merged (parity target) | none yet | none | Audit #87; MERGE-POOL.md |
 | M88 | EvilChatMesh LoRa chat | Evil-M5Project | MIT — MERGE | merged (parity target) | none yet | **LoRa adapter** | Audit #88; MERGE-POOL.md |
 | M89 | NRF24 128-channel spectrum | ESP32-DIV | MIT — MERGE | merged (parity target) | none yet | **NRF24 module** | Audit #89; MERGE-POOL.md |
 | M90 | PCAP-to-SD packet monitor | ESP32-DIV | MIT — MERGE | merged (parity target) | none yet | SD slot | Audit #90; MERGE-POOL.md |
 | M91 | PMKID / handshake capture components | risinek ESP32 WiFi Penetration Tool | MIT — MERGE (component source only; stale IDF 4.1 toolchain) | merged (parity target) | none yet | none | Audit #91; MERGE-POOL.md |
-| M92 | Node/Core clustering (multi-node wardriving aggregation) | ESP32 Dual Band Wardriver (justcallmekoko) | License to confirm in-repo — MERGE pending confirmation | **adopted — dedupe: input/mode of M60 Mesh sensing (Phase 2)** (union preserved, nothing lost) | M60 Mesh sensing (Phase 2) | Multiple ESP32-C5 nodes | Audit #92; MERGE-POOL.md; Adopted by Joshua, Dec 23, 2026 |
+| M92 | Node/Core clustering (multi-node wardriving aggregation) | ESP32 Dual Band Wardriver (justcallmekoko) | License to confirm in-repo — MERGE pending confirmation | **deduped into M60 Mesh sensing (Phase 2)** — Joshua's no-duplicates rule, Dec 23, 2026 (M60 wins: designed into our architecture from day one — signed packets, anti-replay, radio-duty split; Node/Core is an aggregation pattern for the same mesh, not a second one) | — (folded into M60) | Multiple ESP32-C5 nodes | Audit #92; MERGE-POOL.md; Adopted by Joshua, Dec 23, 2026; distinct sub-capability recorded as a requirement on M60: aggregator/core role for multi-node wardriving |
 | M93 | KARR passive car-alarm verdict (as a named feature) | HaleHound-CYD | PROPRIETARY — inspiration only | **adopted — original build** (inspiration only; the named passive car-alarm exploitability verdict, inside device detail / Car Mode) | Device detail view / Car Mode | none (passive) | Audit #93; MERGE-POOL.md HaleHound uniques; Adopted by Joshua, Dec 23, 2026 |
 | M94 | VALHALLA posture gate | HaleHound-CYD | PROPRIETARY — inspiration only | **adopted — original build** (inspiration only; the posture-gate pattern behind hold-to-confirm, named VALHALLA in docs) | Hold-to-confirm flow (platform pattern) | none | Audit #94; MERGE-POOL.md HaleHound uniques; Adopted by Joshua, Dec 23, 2026 |
 | M95 | SNEAK calibration game | SquachWatch-CYD | GPL-3.0 — MERGE | **adopted — merged** (kept as the calibration/onboarding game) | Onboarding / calibration | none | Audit #95; MERGE-POOL.md SquachWatch uniques; Adopted by Joshua, Dec 23, 2026 |
 | M96 | NEWSROOM mode + retro-OS alert skins | SquachWatch-CYD | GPL-3.0 — MERGE | **adopted — merged** (kept as alert-presentation themes) | Alert presentation themes (Settings) | none | Audit #96; MERGE-POOL.md SquachWatch uniques; Adopted by Joshua, Dec 23, 2026 |
-| M97 | SquachMesh | SquachWatch-CYD | GPL-3.0 — MERGE | **adopted — dedupe: input/mode of M60 Mesh sensing (Phase 2)** (union preserved, nothing lost; UPDATE SQUAD fleet-propagated OTA recorded under Definition Updates) | M60 Mesh sensing (Phase 2) | LoRa / ESP-NOW (per upstream design) | Audit #97; MERGE-POOL.md SquachWatch uniques; Adopted by Joshua, Dec 23, 2026 |
+| M97 | SquachMesh | SquachWatch-CYD | GPL-3.0 — MERGE | **deduped into M60 Mesh sensing (Phase 2)** — Joshua's no-duplicates rule, Dec 23, 2026 (M60 wins on architecture fit — designed-in, signed, anti-replay; SquachMesh is a shipped implementation of the same mesh idea, not a second mesh) | — (folded into M60) | LoRa / ESP-NOW (per upstream design) | Audit #97; MERGE-POOL.md SquachWatch uniques; Adopted by Joshua, Dec 23, 2026; distinct sub-capabilities recorded as requirements on M60: field-proven relay behavior, and UPDATE SQUAD fleet-propagated OTA (lands under Definition Updates) |
 | M98 | Printer discovery + raw print jobs | POSEIDON | Inspiration only (license unperfected) | **adopted — original build** (inspiration only; Tools-section feature — printer discovery + raw print jobs) | Tools section | none | Audit #98; MERGE-POOL.md POSEIDON uniques; Adopted by Joshua, Dec 23, 2026 |
 | M99 | Wireshark-over-serial live capture | Minino | AGPL-3.0 — MERGE | merged (parity target) | none yet | USB serial host | Audit #99; MERGE-POOL.md |
 | M100 | Pwngrid peer detection | Minigotchi (dj1ch) | REFERENCE tier (reimplement clean; Marauder already scans for Pwnagotchis) | merged (reference-tier; parity target) | none yet | none | Audit #100; MERGE-POOL.md |
@@ -216,8 +220,9 @@ By disposition:
 |---|---|---|
 | original-built | 9 | M1, M2, M3, M5, M12, M28, M30, M31, M37 |
 | planned tile | 7 | M14, M15, M16, M18, M24, M29, M80 |
-| design-only | 62 | M4, M6–M11, M17, M19–M23, M25–M27, M32–M35, M38–M59, M60–M64, M66–M73, M92–M94, M97, M98, M111, M112 (see table rows for the full enumeration) |
-| merged (parity target, incl. reference-tier) | 26 | M81–M86, M88–M91, M95, M96, M99, M100, M101–M109, M113, M114 |
+| design-only | 60 | M4, M6–M11, M17, M19–M23, M25–M27, M32–M35, M38–M59, M60–M64, M66–M73, M93, M94, M98, M111, M112 (see table rows for the full enumeration) |
+| merged (parity target, incl. reference-tier) | 25 | M81–M84, M86, M88–M91, M95, M96, M99, M100, M101–M109, M113, M114 |
+| deduped into winner (no-duplicates rule) | 3 | M85 (into M15), M92 (into M60), M97 (into M60) |
 | parked | 6 | M36, M65, M74, M75, M76, M110 |
 | cut-with-reason | 7 | M13, M77, M78, M79, M115, M116, M117 |
 | UNDECIDED | 0 | — (all nine adopted by Joshua, Dec 23, 2026 — see the resolution list below) |
@@ -229,13 +234,13 @@ Dec 23, 2026: "we should just get all nine." The undecided list is now
 **zero**. Resolutions, recorded per row above and in CURATED-FEATURES.md:
 
 1. **M73** — BLE spam-flood Hunter (NEMO) — adopted as an original build (inspiration only); joins the Attack-Against-You family as its own detector
-2. **M85** — CSI Radar + CSI-Beacon (Evil-M5Project) — adopted as modes of M15 CSI Room Sense (dedupe; union preserved, nothing lost)
-3. **M92** — Node/Core clustering (Dual Band Wardriver) — adopted as an input/mode of M60 Mesh sensing, Phase 2 (dedupe; union preserved)
+2. **M85** — CSI Radar + CSI-Beacon (Evil-M5Project) — **deduped into M15 CSI Room Sense** (Joshua's no-duplicates rule, Dec 23, 2026: Room Sense is the one CSI feature; the Evil-M5 module's radar sweep view and CSI-Beacon functions are recorded as requirements on M15, not as separate modes)
+3. **M92** — Node/Core clustering (Dual Band Wardriver) — **deduped into M60 Mesh sensing, Phase 2** (Joshua's no-duplicates rule, Dec 23, 2026: M60 is the one mesh; Node/Core's aggregator/core role is recorded as a requirement on M60)
 4. **M93** — KARR (HaleHound) — adopted as an original build (inspiration only): the named passive car-alarm exploitability verdict, inside device detail / Car Mode
 5. **M94** — VALHALLA (HaleHound) — adopted as an original build (inspiration only): the posture-gate pattern behind hold-to-confirm, named VALHALLA in docs
 6. **M95** — SNEAK calibration game (SquachWatch) — adopted; kept as the calibration/onboarding game
 7. **M96** — NEWSROOM mode + retro-OS alert skins (SquachWatch) — adopted; kept as alert-presentation themes
-8. **M97** — SquachMesh (SquachWatch) — adopted as an input/mode of M60 Mesh sensing, Phase 2 (dedupe; union preserved); its UPDATE SQUAD fleet-propagated OTA is recorded under Definition Updates
+8. **M97** — SquachMesh (SquachWatch) — **deduped into M60 Mesh sensing, Phase 2** (Joshua's no-duplicates rule, Dec 23, 2026: one mesh, ours; SquachMesh's relay behavior and UPDATE SQUAD fleet-propagated OTA are recorded as requirements on M60 / Definition Updates)
 9. **M98** — Printer discovery + raw print jobs (POSEIDON) — adopted as an original build (inspiration only) in the Tools section
 
 **No new undecided rows were created by this matrix.** Every missed-by-audit
