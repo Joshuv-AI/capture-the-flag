@@ -23,6 +23,24 @@ static void scan_task(void *param) {
                 r.rssi = static_cast<int8_t>(WiFi.RSSI(i));
                 r.channel = static_cast<uint8_t>(WiFi.channel(i));
                 r.open_network = (WiFi.encryptionType(i) == WIFI_AUTH_OPEN);
+                // Lane 1 extension: radio detail carries the Lane-6
+                // security label (OPEN / WEP / WPA / WPA2 / WPA3 as
+                // detected), not just the open flag.
+                const char *sec = "WPA2";
+                switch (WiFi.encryptionType(i)) {
+                    case WIFI_AUTH_OPEN: sec = "OPEN"; break;
+                    case WIFI_AUTH_WEP: sec = "WEP"; break;
+                    case WIFI_AUTH_WPA_PSK: sec = "WPA"; break;
+                    case WIFI_AUTH_WPA2_PSK: sec = "WPA2"; break;
+                    case WIFI_AUTH_WPA_WPA2_PSK: sec = "WPA/WPA2"; break;
+                    case WIFI_AUTH_WPA3_PSK: sec = "WPA3"; break;
+                    case WIFI_AUTH_WPA2_WPA3_PSK: sec = "WPA2/WPA3"; break;
+                    default: sec = "secured"; break;
+                }
+                r.radio = SCAN_RADIO_WIFI;
+                r.badge = FEED_BADGE_NEW;  // refined by baseline (core)
+                snprintf(r.detail, sizeof(r.detail), "ch %u - %s", r.channel, sec);
+                r.last_seen_ms = millis();
                 // Drop results rather than block if the UI is behind; the
                 // next sweep re-reports everything still in range.
                 xQueueSend(g_results, &r, 0);
