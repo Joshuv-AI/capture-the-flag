@@ -48,6 +48,9 @@ void go_red_stop_fpv_cb(lv_event_t *) {
 }
 
 // Refresh the FPV screen from sweep snapshots (UI core, via LVGL timer).
+// The list is rebuilt only when the snapshot actually changed — cleaning
+// and rebuilding it every 500 ms regardless made it flicker, reset its
+// scroll, and could swallow a tap mid-press.
 void fpv_poll_cb(lv_timer_t *) {
     if (lv_scr_act() != scr_fpv) return;
     FpvLock locks[8];
@@ -56,6 +59,15 @@ void fpv_poll_cb(lv_timer_t *) {
         lv_label_set_text(fpv_status, "sweeping 5.8 GHz grid...");
         return;
     }
+    static uint32_t prev_sig = 0xFFFFFFFFu;
+    uint32_t sig = static_cast<uint32_t>(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        sig = sig * 131u + locks[i].channel.freq_mhz;
+        sig = sig * 131u + locks[i].rssi_pct;
+        sig = sig * 131u + static_cast<uint8_t>(locks[i].trend);
+    }
+    if (sig == prev_sig) return;
+    prev_sig = sig;
     lv_obj_clean(fpv_list);
     if (n == 0) {
         lv_label_set_text(fpv_status, "no FPV video found - still sweeping");
