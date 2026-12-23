@@ -82,7 +82,7 @@ g++ -O1 -g -std=gnu++17 -Wall -Wextra -Wno-unused-parameter \
     -DLV_CONF_INCLUDE_SIMPLE \
     "-DLV_ASSERT_HANDLER_INCLUDE=\"sim_assert.h\"" \
     "${CONFDIR_FLAGS[@]}" \
-    -I"$REPO/include" -I"$LVGL" -I"$SIM_DIR" -I"$REPO/src" \
+    -I"$REPO/include" -I"$LVGL" -I"$SIM_DIR" -I"$REPO/src" -I"$REPO/src/features" \
     -DBOARD_CYD_2432S028=1 \
     -DCTF_HOST_TEST=1 \
     -fsanitize=address,undefined -fno-sanitize-recover=all \

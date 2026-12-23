@@ -95,6 +95,7 @@ void go_screen(const char *id) {
     if (s) lv_scr_load(s);
 }
 void hub_cb(lv_event_t *) { go_screen("tools_hub"); }
+void grid_cb(lv_event_t *) { go_screen("tools_grid"); }
 void files_cb(lv_event_t *) { go_screen("tools_files"); }
 void intel_cb(lv_event_t *) { go_screen("tools_intel"); }
 void gps_cb(lv_event_t *) { go_screen("tools_gps"); }
@@ -332,6 +333,7 @@ void build_hub() {
     add_button(scr_hub, "Bus & Wired", 164, bus_cb);
     add_button(scr_hub, "Mesh & Comms", 204, mesh_cb);
     add_button(scr_hub, "Scripts & Apps", 244, scripts_cb);
+    add_button(scr_hub, "Back", 282, grid_cb);
 }
 
 void tools_poll_cb(lv_timer_t *) { refresh_files_labels(); }
