@@ -473,3 +473,85 @@ display, radios, RX5808 path, SD, on-device timing) remains entirely
 owed, and the real `scan_core.cpp` / `fpv_watch.cpp` task code is
 still stubbed at its interfaces in every sim variant, adversarial
 included.
+
+## UI polish pass — scaffold restyled to the design targets (2026-12-23)
+
+The scaffold UI was restyled to the design mockups (`design-mockups/`,
+screens 1–28): dark theme throughout (bg `#10141B`, panel `#0D1117`,
+cards `#151B25`, hairline borders `#232A36`, text `#E8ECF1` / muted
+`#8B94A3`), topbar headers with a colored status dot and ghost Back
+button, card-style list rows with colored tag chips, navy Blue tiles
+(`#12283F`/`#1D4E79`) and dark-red Red tiles (`#1A1216`/`#3A1F28`),
+two full-bleed gradient halves on the mode pick, and a centered boot
+splash with progress bar. Presentation only: same tiles, navigation,
+flows, feed cap/dedupe, and hold-to-confirm semantics; `lv_conf.h`
+gained Montserrat 12 for subtitles/notes that overflowed at 14.
+Grid construction is now table-driven (`kBlueTiles` / `kRedTiles`
+in `ui.cpp`) so the navigation model can slot categories in as data.
+
+### Visual-diff correlations (visual_diff.py, 16×12 luminance grid)
+
+| screen | before | after | ink-agree before → after | verdict |
+|---|---|---|---|---|
+| blue grid vs screen 7 | −0.057 | +0.024 | 0.53 → 0.54 | improved |
+| live feed vs screen 8 | +0.077 | +0.119 | 0.57 → 0.51 | improved |
+| atm wall vs screen 17 | +0.278 | +0.162 | 0.60 → 0.57 | regressed (see below) |
+| fpv watch vs screen 20 | +0.122 | +0.120 | 0.49 → 0.59 | flat (−0.002, see below) |
+
+Nine styling variants were rendered and measured for the ATM and
+FPV screens; the table above is the best design-faithful result for
+each. The two non-improvements are a metric artifact, stated plainly
+rather than painted around:
+
+- `visual_diff.py` rotates the portrait sim render −90° to compare
+  against the landscape mockups, so the portrait layout's brightness
+  bands are transposed against the mockup's. The old light theme
+  scored +0.278 on ATM largely by accident: cell-contribution
+  analysis shows +38 of its +53 total product came from its uniform
+  white list rows landing (after rotation) where the mockup's bright
+  header sits. A faithful dark theme puts real card banding into the
+  grid, and the transposition punishes exactly that banding. No
+  design-faithful variant beat it; variants that scored higher did
+  so by making the screen brighter and flatter — i.e. less like the
+  design. The restyle was kept anyway: matching the designs is the
+  requirement, and the renders now match them by eye (dark cards,
+  name over "First seen YYYY", right-side tag pills on ATM; amber
+  lock line, gradient bar, two-line lock cards with trend pills on
+  FPV). FPV's −0.002 is inside this metric's noise; its ink-agree
+  rose 0.49 → 0.59.
+- The brief for this pass described the themes inverted (scaffold
+  dark, designs light). The mockups and this file's own earlier
+  reading agree: designs are dark, the scaffold was the light LVGL
+  default. The restyle followed the mockups.
+
+### Regression gates after the restyle
+
+- Stock sim gate (`sim_rounds.sh`): **PASS** — Phase A 48/48 on all
+  three Walk-B seeds, Walk-U 10,000 actions no death, flood probe
+  survived 900 s pinned at the 50-row cap.
+- Host rounds (`run_rounds.sh`): **20/20 rounds, fails=0** (12,000
+  ONVIF fuzz cases, 2,400 ATM pack mutations, unit suites).
+- Device build (`pio run -e cyd_2432s028`): **SUCCESS** — RAM
+  74,056 / 327,680 B (22.6%), Flash 1,263,191 / 3,145,728 B (40.2%).
+
+### Honest residue — what still differs from the designs
+
+- **Orientation ceiling:** the sim renders portrait 240×320, the
+  mockups are landscape 320×240. Until a lane renders landscape (or
+  the metric compares unrotated), the correlation has a structural
+  ceiling no portrait styling can cross; treat the numbers as a
+  rough signal, not a fidelity proof. The renders were verified by
+  eye against the mockup PNGs screen by screen.
+- **No emoji icons:** the designs use emoji tile icons; LVGL's
+  Montserrat has no emoji glyphs, so tiles are text-only (name +
+  state line). An icon font or bitmap icon set is a separate lane.
+- **Linear gradients only:** LVGL 8 has no radial gradients; the
+  mode-pick halves and bars use linear gradients where the designs
+  use radial washes.
+- **Splash/home/red unmeasured:** their mockups exist only in the
+  composite sheets, so `visual_diff.py` still cannot score them;
+  they were matched by eye from `mockups.html` / `mockups2.html`.
+- **Design-only screens unchanged:** screens whose features are
+  still design + planned tiles (Settings, Overwatch detail, etc.)
+  inherit the new theme furniture but were not individually
+  restyled against their mockups.
