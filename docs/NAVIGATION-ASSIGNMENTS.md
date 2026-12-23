@@ -76,7 +76,7 @@ Tracker, EW intel, NTLMv2 cracker stay in Tools → Intel Library).
 | M50 | Signal Integrity score | Blue | Echo Guard | Detail element | tap-a-device detail view (M6) — renders in every device view (model §4) |
 | M51 | EW intel entries (definition packs) | Tools | Intel Library | Detail element | content inside the Intel Library (definition-pack entries; model §6) |
 | M52 | Replay Lab (Red pair to Echo Guard) | Blue | Echo Guard | Flow-step | M46 Echo Guard hub (button lives on M49 Replay Watch detail; model §3 rule 8) |
-| M53 | ESM Daughterboard (receive-only FPGA front end) | UNPLACED | UNPLACED | UNPLACED | see Reconciliation — unplaceable rows |
+| M53 | ESM Daughterboard (receive-only FPGA front end) | DISPOSITIONED — hardware-track | — | Hardware (no software home) | see Reconciliation — dispositioned rows (Dec 23, 2026, Lane 6) |
 | M54 | Door Census | Blue | Checkups | Tile | — |
 | M55 | Door Posture | Blue | Checkups | Flow-step | M54 Door Census |
 | M56 | Threshold Lab (Red pair to Door Census) | Blue | Checkups | Flow-step | M54 Door Census (buttons live on M55 Door Posture screens; model §3 rule 8) |
@@ -103,7 +103,7 @@ Tracker, EW intel, NTLMv2 cracker stay in Tools → Intel Library).
 | M77 | CSI vitals / pose claims | — | — | — (cut-with-reason) | no home by decision: the matrix cut this feature; assigning one would contradict its disposition |
 | M78 | Standalone FTM ranging | — | — | — (cut-with-reason) | no home by decision: the matrix cut this feature; assigning one would contradict its disposition |
 | M79 | SDR / radar / companion-hardware ideas (incl. SatDump, Busy Bar) | — | — | — (cut-with-reason) | no home by decision: the matrix cut this feature; assigning one would contradict its disposition |
-| M80 | Parity union itself (every incumbent feature, by name) | UNPLACED | UNPLACED | UNPLACED | see Reconciliation — unplaceable rows |
+| M80 | Parity union itself (every incumbent feature, by name) | DISPOSITIONED — meta | — | Meta (no home by design) | see Reconciliation — dispositioned rows (Dec 23, 2026, Lane 6) |
 | M81 | Karma attack | Red | Wi-Fi Attacks | Tile | — |
 | M82 | Responder / NTLM sniffing | Red | LAN & Network | Tile | — |
 | M83 | SMB explorer | Red | LAN & Network | Tile | — |
@@ -236,7 +236,7 @@ Tracker, EW intel, NTLMv2 cracker stay in Tools → Intel Library).
 | M248 | Mic Spectrum | Blue | Live | Flow-step | M24 Spectrum View (microphone spectrum) |
 | M249 | QR Codes — Custom | Tools | Scripts & Apps | Flow-step | M613 Tools bundle (utilities) |
 | M253 | WebUI | Tools | Files & Data | Tile | — |
-| M254 | Megalodon | UNPLACED | UNPLACED | UNPLACED | see Reconciliation — unplaceable rows |
+| M254 | Megalodon | DISPOSITIONED — held | — | Held (undocumented upstream) | see Reconciliation — dispositioned rows (Dec 23, 2026, Lane 6) |
 | M255 | USB Keyboard | Tools | Bus & Wired | Flow-step | M103 BadUSB / ducky execution |
 | M256 | iButton | Tools | Bus & Wired | Flow-step | M102 Wired bus tools |
 | M258 | Clock | Tools | Scripts & Apps | Tile | — |
@@ -329,7 +329,7 @@ Tracker, EW intel, NTLMv2 cracker stay in Tools → Intel Library).
 | M439 | List UPnP Mapping | Red | LAN & Network | Flow-step | M149 LAN Recon flow |
 | M440 | UPnP NAT | Red | LAN & Network | Flow-step | M149 LAN Recon flow |
 | M441 | LDAPDump | Red | LAN & Network | Flow-step | M149 LAN Recon flow |
-| M442 | IMSI Catcher | UNPLACED | UNPLACED | UNPLACED | see Reconciliation — unplaceable rows |
+| M442 | IMSI Catcher | DISPOSITIONED — held | — | Held (taxonomy amendment + hardware basis required) | see Reconciliation — dispositioned rows (Dec 23, 2026, Lane 6) |
 | M445 | CIW Zeroclick | Red | Wi-Fi Attacks | Flow-step | M125 Beacon Spam flow |
 | M446 | TagTinker ESL | Red | RF Toolkit | Flow-step | M500 ESB & MouseJack flow |
 | M450 | WhisperPair | Red | Bluetooth Attacks | Flow-step | M454 GATT Attacks flow |
@@ -423,12 +423,13 @@ set of this appendix and the live-row set of the matrix are identical
 in both directions (no orphans, no double-homes, no extras).
 Assignments by home type: **102 Tiles · 199 Flow-steps · 19 Detail
 elements · 23 Settings entries · 27 Platform · 7 cut-with-reason
-(no home by decision) · 4 UNPLACED (below)**.
+(no home by decision) · 4 DISPOSITIONED with reasons (below; were
+UNPLACED until Dec 23, 2026, Lane 6)**.
 
 **By side:** Blue 87 · Red 157 (+ M29, a Detail element on the Red
 side home itself) · Tools 76 · Settings 24 (23 entries + the M178
 Settings root surface) · Shell surfaces 4 (M1–M4) · Platform
-(cross-cutting) 22 · cut 7 · unplaced 4. Total 381.
+(cross-cutting) 22 · cut 7 · dispositioned-no-home 4. Total 381.
 
 **Step 3(b) — per-category counts** (assignments / direct Tiles).
 Every §4–§6 category holds ≥1 assignment; no dangling homes:
@@ -486,12 +487,57 @@ Updates · (9) file manager + WebUI → M181/M253, Tools → Files & Data ·
 management → M165, Settings → Identity & Privacy · (12) MeshCore →
 M386, Tools → Mesh & Comms. **12/12 as specified.**
 
-**UNPLACED rows — flagged, not force-placed (4):**
+**DISPOSITIONED rows — formally closed with reasons, not force-placed
+(4)** — decided Dec 23, 2026 (Lane 6, per BUILD-ORDER item 4). These
+rows are no longer UNPLACED: each carries an explicit disposition
+below, mirrored in `PARITY-MATRIX.md`. None was given a UI home,
+because under the model's rules none lawfully has one today:
 
-- **M53 ESM Daughterboard (receive-only FPGA front end)** — ESM Daughterboard — a hardware artifact (FPGA front-end board), not a user-facing feature. The model defines homes only for software surfaces; no home type fits a board. It surfaces only through the features it would feed, none of which is specced as an ESM screen.
-- **M80 Parity union itself (every incumbent feature, by name)** — Parity union itself — a meta-row (the inventory concept, not a feature). Its only claimed home, the scaffold "Parity tools" Red tile, is the exact anti-pattern the model bans in §11 (the 624-tile scroll / "All Tools"). No lawful home exists under the model.
-- **M254 Megalodon** — Megalodon — upstream (Bruce "Others" menu) documents nothing about what it does. Rule 1 (side by primary verb) cannot be applied to an unknown function; placing it would be a guess.
-- **M442 IMSI Catcher** — IMSI Catcher — no category covers cellular base-station impersonation (R6 is sub-GHz/ESB/FPV; no cellular class exists), and the upstream sources state no hardware gate for it. Placing it needs a taxonomy amendment under rule 11, which is a model decision, not an appendix one.
+- **M53 ESM Daughterboard (receive-only FPGA front end)** —
+  **DISPOSITION: hardware-track.** It is a hardware artifact (an FPGA
+  front-end board design, `ESM-DAUGHTERBOARD.md`), not a user-facing
+  software feature, and the model defines homes only for software
+  surfaces — no home type fits a board. It is tracked where hardware
+  lives: the board-support matrix and `ADAPTERS.md`. If a board ever
+  ships, the features it feeds get their own matrix rows and homes
+  then, and the board itself appears only as a §8.4 requirement tag
+  ("Needs: ESM board") on those features. Its three analytics (PRI
+  analysis, emitter-library matching, RF-level replay analytics)
+  are design notes inside `ESM-DAUGHTERBOARD.md`, not separate
+  features, until a board exists.
+- **M80 Parity union itself (every incumbent feature, by name)** —
+  **DISPOSITION: meta — no home by design.** This row is the
+  inventory concept itself (the union of all other rows), not a
+  feature a user runs. Its substance is fully discharged by the
+  matrix + this appendix: every member feature has its own row and
+  home. Its only claimed UI home, the scaffold's "Parity tools" Red
+  tile, is rejected: it is the exact anti-pattern the model bans in
+  §11 (the 624-tile scroll / "All Tools" with a hat on). The tile is
+  to be removed from the scaffold when the grids are next rebuilt;
+  nothing replaces it, because the union is the product, not a menu.
+- **M254 Megalodon** — **DISPOSITION: held — undocumented
+  upstream.** Bruce's "Others" menu names it and no fetched upstream
+  source documents what it does, so rule 1 (side by primary verb)
+  cannot be applied and any placement would be a guess — the exact
+  failure this appendix exists to prevent. The row stays open in
+  the matrix as an enumeration gap (not a spec): if upstream
+  documents the function, the row is scoped and assigned by the
+  normal rules at that time; until then it ships nothing and
+  promises nothing.
+- **M442 IMSI Catcher** — **DISPOSITION: held — taxonomy amendment
+  and hardware basis both required.** Two independent blockers, both
+  recorded in the matrix: (1) no category covers cellular
+  base-station impersonation (R6 RF Toolkit is sub-GHz/ESB/FPV; no
+  cellular class exists), so placing it needs a rule-11 taxonomy
+  amendment — a model decision for Joshua, not an appendix edit;
+  (2) the upstream sources state no cellular hardware basis for it
+  on this board class (the matrix's provenance flag: "cellular
+  hardware basis undocumented upstream"), and no Blue pair exists
+  anywhere in the union (flag CR-7), so the Paired-Feature Rule
+  also cannot be satisfied. Held, not placed and not cut: if a
+  cellular adapter with a documented basis ever enters the board
+  list, the amendment (a cellular home + its Blue detection pair)
+  is decided then, together.
 
 **Cut-with-reason rows (7)** — M13, M77, M78, M79, M115, M116, M117 —
 carry lines in the table with no home: the matrix itself decided

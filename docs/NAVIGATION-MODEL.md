@@ -406,13 +406,17 @@ mechanical reconciliation (steps 1–4) ran over the full inventory.
 Headline numbers: **624 matrix rows − 243 deduped (each inheriting its
 winner's home) = 381 live features, each assigned exactly once** — 102
 Tiles · 199 Flow-steps · 19 Detail elements · 23 Settings entries · 27
-Platform · 7 cut-with-reason (no home by decision) · **4 UNPLACED and
-flagged, not force-placed: M53** (ESM Daughterboard — a hardware
-artifact, no software home exists), **M80** (the parity-union meta-row;
-its only candidate home is the §11-banned "Parity tools" tile), **M254**
-(Megalodon — upstream documents nothing about its function, so rule 1
-cannot be applied), **M442** (IMSI Catcher — no cellular category exists;
-placing it needs a rule-11 taxonomy amendment). Per-category Tile counts
+Platform · 7 cut-with-reason (no home by decision) · **4 rows
+DISPOSITIONED with reasons (Dec 23, 2026, Lane 6 — formerly UNPLACED,
+never force-placed): M53** (ESM Daughterboard — **hardware-track**: a
+board, tracked in the board-support matrix, no software home), **M80**
+(parity-union meta-row — **meta, no home by design**; the §11-banned
+"Parity tools" tile is rejected and to be removed from the scaffold),
+**M254** (Megalodon — **held**: upstream documents nothing about its
+function, so rule 1 cannot be applied), **M442** (IMSI Catcher —
+**held**: placing it needs a rule-11 taxonomy amendment plus a
+documented cellular hardware basis; neither exists). Full reasoning:
+`NAVIGATION-ASSIGNMENTS.md`, Reconciliation. Per-category Tile counts
 all respect the §9 cap of ≤24 (largest: Tools → Files & Data, 13) — **no
 sub-flow split is required**. The 12 convergent classes of §7 spot-check
 12/12 in their specified homes. Full counts and the unplaceable

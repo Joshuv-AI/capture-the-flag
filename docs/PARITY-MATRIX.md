@@ -127,7 +127,7 @@ the implementation is our own, built from the public feature description
 | M50 | Signal Integrity score | Ours | Original | design-only | Element of device detail (screen 4, unmocked) | none | Audit #50; ECHO-GUARD.md §4 |
 | M51 | EW intel entries (definition packs) | Ours | Original | design-only (no entries written) | none yet (rides intel library) | none | Audit #51; ECHO-GUARD.md §5 |
 | M52 | Replay Lab (Red pair to Echo Guard) | Ours (Paired-Feature Rule) | Original | design-only | Button on screen 25; tile added in post-audit finalization (planned) | Own inventoried devices / own mesh only | Audit #52; ECHO-GUARD.md pair section |
-| M53 | ESM Daughterboard (receive-only FPGA front end) | Ours | Original (hardware design) | design-only (specced; no board built) | N/A (hardware) | **The daughterboard itself** | Audit #53; ESM-DAUGHTERBOARD.md |
+| M53 | ESM Daughterboard (receive-only FPGA front end) | Ours | Original (hardware design) | design-only (specced; no board built) | N/A (hardware) | **The daughterboard itself** | Audit #53; ESM-DAUGHTERBOARD.md. **Navigation disposition (Dec 23, 2026, Lane 6): hardware-track — no software home exists for a board; tracked in the board-support matrix / ADAPTERS.md; see NAVIGATION-ASSIGNMENTS.md Reconciliation** |
 
 ## F. Door Census & Posture (audit rows 54–56)
 
@@ -174,7 +174,7 @@ the implementation is our own, built from the public feature description
 
 | # | Feature | Source project(s) | License / provenance | Disposition | Menu / screen home | Hardware gate | Status evidence |
 |---|---|---|---|---|---|---|---|
-| M80 | Parity union itself (every incumbent feature, by name) | All pool members | Per-member (below) | planned tile (single Red tile "Parity tools"; no Blue equivalent) | `ui.cpp` Red tile "Parity tools" (planned) | Per feature | Audit #80; SPEC-LOCKED.md parity directive |
+| M80 | Parity union itself (every incumbent feature, by name) | All pool members | Per-member (below) | planned tile (single Red tile "Parity tools"; no Blue equivalent) | `ui.cpp` Red tile "Parity tools" (planned) | Per feature | Audit #80; SPEC-LOCKED.md parity directive. **Navigation disposition (Dec 23, 2026, Lane 6): meta — no home by design; the "Parity tools" tile is rejected as the §11-banned anti-pattern and is to be removed from the scaffold; the union is discharged by every member row's own home — see NAVIGATION-ASSIGNMENTS.md Reconciliation** |
 | M81 | Karma attack | Evil-M5Project | MIT — MERGE | merged (parity target; not yet implemented) | none yet | none | Audit #81; MERGE-POOL.md verification results |
 | M82 | Responder / NTLM sniffing | Evil-M5Project | MIT — MERGE | merged (parity target) | none yet | none | Audit #82; MERGE-POOL.md |
 | M83 | SMB explorer | Evil-M5Project | MIT — MERGE | merged (parity target) | none yet | none | Audit #83; MERGE-POOL.md |
@@ -424,7 +424,7 @@ pages are not in this count, so Bruce's true upstream total is higher.
 | M251 | SD Card Manager | Bruce | AGPL-3.0 — MERGE | deduped into M181 — no-duplicates rule (file-manager winner; Bruce's media view + WiGLE upload are requirements on it) | — | SD card | Enumeration §2 |
 | M252 | LittleFS Manager | Bruce | AGPL-3.0 — MERGE | deduped into M181 — no-duplicates rule (internal-storage counterpart; requirement on M181) | — | none | Enumeration §2 |
 | M253 | WebUI | Bruce | AGPL-3.0 — MERGE | merged (parity target) — **WebUI winner** (convergent gap #9) | none yet | WiFi | Enumeration §2; requirements inherited: web file upload/download (from M528), remote command relay (from M288), whitelist configuration (from M580) |
-| M254 | Megalodon | Bruce | AGPL-3.0 — MERGE | merged (parity target — **UNDOCUMENTED upstream**: named in the README "Others" menu, described nowhere fetched; row held open, cannot be scoped until upstream documents it) | none yet | unknown | Enumeration §2; **provenance flag — enumeration gap, not a spec** |
+| M254 | Megalodon | Bruce | AGPL-3.0 — MERGE | merged (parity target — **UNDOCUMENTED upstream**: named in the README "Others" menu, described nowhere fetched; row held open, cannot be scoped until upstream documents it) | none yet | unknown | Enumeration §2; **provenance flag — enumeration gap, not a spec**. **Navigation disposition (Dec 23, 2026, Lane 6): held — no home assigned; rule 1 cannot be applied to an undocumented function; assign by the normal rules if upstream documents it — see NAVIGATION-ASSIGNMENTS.md Reconciliation** |
 | M255 | USB Keyboard | Bruce | AGPL-3.0 — MERGE | merged (parity target) — **wired USB HID keyboard winner** | none yet | Cardputer / T-Deck only per README | Enumeration §2; manual HID mode, distinct from scripted M103 |
 | M256 | iButton | Bruce | AGPL-3.0 — MERGE | merged (parity target) | none yet | iButton contact / header | Enumeration §2; entire 1-Wire key family, no prior row |
 | M257 | LED Control | Bruce | AGPL-3.0 — MERGE | deduped into M3 — CR-5 (device cosmetics/UI layer) | — | RGB LED hardware | Enumeration §2 |
@@ -638,7 +638,7 @@ retried.
 | M439 | List UPnP Mapping | Evil-M5Project | MIT — MERGE | merged (parity target) | none yet | none | Enumeration §4; gateway NAT-mapping audit, distinct from M602 device enumeration |
 | M440 | UPnP NAT | Evil-M5Project | MIT — MERGE | merged (parity target) | none yet | none | Enumeration §4; active counterpart to M439 |
 | M441 | LDAPDump | Evil-M5Project | MIT — MERGE | merged (parity target) | none yet | none | Enumeration §4; enterprise directory recon |
-| M442 | IMSI Catcher | Evil-M5Project | MIT — MERGE | merged (parity target) | none yet | none stated in sources fetched (upstream table marks it available on all listed boards) | Enumeration §4; **cellular interception class; Blue pair: none exists anywhere in the union — flagged (CR-7); cellular hardware basis undocumented upstream — provenance flag** |
+| M442 | IMSI Catcher | Evil-M5Project | MIT — MERGE | merged (parity target) | none yet | none stated in sources fetched (upstream table marks it available on all listed boards) | Enumeration §4; **cellular interception class; Blue pair: none exists anywhere in the union — flagged (CR-7); cellular hardware basis undocumented upstream — provenance flag**. **Navigation disposition (Dec 23, 2026, Lane 6): held — no home assigned; needs a rule-11 taxonomy amendment (no cellular category exists) AND a documented cellular hardware basis, decided together if a cellular adapter enters the board list — see NAVIGATION-ASSIGNMENTS.md Reconciliation** |
 | M443 | Open Wifi Checker | Evil-M5Project | MIT — MERGE | deduped into M23 — CR-3 (posture check inside Privacy Checkup) | — | none | Enumeration §4 |
 | M444 | Autodiscover Abuse | Evil-M5Project | MIT — MERGE | deduped into M82 — CR-3 (Responder-suite sub-technique) | — | none | Enumeration §4; requirement on M82: Exchange Autodiscover technique |
 | M445 | CIW Zeroclick | Evil-M5Project | MIT — MERGE | merged (parity target) — **CIW payload-library winner** | none yet | none | Enumeration §4; SSID-delivered payload set; upstream gives no expansion of "CIW" in sources fetched; Blue pair: payload-SSID detection, requirement on M20 |
