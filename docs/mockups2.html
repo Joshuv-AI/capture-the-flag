@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+  body { background:#0b0e13; color:#e8ecf1; padding:28px; width:760px; }
+  h1 { font-size:22px; font-weight:600; margin-bottom:4px; }
+  .sub { color:#8b94a3; font-size:13px; margin-bottom:24px; }
+  .grid { display:grid; grid-template-columns:320px 320px; gap:26px 28px; }
+  .cap { font-size:12px; color:#8b94a3; margin-top:8px; text-align:center; letter-spacing:.4px; }
+  .dev { width:320px; height:240px; border-radius:14px; overflow:hidden; position:relative;
+         background:#10141b; border:1px solid #232a36; box-shadow:0 8px 28px rgba(0,0,0,.5); }
+  .topbar { height:30px; display:flex; align-items:center; gap:8px; padding:0 10px; background:#0d1117; border-bottom:1px solid #232a36; font-size:11px; }
+  .dot { width:7px; height:7px; border-radius:50%; }
+  .tb-right { margin-left:auto; color:#8b94a3; font-size:10px; }
+  .row { display:flex; align-items:center; gap:9px; margin:5px 10px; background:#151b25; border:1px solid #232a36; border-radius:9px; padding:5px 10px; }
+  .row .ic { font-size:16px; }
+  .row .r1 { font-size:12px; font-weight:600; }
+  .row .r2 { font-size:10px; color:#8b94a3; }
+  .row .dist { margin-left:auto; font-size:11px; color:#c8d2e0; font-weight:600; white-space:nowrap; }
+  .chip { font-size:8.5px; padding:2px 6px; border-radius:6px; font-weight:700; letter-spacing:.4px; white-space:nowrap; }
+  .chip.new { background:#3a2b07; color:#fbbf24; border:1px solid #92600a; }
+  .chip.known { background:#12283f; color:#3d9bff; border:1px solid #1d4e79; }
+  .chip.alert { background:#3f1220; color:#fb7185; border:1px solid #881337; }
+  .apps { display:grid; grid-template-columns:repeat(4,1fr); gap:9px; padding:12px; }
+  .app { border-radius:10px; padding:9px 2px 7px; text-align:center; }
+  .app.b { background:#0d1a29; border:1px solid #1d3a5f; }
+  .app.r { background:#1a1216; border:1px solid #3a1f28; }
+  .app .a-ic { font-size:19px; }
+  .app .a-t { font-size:8.5px; margin-top:4px; line-height:1.25; }
+  .app.b .a-t { color:#bcd7f5; } .app.r .a-t { color:#e5c3cc; }
+  .big-center { display:flex; flex-direction:column; align-items:center; justify-content:center; height:100%; text-align:center; padding:0 18px; }
+  .btn { text-align:center; padding:8px 0; border-radius:9px; font-size:12px; font-weight:700; }
+  .btn.primary { background:#1d6fd1; color:#fff; }
+  .btn.ghost { background:#151b25; border:1px solid #2c3646; color:#c8d2e0; }
+  .btn.danger { background:#7f1d2d; color:#fff; }
+</style></head>
+<body>
+<h1>Capture The Flag — UI design targets, sheet 2</h1>
+<div class="sub">Same style, same real resolution (320 × 240). Ten more screens: the features behind the home screen.</div>
+<div class="grid">
+
+  <div class="cell"><div class="dev">
+    <div class="topbar"><span class="dot" style="background:#3d9bff"></span><b>BLUE TEAM</b><span class="tb-right">ALL DEFENSE TOOLS</span></div>
+    <div class="apps">
+      <div class="app b"><div class="a-ic">📡</div><div class="a-t">Live Feed</div></div>
+      <div class="app b"><div class="a-ic">🏠</div><div class="a-t">Know Your Normal</div></div>
+      <div class="app b"><div class="a-ic">🌙</div><div class="a-t">Sentry Mode</div></div>
+      <div class="app b"><div class="a-ic">🫧</div><div class="a-t">Room Sense</div></div>
+      <div class="app b"><div class="a-ic">🌊</div><div class="a-t">Spectrum</div></div>
+      <div class="app b"><div class="a-ic">🧹</div><div class="a-t">Guided Sweep</div></div>
+      <div class="app b"><div class="a-ic">⭐</div><div class="a-t">Watchlist</div></div>
+      <div class="app b"><div class="a-ic">📜</div><div class="a-t">Logs + Export</div></div>
+    </div>
+  </div></div><div class="cap">7 · BLUE TEAM APP GRID</div></div>
+
+  <div class="cell"><div class="dev">
+    <div class="topbar"><span class="dot" style="background:#3d9bff"></span><b>LIVE FEED</b><span class="tb-right">● SCANNING WI-FI + BLE</span></div>
+    <div class="row"><div class="ic">📶</div><div><div class="r1">HomeNet-5G</div><div class="r2">11:42:08 PM · ch 6 · WPA2</div></div><span class="chip known">KNOWN</span><span class="dist">-44</span></div>
+    <div class="row"><div class="ic">📱</div><div><div class="r1">iPhone</div><div class="r2">11:42:05 PM · BLE · randomized MAC</div></div><span class="dist">-63</span></div>
+    <div class="row"><div class="ic">🕶️</div><div><div class="r1">Meta Glasses</div><div class="r2">11:41:57 PM · BLE signature match</div></div><span class="chip new">NEW</span><span class="dist">-70</span></div>
+    <div class="row"><div class="ic">🚁</div><div><div class="r1">Drone (Remote ID)</div><div class="r2">11:41:40 PM · Wi-Fi beacon · overhead</div></div><span class="chip new">NEW</span><span class="dist">-81</span></div>
+    <div class="row"><div class="ic">🚓</div><div><div class="r1">Axon body camera</div><div class="r2">11:41:22 PM · officer radio nearby</div></div><span class="chip alert">ALERT</span><span class="dist">-66</span></div>
+  </div></div><div class="cap">8 · LIVE DETECTION FEED</div></div>
+
+  <div class="cell"><div class="dev"><div class="big-center" style="background:radial-gradient(circle at 50% 30%, #101d2e 0%, #0a0d12 75%)">
+    <div style="font-size:34px">🌙</div>
+    <div style="font-size:16px; font-weight:700; margin-top:6px">Sentry Mode is watching</div>
+    <div style="font-size:11px; color:#8b94a3; margin-top:5px; line-height:1.55">Screen off · wakes every 2 min to scan<br>Watchlist armed · 3 devices<br>Alerts if a watched device appears</div>
+    <div style="display:flex; gap:8px; margin-top:14px; width:100%">
+      <div class="btn ghost" style="flex:1">WAKE NOW</div>
+      <div class="btn primary" style="flex:1">DISARM</div>
+    </div>
+    <div style="font-size:10px; color:#5f6b7d; margin-top:10px">Battery 87% · est. 31 hours of watching</div>
+  </div></div><div class="cap">9 · SENTRY MODE — WATCHES WHILE YOU DON'T</div></div>
+
+  <div class="cell"><div class="dev">
+    <div class="topbar"><span class="dot" style="background:#3d9bff"></span><b>ROOM SENSE</b><span class="tb-right">WI-FI CSI · THIS ROOM</span></div>
+    <div style="padding:12px 14px">
+      <div style="display:flex; align-items:center; gap:12px">
+        <div style="font-size:40px">🧍</div>
+        <div><div style="font-size:15px; font-weight:700">Movement in this room</div>
+        <div style="font-size:11px; color:#8b94a3; margin-top:2px">Signal disturbance says someone is<br>moving — no camera, no recording.</div></div>
+      </div>
+      <div style="margin-top:12px; font-size:10px; color:#8b94a3; letter-spacing:.6px">MOTION LEVEL</div>
+      <div style="height:9px; background:#232a36; border-radius:5px; margin-top:5px; overflow:hidden"><i style="display:block; height:100%; width:46%; background:linear-gradient(90deg,#3d9bff,#4ade80)"></i></div>
+      <div style="display:flex; justify-content:space-between; font-size:10px; color:#5f6b7d; margin-top:4px"><span>STILL</span><span>WALKING</span><span>ACTIVE</span></div>
+      <div style="margin-top:10px; font-size:11px; color:#9fd8b4">Room was empty 9 min ago · presence started 11:38 PM</div>
+    </div>
+  </div></div><div class="cap">10 · CSI ROOM SENSE — PRESENCE, NO CAMERA</div></div>
+
+  <div class="cell"><div class="dev">
+    <div class="topbar"><span class="dot" style="background:#3d9bff"></span><b>SPECTRUM</b><span class="tb-right">2.4 GHZ · LIVE</span></div>
+    <div style="padding:12px 14px">
+      <div style="display:flex; align-items:flex-end; gap:3px; height:86px">
+        <div style="flex:1; background:#1d4e79; height:30%"></div><div style="flex:1; background:#1d4e79; height:38%"></div><div style="flex:1; background:#3d9bff; height:82%"></div><div style="flex:1; background:#3d9bff; height:95%"></div><div style="flex:1; background:#1d4e79; height:44%"></div><div style="flex:1; background:#1d4e79; height:26%"></div><div style="flex:1; background:#1d4e79; height:33%"></div><div style="flex:1; background:#fbbf24; height:64%"></div><div style="flex:1; background:#fbbf24; height:71%"></div><div style="flex:1; background:#1d4e79; height:29%"></div><div style="flex:1; background:#1d4e79; height:24%"></div><div style="flex:1; background:#3d9bff; height:78%"></div><div style="flex:1; background:#3d9bff; height:88%"></div><div style="flex:1; background:#1d4e79; height:31%"></div>
+      </div>
+      <div style="display:flex; justify-content:space-between; font-size:9.5px; color:#5f6b7d; margin-top:5px"><span>CH 1</span><span>CH 6 · YOUR WI-FI</span><span>CH 11</span></div>
+      <div style="margin-top:11px; font-size:10px; color:#8b94a3; letter-spacing:.6px">BLUETOOTH ACTIVITY</div>
+      <div style="display:flex; gap:2px; margin-top:5px">
+        <div style="flex:1; height:14px; background:#12283f"></div><div style="flex:1; height:14px; background:#3d9bff"></div><div style="flex:1; height:14px; background:#12283f"></div><div style="flex:1; height:14px; background:#12283f"></div><div style="flex:1; height:14px; background:#3d9bff"></div><div style="flex:1; height:14px; background:#12283f"></div><div style="flex:1; height:14px; background:#4ade80"></div><div style="flex:1; height:14px; background:#12283f"></div><div style="flex:1; height:14px; background:#3d9bff"></div><div style="flex:1; height:14px; background:#12283f"></div><div style="flex:1; height:14px; background:#12283f"></div><div style="flex:1; height:14px; background:#3d9bff"></div>
+      </div>
+      <div style="font-size:10.5px; color:#c8d2e0; margin-top:9px">Crowded band tonight · 23 networks · 41 BLE devices</div>
+    </div>
+  </div></div><div class="cap">11 · SPECTRUM VIEW</div></div>
+
+  <div class="cell"><div class="dev">
+    <div class="topbar"><span class="dot" style="background:#3d9bff"></span><b>GUIDED SWEEP</b><span class="tb-right">HOTEL ROOM · STEP 3 OF 5</span></div>
+    <div style="padding:11px 14px">
+      <div style="font-size:13px; font-weight:700">Check for recorders + cameras</div>
+      <div style="font-size:11px; color:#8b94a3; margin-top:3px; line-height:1.5">Walk slowly around the room. I'm listening for recorder and camera signatures.</div>
+      <div style="margin-top:10px">
+        <div style="font-size:11.5px; color:#4ade80; margin-bottom:5px">✓ &nbsp;Trackers (AirTag, Tile, SmartTag)</div>
+        <div style="font-size:11.5px; color:#4ade80; margin-bottom:5px">✓ &nbsp;Body cams + radios</div>
+        <div style="font-size:11.5px; color:#fbbf24; margin-bottom:5px">● &nbsp;Recorders + cameras — scanning…</div>
+        <div style="font-size:11.5px; color:#5f6b7d; margin-bottom:5px">○ &nbsp;Skimmers + rogue APs</div>
+        <div style="font-size:11.5px; color:#5f6b7d">○ &nbsp;Your own devices' privacy check</div>
+      </div>
+      <div style="height:6px; background:#232a36; border-radius:3px; margin-top:11px; overflow:hidden"><i style="display:block; height:100%; width:52%; background:#3d9bff"></i></div>
+    </div>
+  </div></div><div class="cap">12 · GUIDED SCENARIO SWEEP</div></div>
+
+  <div class="cell"><div class="dev">
+    <div style="background:#7f1d2d; padding:9px 12px; font-size:13px; font-weight:800; letter-spacing:.5px">⭐ WATCHLIST ALERT</div>
+    <div style="padding:11px 14px">
+      <div style="font-size:15px; font-weight:700">The same AirTag is here again</div>
+      <div style="font-size:11.5px; color:#c8d2e0; margin-top:5px; line-height:1.55">Seen at Work (9:12 AM), Gas station (1:40 PM),<br>and now Home (11:47 PM). Three places, one day —<br>that's the follower pattern you asked me to flag.</div>
+      <div style="display:flex; gap:8px; margin-top:13px">
+        <div class="btn primary" style="flex:1">LOCATE IT</div>
+        <div class="btn ghost" style="flex:1">SEE HISTORY</div>
+      </div>
+      <div style="font-size:10px; color:#5f6b7d; margin-top:9px">Logged + signed · 11:47:03 PM · GPS tagged</div>
+    </div>
+  </div></div><div class="cap">13 · WATCHLIST / FOLLOWER ALERT</div></div>
+
+  <div class="cell"><div class="dev">
+    <div style="background:#7f1d2d; padding:9px 12px; font-size:13px; font-weight:800; letter-spacing:.5px">⚠ YOU'RE BEING TESTED</div>
+    <div style="padding:11px 14px">
+      <div style="font-size:15px; font-weight:700">Deauth attack on your Wi-Fi</div>
+      <div style="font-size:11.5px; color:#c8d2e0; margin-top:5px; line-height:1.55">142 deauth frames in 20 seconds aimed at<br>HomeNet-5G. Something nearby is kicking<br>devices off your network on purpose.</div>
+      <div style="display:flex; gap:8px; margin-top:13px">
+        <div class="btn danger" style="flex:1">FIND SOURCE</div>
+        <div class="btn ghost" style="flex:1">LOG + IGNORE</div>
+      </div>
+      <div style="font-size:10px; color:#5f6b7d; margin-top:9px">Overwatch recorded it · evidence log signed</div>
+    </div>
+  </div></div><div class="cap">14 · ATTACK-AGAINST-YOU DETECTION</div></div>
+
+  <div class="cell"><div class="dev">
+    <div class="topbar"><span class="dot" style="background:#ef4444"></span><b>EVIL PORTAL</b><span class="tb-right">RED TEAM</span></div>
+    <div class="big-center" style="height:196px">
+      <div style="font-size:13px; color:#c8d2e0; line-height:1.55">This will broadcast a fake login page<br>on <b>your own test network</b>.</div>
+      <div style="width:230px; margin-top:16px">
+        <div class="btn danger" style="position:relative; overflow:hidden"><span style="position:absolute; left:0; top:0; bottom:0; width:62%; background:rgba(255,255,255,.22)"></span><span style="position:relative">HOLD TO RUN · 62%</span></div>
+      </div>
+      <div style="font-size:10.5px; color:#5f6b7d; margin-top:11px">Release to cancel — nothing runs on a stray tap</div>
+    </div>
+  </div></div><div class="cap">15 · HOLD-TO-CONFIRM (RED TEAM SAFETY)</div></div>
+
+  <div class="cell"><div class="dev">
+    <div class="topbar"><span class="dot" style="background:#ef4444"></span><b>LOGS + EXPORT</b><span class="tb-right">TODAY</span></div>
+    <div class="row"><div class="ic">📍</div><div><div class="r1">Home — evening scan</div><div class="r2">11:47 PM · 41 devices · 1 alert</div></div><span class="chip known">SIGNED ✓</span></div>
+    <div class="row"><div class="ic">⛽</div><div><div class="r1">Gas station — Sentry catch</div><div class="r2">1:40 PM · watchlist hit</div></div><span class="chip known">SIGNED ✓</span></div>
+    <div class="row"><div class="ic">🏢</div><div><div class="r1">Work — baseline scan</div><div class="r2">9:12 AM · all quiet</div></div><span class="chip known">SIGNED ✓</span></div>
+    <div style="display:flex; gap:8px; margin:9px 10px 0">
+      <div class="btn primary" style="flex:1">EXPORT TO PHONE</div>
+      <div class="btn ghost" style="flex:1">SAVE TO SD</div>
+    </div>
+    <div style="font-size:10px; color:#5f6b7d; margin:8px 12px 0">Plain-language report + CSV/KML · tamper-proof signature on every log</div>
+  </div></div><div class="cap">16 · SIGNED LOGS + EXPORT</div></div>
+
+</div>
+</body></html>
