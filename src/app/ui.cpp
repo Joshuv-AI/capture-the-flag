@@ -3,7 +3,11 @@
 #include <Arduino.h>
 #include <lvgl.h>
 
+#include <cstddef>
+#include <cstdint>
+
 #include "core/scan_core.h"
+#include "features/atm_wall.h"
 #include "hold_confirm.h"
 
 namespace {
@@ -13,6 +17,7 @@ lv_obj_t *scr_home;
 lv_obj_t *scr_blue;
 lv_obj_t *scr_red;
 lv_obj_t *scr_feed;
+lv_obj_t *scr_atm;
 
 lv_obj_t *feed_list;
 lv_obj_t *feed_count_label;
@@ -24,6 +29,17 @@ void go_home_cb(lv_event_t *) { load(scr_home); }
 void go_blue_cb(lv_event_t *) { load(scr_blue); }
 void go_red_cb(lv_event_t *) { load(scr_red); }
 void go_feed_cb(lv_event_t *) { load(scr_feed); }
+void go_atm_cb(lv_event_t *) { load(scr_atm); }
+
+void atm_family_cb(lv_event_t *e) {
+    const auto idx = static_cast<std::size_t>(reinterpret_cast<std::uintptr_t>(lv_event_get_user_data(e)));
+    if (idx >= kAtmFamilyCount) return;
+    const AtmFamily &f = kAtmFamilies[idx];
+    char body[384];
+    snprintf(body, sizeof(body), "First seen %s - %s\n\n%s", f.first_seen, f.tag, f.summary);
+    lv_obj_t *box = lv_msgbox_create(nullptr, f.name, body, nullptr, true);
+    lv_obj_center(box);
+}
 
 void splash_done_cb(lv_timer_t *timer) {
     lv_timer_del(timer);
@@ -182,8 +198,34 @@ void build_red() {
     lv_obj_t *grid = make_grid(scr_red);
     lv_obj_set_y(grid, 160);
     lv_obj_set_height(grid, 156);
+    make_tile(grid, "ATM Wall", "working", go_atm_cb);
     make_tile(grid, "Overwatch", "planned", nullptr);
     make_tile(grid, "Parity tools", "planned", nullptr);
+}
+
+void build_atm() {
+    scr_atm = lv_obj_create(nullptr);
+    make_header(scr_atm, "ATM Malware Wall", go_red_cb);
+
+    lv_obj_t *sub = lv_label_create(scr_atm);
+    char buf[80];
+    snprintf(buf, sizeof(buf), "%d sample indicators - %u families - intel only",
+             kAtmWallSampleRecords, static_cast<unsigned>(kAtmFamilyCount));
+    lv_label_set_text(sub, buf);
+    lv_obj_set_pos(sub, 10, 50);
+
+    lv_obj_t *list = lv_list_create(scr_atm);
+    lv_obj_set_size(list, lv_pct(100), 240);
+    lv_obj_set_y(list, 76);
+    for (std::size_t i = 0; i < kAtmFamilyCount; ++i) {
+        const AtmFamily &f = kAtmFamilies[i];
+        char line[96];
+        snprintf(line, sizeof(line), "%s\n%.4s  %s", f.name, f.first_seen, f.tag);
+        lv_obj_t *btn = lv_list_add_btn(list, nullptr, line);
+        lv_obj_set_style_text_font(btn, &lv_font_montserrat_14, 0);
+        lv_obj_add_event_cb(btn, atm_family_cb, LV_EVENT_CLICKED,
+                            reinterpret_cast<void *>(static_cast<std::uintptr_t>(i)));
+    }
 }
 
 void build_feed() {
@@ -209,5 +251,6 @@ void ui_init() {
     build_blue();
     build_red();
     build_feed();
+    build_atm();
     load(scr_splash);
 }
