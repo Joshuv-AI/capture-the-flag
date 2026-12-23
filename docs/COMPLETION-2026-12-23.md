@@ -104,6 +104,97 @@ checklist stamped with HEAD/date/sizes; checklist is ST7789-first and
 carries all Dec 23 decisions (GPIO17 LED reservation, CN1/P3, plug-in
 updates, LED pin→colour verification).
 
+---
+
+# Addendum — Red Completion Wave (Dec 23, 2026, later session)
+
+**Order:** finish the 98 Red rows the completion wave left not-built
+(Wi-Fi Attacks + Capture 34, Bluetooth Attacks 27, LAN & Network 37
+incl. M34). Final HEAD at gate time: `6e79854` (merge of
+`lane/redble` 28e4d74).
+
+## Result: 27 of 98 closed — Bluetooth Attacks only
+
+| Family | Scope | Closed | State |
+|---|---|---|---|
+| Red → Bluetooth Attacks | 27 | **27** | DONE with proof (below) |
+| Red → Wi-Fi Attacks + Capture | 34 | 0 | NOT BUILT — see below |
+| Red → LAN & Network (incl. M34) | 37 | 0 | NOT BUILT — see below |
+
+**Bluetooth Attacks (27/27):** `lane/redble` integrated onto main
+(merge `6e79854`). New `src/features/red/redble_module.cpp` (registry
+adapter, redrf pattern) + `redble_adapter.h` (BleQueue producer queue,
+settable sim fake advertiser/peer; device builds report the BLE radio
+path bench-owed, never a fake positive) over the lane's `ble_attacks`
+core (extended: `jammer_plan()` for M497, `gatt_char_writable()` write
+gate for M454/M71; a pre-existing host-only include path in
+`ble_attacks.cpp` fixed — it blocked the device build). Six anchor
+tiles only (Weight Rule): BLE Spam (M143 + M144/M145/M146/M217/M219/
+M416/M519/M524/M547/M599), BLE Keyboard (M213 + M220), BLE Suite
+(M221 + M462), GATT Attacks (M454 + M70/M71/M450/M463), Spoof & Clone
+(M495 + M87/M522/M525/M577/M588), BLE Jammer (M497, shield-gated:
+shown with its 3×nRF24 requirement, hold transmits nothing). Every
+executing flow is hold-to-confirm; GATT writes additionally refuse
+with no inventoried peer. CR-7 pairs named on every screen (M73, M21,
+M55, M100, M107, M298/M17; M462 names its M20 detection requirement).
+Proof: host logic suite 86 checks PASS 0 failures (re-run on the
+merged tree); sim lane block B01–B53; A21 red-grid count updated
+13 → 19. On-device BLE radio execution (advertising, GATT client,
+HID peripheral) is **bench-owed**, same status as redrf's adapter
+paths — no transmission is claimed on hardware.
+
+**Wi-Fi Attacks + Capture (34) and LAN & Network (37): NOT BUILT in
+this wave.** Both lanes were dispatched (worktrees `wt-redwifi`,
+`wt-redlan` on branches `lane/redwifi`, `lane/redlan`), but neither
+lane's completion report was delivered to the coordinator — the
+reports were removed upstream before delivery — so no work from
+either lane was integrated, reviewed, or verified, and none of it is
+counted here. The branches/worktrees are left exactly as they sit;
+the rows remain "planned" tiles on the Red grid, named not-built:
+Wi-Fi M81 (+M278, M408), M84 (+M207, M273, M452), M101 (+M191), M104
+(+M163, M164, M274, M583), M125 (+M128, M129, M158, M159, M161,
+M445), M132 (+M130, M131, M133), M436; Capture M90 (+M294, M279),
+M91 (+M106, M581), M99 (+M295). LAN M35 (+M415), M82 (+M287, M370,
+M435), M83, M149 (+M148, M150, M282, M283, M371, M439, M440, M441,
+M602), M199 (+M196, M197, M198, M200, M422, M423, M424, M425), M202
+(+M201, M203, M204, M205, M206, M420, M521), M426, M433, M459, M34.
+
+## Updated accounting (same 370-row scheme)
+
+| Area | Denominator | Sim-exercised | Built-unverified | Not-built | Blocked |
+|---|---|---|---|---|---|
+| Blue | 87 | 84 | 0 | 1 (M60, parked) | 2 (M75, M76) |
+| Red | 157 | **86** (was 59) | 0 | **71** (was 98) | 0 |
+| Tools/Platform | 98 | 77 | 7 | 12 | 2 (M36, M110) |
+| Shell/Settings | 28 | 28 | 0 | 0 | 0 |
+| **Total** | **370** | **275 (74.3%)** | **7** | **84** | **4** |
+
+## Final gates (merged tree at 6e79854, coordinator-run, Dec 23, 2026)
+
+| Gate | Result |
+|---|---|
+| CYD build `pio run -e cyd_2432s028` | **SUCCESS** — RAM 36.8% (120,464/327,680 B), Flash 72.1% (2,268,003/3,145,728 B) |
+| Full-surface sim `sim_rounds.sh` | **fails=0** — 513 checks, 0 failures ×3 seeds; Walk-U/flood survived; visitation **93/93** registered screens (87 + 6 new BLE screens) |
+| Regression `run_rounds.sh` | **20/20 rounds, fails=0** |
+| BLE host suite (merged tree) | **PASS, 0 failures** |
+
+## Bench package (flash-ready, supersedes the 301e67b package)
+
+`~/workspace/esp32-firmware-project/bench/` rebuilt from final HEAD
+`6e79854`: bootloader.bin (23,584 B), partitions.bin (huge_app,
+3,072 B), firmware.bin (2,304,000 B, sha256
+`80b9389f1177156e0b482b4ada8efb9ce2fa53682ad560a1d9620f4e8042b314`) —
+all three verified byte-identical (cmp) to the build output. README +
+checklist re-stamped with HEAD/date/sizes and state plainly that the
+Wi-Fi and LAN Red families remain planned tiles in this build.
+
+## Bench-owed additions from this wave
+
+BLE on-device radio paths for all 27 rows (advertising floods, GATT
+client ops + fuzzing against a real peer, HID peripheral pairing,
+FindMy/clone advert airtime, M599 nRF24 transport, M497 jammer shield
+detection) — none verified, none back-filled; see the bench checklist.
+
 ## Bench-owed (hardware — none of it verified, none back-filled)
 
 Everything in WAVE-FINAL-COVERAGE §4 (18 checklist lines) plus this
