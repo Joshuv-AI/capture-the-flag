@@ -54,3 +54,13 @@ void shell_set_threshold_result(const ThresholdLabResult &r);
 // Duress state (S36), exposed for the sim gate: true after the duress
 // PIN (or 10 wrong entries) silently wiped the in-memory shell state.
 bool shell_duress_wiped();
+
+// Settings store, exposed for the sim gate: shell_setting_value() is
+// the get() of the toggle/cycle Settings entry with this exact label
+// (-1 when the entry has no value). shell_settings_reinit() reloads
+// every live value from the persisted copy and re-renders the entries
+// — a simulated settings-store re-init. The persisted copy is
+// in-memory in this build; persistence across a real reboot (NVS) is
+// bench-owed and not claimed by either function.
+int shell_setting_value(const char *label);
+void shell_settings_reinit();
