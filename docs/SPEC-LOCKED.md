@@ -102,3 +102,6 @@ Full reasoning: `CURATED-FEATURES.md`. The committed originals, on top of parity
 
 ## Status
 Spec locked Dec 22, 2026. **Build started Dec 22, 2026 at Joshua's go.** GitHub repo created Dec 22, 11:21 PM ET: **https://github.com/Joshuv-AI/capture-the-flag** (public, Joshuv-AI account; created via browser after the Muse GitHub App proved unable to create repos — 403 integration permission; Joshua completed 2FA himself). Local scaffold (PlatformIO/CYD, Blue/Red home, dual-core split, repo furniture) building in `~/workspace/esp32-firmware-project/repo/` for the first push. Still open: flash/study the incumbents, build the repo-by-repo feature comparison matrix.
+
+## RGB LED — semantic colour language (Joshua, Dec 23, 2026 — design directive, not scheduled)
+The board's RGB LED is a KEY feature element, not decoration: specific colours are bound to specific states/features (a deliberate colour language the user can read at a glance), never random flashing. This is why GPIO17 is reserved for the LED and unavailable to adapters. Design the colour bindings when the relevant features are built; it depends on the bench-verified pin→colour mapping (audit open item: which colour GPIO17 actually drives on the two-USB unit).

@@ -67,3 +67,6 @@ with that lane's commit. All other fixes are committed by this lane.
   edits to the display lane's files for item 1 and the bench checklist
   edit for item 2 (bench/ is outside the repo)
 - ⚠ Needs Joshua's decision / bench: **3** (items 14, 18, 19)
+
+## Decision resolution — item 1 (OTA vs partitions), Joshua, Dec 23, 2026
+Measured at HEAD 7848878: current firmware 2,195,847 bytes (the 1.29 MB figure was the pre-build-out scaffold). Dual-OTA does not fit this 4 MB board at current size: the decided 1.5 MB slots overflow by 622,983 B; even the largest possible dual layout (2,064,384 B slots, sacrificing spiffs + coredump) overflows by 131,463 B. Joshua first chose dual-OTA (Dec 23, ~3:33 PM ET), then, given these numbers, settled it the other way (~3:45 PM ET): **board #1 keeps the single-app huge_app layout; firmware updates are plug-in (USB/serial) only on board #1.** Firmware OTA (M179) is deferred to larger-flash board variants (8–16 MB short-list boards, where dual-OTA is roomy). Data-pack Definition Updates are unaffected. Revisit trigger: a ≥8 MB flash board becomes a primary target, or firmware trims ~28%+.
