@@ -9,7 +9,7 @@
 // (connect-flood / 20 ms + MAC rotation) as data, not side effects.
 // Build & run:
 //   g++ -std=c++17 -g -O1 -fsanitize=address,undefined \
-//       -Isrc/features tests/host/ble_attacks_logic.cpp \
+//       -Isrc -Isrc/features tests/host/ble_attacks_logic.cpp \
 //       src/features/red/ble_attacks.cpp -o /tmp/ble_attacks_logic \
 //       && /tmp/ble_attacks_logic
 #include "red/ble_attacks.h"
@@ -372,6 +372,21 @@ int main() {
                    mouse[2] == 10 && mouse[3] == static_cast<uint8_t>(-1),
                "M526 mouse report shape");
     }
+
+    // ---- M497 jammer plan + M454/M71 GATT write gate (lane completion)
+    {
+        auto jp = jammer_plan();
+        expect(jp.shield_required && jp.channels[0]==37 && jp.channels[1]==38 && jp.channels[2]==39,
+               "M497 jammer plan: adv channels 37/38/39, shield required");
+        GattProfile prof;
+        expect(parse_gatt_dump("SVC 0xFE2C 0x0001 0x0009\nCHR 0x2A00 0x0003 0x02\nCHR 0x2A01 0x0005 0x0C\n", prof),
+               "M454 dump parses for write gate");
+        expect(!gatt_char_writable(prof, "0x2A00"), "M454 read-only char refused by write gate");
+        expect(gatt_char_writable(prof, "0x2A01"), "M454 writable char passes write gate");
+        expect(!gatt_char_writable(prof, "0xFFFF"), "M454 unknown char refused by write gate");
+    }
+
+
 
     std::printf("%s: %d failure(s)\n", failures ? "FAIL" : "PASS", failures);
     return failures ? 1 : 0;

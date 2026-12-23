@@ -324,4 +324,17 @@ struct SuiteFinding {
 };
 std::vector<SuiteFinding> suite_scan(const GattProfile &p);
 
+
+
+// ------------------------------------------------------------ Jammer
+// M497 BLE Jammer (ESP32-DIV): no transmit path on the CYD — it needs
+// the 3x nRF24 shield adapter (docs/ADAPTERS.md). This plan is data
+// only: the advertising channels it would hop, and the gate state.
+struct JammerPlan { uint8_t channels[3]; bool shield_required; };
+JammerPlan jammer_plan();
+// GATT write gate (M454/M71): true only when the profile names the
+// char and it is known-writable — the executing flows refuse any
+// other target instead of guessing at handles.
+bool gatt_char_writable(const GattProfile &p, const char *uuid16);
+
 }  // namespace redble

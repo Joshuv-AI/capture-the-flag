@@ -1,4 +1,4 @@
-#include "red/ble_attacks.h"
+#include "features/red/ble_attacks.h"
 
 #include <algorithm>
 #include <cctype>
@@ -846,6 +846,17 @@ std::vector<SuiteFinding> suite_scan(const GattProfile &p) {
         out.push_back({"Universal Attack Chain",
                        "No chain: no writable surface found"});
     return out;
+}
+
+
+JammerPlan jammer_plan() {
+    JammerPlan p{{37, 38, 39}, true};
+    return p;
+}
+
+bool gatt_char_writable(const GattProfile &p, const char *uuid16) {
+    const GattChar *c = p.find_char(uuid16);
+    return c != nullptr && c->props_known && (c->props & 0x0C) != 0;
 }
 
 }  // namespace redble
