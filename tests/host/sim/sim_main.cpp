@@ -1392,6 +1392,16 @@ void phase_a() {
         lv_scr_load(feature_screen("tools_grid"));
         pump(50);
         check(subtree_has_label(lv_scr_act(), "Car Mode", true), "A228 tools grid carries Car Mode tile");
+        // Integration fix proof (Dec 23, 2026): the shell Tools grid
+        // stacked every tile at cell (0,0) under LV_LAYOUT_GRID, so no
+        // tile but the topmost could be tapped. The grid is flex now —
+        // tapping the Car Mode tile itself must reach its screen.
+        check(tap_labelled(lv_scr_act(), "Car Mode"), "A900 tools grid Car Mode tile tappable (flex fix)");
+        pump(50);
+        check(lv_scr_act() == feature_screen("tools_car"),
+              "A901 tools grid tile tap reaches the Car Mode screen");
+        lv_scr_load(feature_screen("tools_grid"));
+        pump(50);
         // NOTE: tapping a tile on the shell tools grid is NOT the
         // exercised path for A229-A231: the shell grid uses
         // LV_LAYOUT_GRID and make_tile never assigns grid cells, so
