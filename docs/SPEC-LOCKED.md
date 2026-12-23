@@ -4,6 +4,9 @@ Locked by Joshua, Dec 22, 2026 (voice call). "All of that implemented. Don't for
 ## Goal
 Build our own ESP32 firmware, not just flash a premade. Learn cybersecurity hands-on (home / own devices), build a product on par with — and better in its niche than — SquatchWatch / Marauder / Bruce / HaleHound, with a portfolio Joshua can show.
 
+## Adapter-First Rule (Joshua, Dec 23, 2026 — standing)
+Never scope a feature to the bare board alone; users plug in adapters. Every feature is specced with its adapter expansions in the same pass (matrix: `docs/ADAPTERS.md` in the repo). LoRa (SX1276/1262) = neighborhood-scale mesh, Meshtastic compatibility, off-grid Sentry relay. Zigbee/Thread (802.15.4, native on ESP32-C6/H2) = smart-home census + network mapping + a runnable home for Minino. First application: FPV Watch built as-if the $12 RX5808 module is fitted.
+
 ## Feature parity directive (Joshua, Dec 22) — migration must lose NOTHING
 - The intention: **any user of any incumbent firmware can migrate to ours and lose zero features.** Target = the full feature UNION of all the platforms we merge (Bruce, Marauder, SquatchWatch, GhostESP, HaleHound, + PortaPack Mayhem patterns), not a subset.
 - This supersedes improvement-list item 11's "focused niche instead of every feature" framing as the *goal* (phased build order is still fine; the union is the destination — nothing gets cut for being hard, the incumbents already wrote the code, our job is wiring + presentation).

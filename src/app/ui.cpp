@@ -6,8 +6,11 @@
 #include <cstddef>
 #include <cstdint>
 
+#include <boards/board_config.h>
+
 #include "core/scan_core.h"
 #include "features/atm_wall.h"
+#include "features/fpv_watch.h"
 #include "hold_confirm.h"
 
 namespace {
@@ -18,6 +21,10 @@ lv_obj_t *scr_blue;
 lv_obj_t *scr_red;
 lv_obj_t *scr_feed;
 lv_obj_t *scr_atm;
+lv_obj_t *scr_fpv;
+lv_obj_t *fpv_status;
+lv_obj_t *fpv_bar;
+lv_obj_t *fpv_list;
 
 lv_obj_t *feed_list;
 lv_obj_t *feed_count_label;
@@ -30,6 +37,45 @@ void go_blue_cb(lv_event_t *) { load(scr_blue); }
 void go_red_cb(lv_event_t *) { load(scr_red); }
 void go_feed_cb(lv_event_t *) { load(scr_feed); }
 void go_atm_cb(lv_event_t *) { load(scr_atm); }
+
+void go_fpv_cb(lv_event_t *) {
+    load(scr_fpv);
+    fpv_watch_start();
+}
+void go_red_stop_fpv_cb(lv_event_t *) {
+    fpv_watch_stop();
+    load(scr_red);
+}
+
+// Refresh the FPV screen from sweep snapshots (UI core, via LVGL timer).
+void fpv_poll_cb(lv_timer_t *) {
+    if (lv_scr_act() != scr_fpv) return;
+    FpvLock locks[8];
+    std::size_t n = fpv_watch_snapshot(locks, 8);
+    if (!fpv_watch_sweep_done()) {
+        lv_label_set_text(fpv_status, "sweeping 5.8 GHz grid...");
+        return;
+    }
+    lv_obj_clean(fpv_list);
+    if (n == 0) {
+        lv_label_set_text(fpv_status, "no FPV video found - still sweeping");
+        lv_bar_set_value(fpv_bar, 0, LV_ANIM_OFF);
+        return;
+    }
+    char buf[96];
+    snprintf(buf, sizeof(buf), "LOCK %c%u %u MHz - %s", locks[0].channel.band,
+             locks[0].channel.index, locks[0].channel.freq_mhz,
+             locks[0].trend > 3 ? "approaching" : locks[0].trend < -3 ? "leaving" : "steady");
+    lv_label_set_text(fpv_status, buf);
+    lv_bar_set_value(fpv_bar, locks[0].rssi_pct, LV_ANIM_OFF);
+    for (std::size_t i = 0; i < n; ++i) {
+        char line[64];
+        snprintf(line, sizeof(line), "%c%u  %u MHz  %u%%", locks[i].channel.band,
+                 locks[i].channel.index, locks[i].channel.freq_mhz, locks[i].rssi_pct);
+        lv_obj_t *btn = lv_list_add_btn(fpv_list, nullptr, line);
+        lv_obj_set_style_text_font(btn, &lv_font_montserrat_14, 0);
+    }
+}
 
 void atm_family_cb(lv_event_t *e) {
     const auto idx = static_cast<std::size_t>(reinterpret_cast<std::uintptr_t>(lv_event_get_user_data(e)));
@@ -200,7 +246,9 @@ void build_red() {
     lv_obj_set_height(grid, 156);
     make_tile(grid, "ATM Wall", "working", go_atm_cb);
     make_tile(grid, "Camera Census", "planned", nullptr);
-    make_tile(grid, "FPV Watch", "planned", nullptr);
+#if BOARD_HAS_FPV_RX
+    make_tile(grid, "FPV Watch", "working", go_fpv_cb);
+#endif
     make_tile(grid, "Overwatch", "planned", nullptr);
     make_tile(grid, "Parity tools", "planned", nullptr);
 }
@@ -230,6 +278,28 @@ void build_atm() {
     }
 }
 
+void build_fpv() {
+    scr_fpv = lv_obj_create(nullptr);
+    make_header(scr_fpv, "FPV Watch", go_red_stop_fpv_cb);
+
+    fpv_status = lv_label_create(scr_fpv);
+    lv_label_set_text(fpv_status, "starting sweep...");
+    lv_obj_set_pos(fpv_status, 10, 50);
+    lv_obj_set_width(fpv_status, 220);
+    lv_label_set_long_mode(fpv_status, LV_LABEL_LONG_WRAP);
+
+    fpv_bar = lv_bar_create(scr_fpv);
+    lv_obj_set_size(fpv_bar, 220, 16);
+    lv_obj_set_pos(fpv_bar, 10, 92);
+    lv_bar_set_range(fpv_bar, 0, 100);
+
+    fpv_list = lv_list_create(scr_fpv);
+    lv_obj_set_size(fpv_list, lv_pct(100), 190);
+    lv_obj_set_y(fpv_list, 118);
+
+    lv_timer_create(fpv_poll_cb, 500, nullptr);
+}
+
 void build_feed() {
     scr_feed = lv_obj_create(nullptr);
     make_header(scr_feed, "Live Feed", go_blue_cb);
@@ -254,5 +324,6 @@ void ui_init() {
     build_red();
     build_feed();
     build_atm();
+    build_fpv();
     load(scr_splash);
 }

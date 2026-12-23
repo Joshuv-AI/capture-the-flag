@@ -24,4 +24,12 @@
 #define BOARD_HAS_PSRAM 0
 #define BOARD_HAS_5GHZ_WIFI 0
 #define BOARD_HAS_SD 1 // microSD slot on the back of the CYD
-#define BOARD_HAS_FPV_RX 0 // RX5808-class 5.8 GHz module not fitted; FPV Watch tile hides
+#define BOARD_HAS_FPV_RX 1 // RX5808 5.8 GHz module fitted (Joshua, Dec 23, 2026)
+// RX5808 wiring on the CYD's free lines (CN1 + one LED line):
+//   DATA -> GPIO27, CLK -> GPIO22 (both on the P3/CN1 expansion header)
+//   LE   -> GPIO17 (shares the RGB LED green line while the module is used)
+//   RSSI -> GPIO35 (input-only pin, ideal for the module's analog RSSI out)
+#define BOARD_FPV_RX_DATA 27
+#define BOARD_FPV_RX_CLK 22
+#define BOARD_FPV_RX_LE 17
+#define BOARD_FPV_RX_RSSI 35
