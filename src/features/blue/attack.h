@@ -55,6 +55,7 @@ void attack_observe_noise(uint8_t busy_pct, uint16_t decodable_frames, uint32_t 
 void attack_observe_probe_response(const char *bssid, const char *ssid, uint32_t now_s);
 
 bool attack_poll_alert(AttackAlert &out);
+uint32_t attack_alert_total();  // alerts raised since reset (non-consuming)
 const char *attack_type_name(uint8_t type);
 
 void attack_summary(char *buf, std::size_t n);

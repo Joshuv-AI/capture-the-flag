@@ -158,6 +158,8 @@ void attack_observe_probe_response(const char *bssid, const char *ssid, uint32_t
     }
 }
 
+uint32_t attack_alert_total() { return g_alert_count; }
+
 bool attack_poll_alert(AttackAlert &out) {
     if (g_tail == g_head) return false;
     out = g_alerts[g_tail];

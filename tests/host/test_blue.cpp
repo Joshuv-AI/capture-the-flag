@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "features/blue/alert_io.h"
 #include "features/blue/attack.h"
 #include "features/blue/baseline.h"
 #include "features/blue/csi.h"
@@ -340,6 +341,48 @@ int main() {
     CHECK(gps_watch_check(false, 0, 10, 0, 0) & GPS_LOCK_LOST, "griddown: GPS lock lost (M44)");
     CHECK(gps_watch_check(true, 12, 12, 0, 30) & GPS_CLOCK_DISAGREE, "griddown: GPS clock disagree");
     CHECK(offline_ref_count() == 5, "griddown: offline reference sections indexed (M45)");
+
+    // ---------- Alert IO (CYD onboard LED / speaker / light sensor) ----------
+    CHECK(blue_led_pattern(ALERT_NONE).period_ms == 0 &&
+          blue_led_pattern(ALERT_NONE).r == 0, "alertio: NONE = LED off");
+    CHECK(blue_led_pattern(ALERT_CRITICAL).r == 200 &&
+          blue_led_pattern(ALERT_CRITICAL).period_ms == 250,
+          "alertio: CRITICAL = red, fastest blink");
+    CHECK(blue_led_pattern(ALERT_INFO).period_ms == 0 &&
+          blue_led_pattern(ALERT_INFO).b > 0, "alertio: INFO = steady blue");
+    ToneNote notes[3];
+    CHECK(blue_tone_sequence(TONE_WATCHLIST_HIT, notes, 3) == 2 && notes[0].freq_hz == 880,
+          "alertio: watchlist hit is a two-tone speaker alert");
+    CHECK(blue_tone_sequence(TONE_LOCATE_BEEP, notes, 3) == 1 && notes[0].dur_ms == 60,
+          "alertio: locate beep is one short note (rate from locate.h)");
+    CHECK(blue_backlight_pct(2.0f) == 35 && blue_backlight_pct(5.0f) == 35 &&
+          blue_backlight_pct(30.0f) == 55 && blue_backlight_pct(100.0f) == 75 &&
+          blue_backlight_pct(500.0f) == 100, "alertio: ambient dimming curve boundaries");
+    // Sink behavior: unbound emits are safe no-ops; bound sink gets
+    // LED + tone + blink + dimming calls.
+    blue_alert_set_level(ALERT_URGENT);
+    blue_alert_play(TONE_ATTACK);
+    static int led_calls, tone_calls, bl_calls;
+    led_calls = tone_calls = bl_calls = 0;
+    static BlueAlertSink sink = {
+        [](uint8_t, uint8_t, uint8_t) { ++led_calls; },
+        [](uint16_t, uint16_t) { ++tone_calls; },
+        [](uint8_t) { ++bl_calls; },
+    };
+    blue_alert_bind(&sink);
+    blue_alert_set_level(ALERT_URGENT);
+    CHECK(led_calls == 1, "alertio: set_level emits LED state once");
+    blue_alert_play(TONE_WATCHLIST_HIT);
+    CHECK(tone_calls == 2, "alertio: play emits every note to the speaker sink");
+    blue_alert_tick(300, 500.0f);   // urgent period 500 ms, 50% duty: 300 = off phase
+    CHECK(led_calls >= 2, "alertio: tick drives blink phases");
+    CHECK(bl_calls == 1, "alertio: first lux reading applies backlight");
+    blue_alert_tick(400, 480.0f);   // still off phase, same lux band: no new calls
+    CHECK(led_calls == 2, "alertio: no blink re-emit inside one phase");
+    CHECK(bl_calls == 1, "alertio: dimming re-applies only on band change");
+    blue_alert_bind(nullptr);
+    blue_alert_set_level(ALERT_NONE);
+    CHECK(attack_alert_total() >= 0, "attack: alert total accessor linked");
 
     std::printf("BLUE TESTS: %d checks, %d failures\n", g_checks, g_fails);
     return g_fails ? 1 : 0;

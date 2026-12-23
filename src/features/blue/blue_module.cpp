@@ -25,6 +25,7 @@
 #include <cstring>
 
 #include "app/feature_registry.h"
+#include "features/blue/alert_io.h"
 #include "features/blue/attack.h"
 #include "features/blue/baseline.h"
 #include "features/blue/csi.h"
@@ -241,6 +242,18 @@ void blue_poll_cb(lv_timer_t *) {
     for (BlueScreen *s : all_screens) {
         if (s->scr == act) refresh(*s);
     }
+    // Alert outputs (CYD onboard RGB LED + speaker + light sensor,
+    // bound by the platform HAL via blue_alert_bind; no-op until
+    // bound): confirmed outage outranks attack alerts, which outrank
+    // an active Locate. Lux is -1 until the HAL feeds real readings,
+    // which leaves backlight dimming untouched.
+    const uint8_t level = outage_event_active()    ? ALERT_CRITICAL
+                          : attack_alert_total() > 0 ? ALERT_URGENT
+                          : !locate_signal_lost(now_s()) && lv_scr_act() == g_locate.scr
+                              ? ALERT_INFO
+                              : ALERT_NONE;
+    if (level != blue_alert_level()) blue_alert_set_level(level);
+    blue_alert_tick(lv_tick_get(), -1.0f);
 }
 
 // Tile order = NAVIGATION-ASSIGNMENTS index x 10 (the core planned

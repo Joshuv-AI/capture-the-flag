@@ -99,6 +99,7 @@ g++ -O1 -g -std=gnu++17 -Wall -Wextra -Wno-unused-parameter \
     "$REPO/src/features/atm_wall.cpp" \
     "$REPO/src/features/atm_wall_screen.cpp" \
     "$REPO/src/features/fpv_watch_screen.cpp" \
+    "$REPO/src/features/blue/alert_io.cpp" \
     "$REPO/src/features/blue/attack.cpp" \
     "$REPO/src/features/blue/baseline.cpp" \
     "$REPO/src/features/blue/blue_module.cpp" \
