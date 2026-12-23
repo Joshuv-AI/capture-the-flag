@@ -103,6 +103,7 @@ void gps_cb(lv_event_t *) { go_screen("tools_gps"); }
 void bus_cb(lv_event_t *) { go_screen("tools_bus"); }
 void mesh_cb(lv_event_t *) { go_screen("tools_mesh"); }
 void scripts_cb(lv_event_t *) { go_screen("tools_scripts"); }
+void more_cb(lv_event_t *);  // defined with the residual screens below
 
 // ---------------- Files & Data ----------------
 std::string storage_status_line() {
@@ -328,12 +329,13 @@ void build_hub() {
     scr_hub = lv_obj_create(nullptr);
     style_scr(scr_hub);
     add_title(scr_hub, "Tools");
-    add_button(scr_hub, "Files & Data", 44, files_cb);
-    add_button(scr_hub, "Intel Library", 84, intel_cb);
-    add_button(scr_hub, "GPS & Maps", 124, gps_cb);
-    add_button(scr_hub, "Bus & Wired", 164, bus_cb);
-    add_button(scr_hub, "Mesh & Comms", 204, mesh_cb);
-    add_button(scr_hub, "Scripts & Apps", 244, scripts_cb);
+    add_button(scr_hub, "Files & Data", 42, files_cb);
+    add_button(scr_hub, "Intel Library", 76, intel_cb);
+    add_button(scr_hub, "GPS & Maps", 110, gps_cb);
+    add_button(scr_hub, "Bus & Wired", 144, bus_cb);
+    add_button(scr_hub, "Mesh & Comms", 178, mesh_cb);
+    add_button(scr_hub, "Scripts & Apps", 212, scripts_cb);
+    add_button(scr_hub, "More Tools", 246, more_cb);
     add_button(scr_hub, "Back", 282, grid_cb);
 }
 
@@ -376,6 +378,39 @@ void apps_cb(lv_event_t *) { go_screen("tools_apps"); }
 void maps_cb(lv_event_t *) { go_screen("tools_maps"); }
 void media_cb(lv_event_t *) { go_screen("tools_media"); }
 
+lv_obj_t *scr_more;
+void more_cb(lv_event_t *) { go_screen("tools_more"); }
+void build_more() {
+    scr_more = lv_obj_create(nullptr);
+    style_scr(scr_more);
+    add_title(scr_more, "More Tools");
+    // Compact two-column button list (13 residual screens).
+    struct { const char *label; lv_event_cb_t cb; } kBtns[] = {
+        {"Car Mode", car_cb}, {"BadUSB Hunter", hunter_cb},
+        {"Printers", printer_cb}, {"Serial & Companions", serial_cb},
+        {"Clock", clock_cb}, {"Draw", draw_cb},
+        {"Mesh & LoRa", meshx_cb}, {"WebUI", webui_cb},
+        {"Ghostchi", ghostchi_cb}, {"Tools Bundle", bundle_cb},
+        {"Apps & Store", apps_cb}, {"Maps & Upload", maps_cb},
+        {"Media & Host", media_cb},
+    };
+    for (std::size_t i = 0; i < CTF_ARRAY_LEN(kBtns); ++i) {
+        lv_obj_t *btn = lv_btn_create(scr_more);
+        lv_obj_set_size(btn, 112, 30);
+        lv_obj_set_pos(btn, 6 + int(i % 2) * 116, 42 + int(i / 2) * 34);
+        lv_obj_set_style_bg_color(btn, lv_color_hex(0x151B25), 0);
+        lv_obj_set_style_border_color(btn, lv_color_hex(0x232A36), 0);
+        lv_obj_set_style_border_width(btn, 1, 0);
+        lv_obj_set_style_radius(btn, 8, 0);
+        lv_obj_set_style_shadow_width(btn, 0, 0);
+        lv_obj_add_event_cb(btn, kBtns[i].cb, LV_EVENT_CLICKED, nullptr);
+        lv_obj_t *lbl = lv_label_create(btn);
+        lv_label_set_text(lbl, kBtns[i].label);
+        lv_obj_set_style_text_font(lbl, &lv_font_montserrat_12, 0);
+        lv_obj_center(lbl);
+    }
+    add_button(scr_more, "Back", 282, hub_cb);
+}
 void build_hunter() {
     UsbDeviceDesc d; d.vid = 0x1234; d.interfaces = {{3, 1, 1}, {8, 0, 0}};
     const HunterVerdict v = badusb_hunter_assess(d);
@@ -540,6 +575,7 @@ const ScreenDef kToolsScreens[] = {
     {"tools_bus", &scr_bus, build_bus},
     {"tools_mesh", &scr_mesh, build_mesh},
     {"tools_scripts", &scr_scripts, build_scripts},
+    {"tools_more", &scr_more, build_more},
     {"tools_hunter", &scr_hunter, build_hunter},
     {"tools_printer", &scr_printer, build_printer},
     {"tools_serial", &scr_serial, build_serial},

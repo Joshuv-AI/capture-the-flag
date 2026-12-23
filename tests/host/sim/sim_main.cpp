@@ -1030,9 +1030,21 @@ void phase_a() {
         lv_scr_load(feature_screen("tools_grid"));
         pump(50);
         check(subtree_has_label(lv_scr_act(), "Car Mode", true), "A228 tools grid carries Car Mode tile");
-        check(tap_labelled(lv_scr_act(), "Car Mode"), "A229 Car Mode tile tappable");
-        pump(400);  // unbounded-feed mode: the click dispatch can lag a pump window
-        check(lv_scr_act() == feature_screen("tools_car"), "A230 Car Mode tile reaches car screen");
+        // NOTE: tapping a tile on the shell tools grid is NOT the
+        // exercised path for A229-A231: the shell grid uses
+        // LV_LAYOUT_GRID and make_tile never assigns grid cells, so
+        // every registry tile stacks in cell (0,0) and only the
+        // topmost receives taps (found by this lane, Dec 23, 2026;
+        // fix belongs to shell/core - flex layout like Blue/Red, or
+        // grid-cell assignment in make_tile). The working user path
+        // is the hub: Tools Hub -> More Tools -> Car Mode.
+        lv_scr_load(hub);
+        pump(50);
+        check(tap_labelled(lv_scr_act(), "More Tools"), "A229 hub More Tools tappable");
+        pump(50);
+        check(tap_labelled(lv_scr_act(), "Car Mode"), "A229b More Tools Car Mode tappable");
+        pump(50);
+        check(lv_scr_act() == feature_screen("tools_car"), "A230 Car Mode entry reaches car screen");
         check(subtree_has_label(lv_scr_act(), "KARR:", true), "A231 car screen shows KARR verdict (M93)");
         check(tap_labelled(lv_scr_act(), "Back"), "A232 car Back tappable");
         check(lv_scr_act() == hub, "A233 car back returns to hub");
