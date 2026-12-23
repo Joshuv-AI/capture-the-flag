@@ -75,6 +75,23 @@ repetition jitter, sidelobe blanking, monopulse angle tracking,
 coherence checks. The point of the library is that the user learns the
 actual discipline.
 
+## FPGA note (Dec 23, 2026)
+An FPGA changes the compute fabric, not the physics: an FPGA paired
+with an ESP32 still needs the wideband RF front end and high-speed
+converters in front of it, and the ESP32's role in such a stack would
+only ever be the screen and controls. That stack is a laboratory
+instrument program, not an adapter — and the offensive deception side
+of DRFM is not a feature this project builds, FPGA or not.
+
+## Paired Red counterpart — Replay Lab (Paired-Feature Rule, Dec 23, 2026)
+Echo Guard's pair under the standing rule is a Red **self-test** bench:
+synthetic replay and spoof attempts generated against the user's own
+inventoried devices and our own mesh — behind inventory confirmation
+and hold-to-confirm — purely to prove the countermeasures catch them.
+It replays *our own* signals at *our own* gear, the same pattern as the
+Blind Spot Test. It is not a deception transmitter and never touches
+radar or third-party signals.
+
 ## What this feature is not
 It does not capture, store, or retransmit anyone's radar signals, and
 it adds no deception capability of any kind. It detects deception —
