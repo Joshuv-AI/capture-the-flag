@@ -33,8 +33,8 @@ namespace {
 // is still owed — see docs/FPV-WATCH.md.
 constexpr uint8_t kRegSynth = 0x01;
 constexpr uint8_t kRegPower = 0x0A;
-constexpr uint32_t kPowerOnValue = 0x00000;   // receiver active
-constexpr int kLockThresholdPct = 38;         // tuned on bench; see doc
+constexpr uint32_t kPowerOnValue = 0x00000;   // per the standard open-source implementation; bench verification owed
+constexpr int kLockThresholdPct = 38;         // starting value; bench tuning still owed
 constexpr int kDwellMs = 30;                  // settle + measure per channel
 
 void rx5808_write(uint8_t addr, uint32_t data20) {
@@ -91,7 +91,15 @@ void sweep_task(void *) {
     rx5808_write(kRegPower, kPowerOnValue);
 
     uint8_t prev_rssi[kFpvChannelCount] = {0};
-    while (g_running) {
+    // The task is persistent: stop/start only toggles g_running. (The
+    // earlier create-on-start / delete-on-stop shape had a race — a quick
+    // leave-and-return could find the old task still exiting and start
+    // nothing, leaving the screen sweeping forever with no task behind it.)
+    while (true) {
+        if (!g_running) {
+            vTaskDelay(pdMS_TO_TICKS(200));
+            continue;
+        }
         FpvLock found[kMaxLocks];
         std::size_t n = 0;
         for (std::size_t i = 0; i < kFpvChannelCount && g_running; ++i) {
@@ -100,23 +108,24 @@ void sweep_task(void *) {
             uint8_t rssi = read_rssi_pct();
             int8_t trend = static_cast<int8_t>(rssi) - static_cast<int8_t>(prev_rssi[i]);
             prev_rssi[i] = rssi;
-            if (rssi >= kLockThresholdPct && n < kMaxLocks) {
-                // Insert strongest-first.
+            if (rssi >= kLockThresholdPct) {
+                // Insert strongest-first. When the list is full, a stronger
+                // channel still displaces the weakest entry instead of
+                // being dropped.
+                if (n == kMaxLocks && rssi <= found[kMaxLocks - 1].rssi_pct) continue;
                 FpvLock lock{kFpvChannels[i], rssi, trend, true};
-                std::size_t pos = n;
+                std::size_t pos = n < kMaxLocks ? n : kMaxLocks - 1;
                 while (pos > 0 && found[pos - 1].rssi_pct < rssi) {
                     found[pos] = found[pos - 1];
                     --pos;
                 }
                 found[pos] = lock;
-                ++n;
+                if (n < kMaxLocks) ++n;
             }
         }
         publish(found, n);
         vTaskDelay(pdMS_TO_TICKS(120)); // full sweep ~1.3 s + this gap
     }
-    g_task = nullptr;
-    vTaskDelete(nullptr);
 }
 
 } // namespace
