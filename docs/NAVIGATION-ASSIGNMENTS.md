@@ -92,6 +92,15 @@ Tracker, EW intel, NTLMv2 cracker stay in Tools → Intel Library).
 | M66 | SATCOM Tracker (Tools) | Tools | Intel Library | Tile | — |
 | M67 | On-device NTLMv2 cracker (Tools) | Tools | Intel Library | Tile | — |
 | M68 | WiFi Dead Drop | Tools | Intel Library | Tile | — |
+
+> **M66–M68 homes confirmed as a recorded decision Dec 23, 2026
+> (Lane 6, BUILD-ORDER item 5)** — see NAVIGATION-MODEL.md §6, "Tools
+> placement decision". SATCOM Tracker and the NTLMv2 cracker home in
+> Intel Library per §3 rule 6 / rules 1+5 (consulted reference and
+> own-data bench utility); WiFi Dead Drop homes there as the model's
+> plant-and-retrieve utility. Joshua can veto; the homes are decided,
+> not pending. (The T3 Tools screens remain undesigned — a design
+> debt, not an open placement.)
 | M69 | USB peripheral vetting (BadUSB Hunter) | Tools | Bus & Wired | Tile | — |
 | M70 | BLE GATT honeypot clone (Red) | Red | Bluetooth Attacks | Flow-step | M454 GATT Attacks flow |
 | M71 | SkeletonKey GATT fuzzing (Red) | Red | Bluetooth Attacks | Flow-step | M454 GATT Attacks flow |

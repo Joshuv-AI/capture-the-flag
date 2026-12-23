@@ -130,9 +130,9 @@ files.
 | 63 | UPDATE SQUAD (fleet-propagated OTA) | N/A | None | CURATED-FEATURES.md + MERGE-POOL.md — one line (feeds Mesh Phase 2) | Planned | Undefined beyond one line |
 | 64 | LoRaWAN operator ID | None | None | MERGE-POOL.md (NetID registry attribution); ADAPTERS.md LoRa §4 | Planned | No screen or fields |
 | 65 | Meshtastic client / node mode | None | None | CURATED-FEATURES.md inspired list (parked); ADAPTERS.md LoRa §2 | Parked — honestly labeled | — |
-| 66 | SATCOM Tracker (Tools) | **None — no Tools section exists in `ui.cpp` or the design grids** | None | CURATED-FEATURES.md inspired list — one line (offline satellite passes); MERGE-POOL.md (TLE computation) | Planned | Assigned to a Tools section that itself has no design |
-| 67 | On-device NTLMv2 cracker (Tools) | None (same missing Tools section) | None | CURATED-FEATURES.md inspired list — one line | Planned | Same Tools gap as row 66 |
-| 68 | WiFi Dead Drop | None | None | CURATED-FEATURES.md inspired list — one line; MERGE-POOL.md (hosted anonymous message board) | Planned | One line total spec |
+| 66 | SATCOM Tracker (Tools) | **None in `ui.cpp` or the design grids yet** — home RECORDED Dec 23, 2026 (Lane 6): Tools → Intel Library, Tile (NAVIGATION-MODEL.md §6 decision record; NAVIGATION-ASSIGNMENTS.md M66) | None | CURATED-FEATURES.md inspired list — one line (offline satellite passes); MERGE-POOL.md (TLE computation) | Planned | Home is decided (Joshua can veto); the Tools/T3 screens themselves still have no design |
+| 67 | On-device NTLMv2 cracker (Tools) | None in `ui.cpp` or the design grids yet — home RECORDED Dec 23, 2026 (Lane 6): Tools → Intel Library, Tile (NAVIGATION-MODEL.md §6 decision record; NAVIGATION-ASSIGNMENTS.md M67) | None | CURATED-FEATURES.md inspired list — one line | Planned | Same status as row 66: home decided, Tools/T3 screens undesigned |
+| 68 | WiFi Dead Drop | None in `ui.cpp` or the design grids yet — home RECORDED Dec 23, 2026 (Lane 6): Tools → Intel Library, Tile (NAVIGATION-MODEL.md §6 decision record; NAVIGATION-ASSIGNMENTS.md M68) | None | CURATED-FEATURES.md inspired list — one line; MERGE-POOL.md (hosted anonymous message board) | Planned | One line total spec; home decided, screen undesigned |
 | 69 | USB peripheral vetting (BadUSB Hunter) | None | None | CURATED-FEATURES.md inspired list — one line (S3 OTG boards only); MERGE-POOL.md NEMO uniques | Planned | No screen; vetting verdict fields undefined |
 | 70 | BLE GATT honeypot clone (Red) | None | None | CURATED-FEATURES.md inspired list — one line; MERGE-POOL.md HaleHound uniques | Planned (inspiration only, per proprietary rule) | One line total spec |
 | 71 | SkeletonKey GATT fuzzing (Red) | None | None | CURATED-FEATURES.md inspired list; MERGE-POOL.md HaleHound uniques | Planned (inspiration only) | One line total spec |
@@ -213,10 +213,15 @@ absorb them has not been built.
    screen (frequency, presets, signal meter, RDS) and none exists. Beacon
    & Check-In likewise has defined packet fields but no screen to compose
    or send one from.
-6. **There is no Tools section, but three features are assigned to it (rows
-   66–68).** SATCOM Tracker, the NTLMv2 cracker, and WiFi Dead Drop are all
-   specified as "Tools section" features in CURATED-FEATURES.md; no Tools
-   grid exists in the firmware or the design record.
+6. **There is no Tools section built, but the three features assigned to
+   it now have recorded homes (rows 66–68).** SATCOM Tracker, the NTLMv2
+   cracker, and WiFi Dead Drop were specified as "Tools section" features
+   in CURATED-FEATURES.md with the section itself undecided; **Dec 23,
+   2026 (Lane 6) their homes were recorded as decisions: all three →
+   Tools → Intel Library, Tile** (NAVIGATION-MODEL.md §6 + 
+   NAVIGATION-ASSIGNMENTS.md M66–M68; Joshua can veto). What remains open
+   is only that no Tools grid/screen exists in the firmware or the design
+   record — a design/build debt, not an undecided placement.
 7. **ATM Wall's doc claims a control the UI doesn't have (row 30).**
    ATM-MALWARE-WALL.md describes a "searchable" library; `ui.cpp` implements
    list + tap with no search field. Small, and exactly the kind of

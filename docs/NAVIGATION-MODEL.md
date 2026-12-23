@@ -171,6 +171,32 @@ between them (§8.5).
 | T1 | **Bus & Wired** | Wired bus tools (M102: UART/I2C/SPI/JTAG terminals + scanners, multimeter) · Car Mode (M61, listen-only CAN; KARR verdict M93 renders in its detail view) · USB vetting / BadUSB Hunter (M69, S3-gated) · BadUSB/ducky execution (M103, S3-gated — radiated-at-targets exception: it is a *wired* attack, but its job is executing payloads on a target machine; homed here with the wired tools it physically resembles, cross-linked from R3) |
 | T2 | **Files & Data** | File manager + WebUI (convergent class 9: on-device SD/LittleFS managers, WebUI with filesystem + remote command relay) · SD file browser · Direct Upload (WiGLE/service upload of wardrive files) · Recon Desktop Tool (host-side) · screen mirroring / USB SD passthrough (host-side) |
 | T3 | **Intel Library** | SATCOM Tracker (M66) · NTLMv2 cracker (M67) · EW intel entries (M51) · OUI vendor database (browsable cards behind M108's identification engine) · WiFi Dead Drop (M68 — a deployable, homed here as a plant-and-retrieve utility) · (ATM Malware Wall is NOT here — it stays on Red by Joshua's exception, §3 rule 6) |
+
+**Tools placement decision — RECORDED Dec 23, 2026 (Lane 6, BUILD-ORDER
+item 5; Joshua can veto, but these do not stay undecided):**
+
+- **SATCOM Tracker (M66) → Tools → Intel Library, Tile.** It is
+  consulted, not executed against a target: offline TLE pass
+  predictions the user *reads* (§3 rule 6 — reference material homes
+  in the Intel Library).
+- **On-device NTLMv2 cracker (M67) → Tools → Intel Library, Tile.**
+  It works on captures the user already holds, on the user's own
+  data, at the user's desk — a bench utility beside the reference
+  material it pairs with (responder/NTLM material is consulted
+  here), not a radiated-at-targets toolkit (§3 rules 1 and 5). Its
+  Red-side inputs (captured hashes) arrive from R4 flows; the
+  cracker itself homes here.
+- **WiFi Dead Drop (M68) → Tools → Intel Library, Tile.** A
+  plant-and-retrieve utility the user deploys and later collects —
+  it serves the user's own data (§3 rule 1, Tools), and the Intel
+  Library is where the model's deployable utilities sit (the T3
+  table above already carried it here; this record makes the home a
+  decision, not a table accident).
+
+All three are also recorded in `NAVIGATION-ASSIGNMENTS.md` (M66–M68,
+Tools → Intel Library, Tile). The Tools *screens* for T3 are still
+undesigned — that is a design debt (FEATURE-COMPLETENESS gap #6),
+not an undecided home.
 | T4 | **Mesh & Comms** | Meshtastic client (M65) · MeshCore stack (convergent class 12 — a *protocol*, distinct from Meshtastic; the two are flows side by side, never merged into one entry) · EvilChatMesh (M88) · ESP-NOW transfer (send/receive files + commands) · GhostLink companion bridge · LoRa chat view (node list, map, chat, packet log) |
 | T5 | **Scripts & Apps** | Scripting runtimes (convergent class 10: JavaScript interpreter, GhostScript/Lua, Bus Pirate-style bytecode, Python-over-serial — one **Scripts** flow, runtime picker inside) · app/plugin system (SD apps, plugin SDK, app store) · Apps & Extras (emulator, draw, utilities bundle: flashlight/stopwatch/dice/morse/calculator/screen test) |
 | T6 | **GPS & Maps** | GPS Data / live fix (enumeration) · NMEA Stream · GPS POI · wardrive geofences · offline map tile cache (MBTiles) · operator/pilot location tracking (mesh-mapper family) |
