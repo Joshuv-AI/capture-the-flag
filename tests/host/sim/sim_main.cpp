@@ -1024,6 +1024,50 @@ void phase_a() {
         pump(50);
     }
 
+
+    // ---- Lane 4 residuals: new Tools tiles + screens ----
+    {
+        lv_scr_load(feature_screen("tools_grid"));
+        pump(50);
+        check(subtree_has_label(lv_scr_act(), "Car Mode", true), "A228 tools grid carries Car Mode tile");
+        check(tap_labelled(lv_scr_act(), "Car Mode"), "A229 Car Mode tile tappable");
+        pump(50);
+        check(lv_scr_act() == feature_screen("tools_car"), "A230 Car Mode tile reaches car screen");
+        check(subtree_has_label(lv_scr_act(), "KARR:", true), "A231 car screen shows KARR verdict (M93)");
+        check(tap_labelled(lv_scr_act(), "Back"), "A232 car Back tappable");
+        check(lv_scr_act() == hub, "A233 car back returns to hub");
+        struct { const char *id; const char *text; const char *name; } kWalk[] = {
+            {"tools_hunter", "DANGEROUS", "A234 hunter screen verdict (M69)"},
+            {"tools_hunter", "dry-run parsed 3", "A235 hunter screen ducky dry-run (M103)"},
+            {"tools_printer", "unauthenticated print jobs", "A236 printer risk flags (M98)"},
+            {"tools_serial", "Headless Mode (M186)", "A237 serial screen headless (M186)"},
+            {"tools_serial", "Flipper companion (M184)", "A238 serial screen flipper (M184)"},
+            {"tools_clock", "1:05:09 PM", "A239 clock 12h face (M258)"},
+            {"tools_draw", "bbox 80x60", "A240 draw canvas model (M189)"},
+            {"tools_meshx", "MeshCore (M386-M389)", "A241 meshx screen meshcore (M386)"},
+            {"tools_meshx", "GhostLink (M377)", "A242 meshx screen ghostlink (M377)"},
+            {"tools_webui", "WebUI (M253)", "A243 webui serving layer (M253)"},
+            {"tools_ghostchi", "Ghostchi greets", "A244 ghostchi visitor greet (M365/M474)"},
+            {"tools_bundle", "morse SOS", "A245 bundle utilities (M613)"},
+            {"tools_apps", "manifest parse ok", "A246 apps manifest (M247/M359/M361)"},
+            {"tools_apps", "runtime not installed", "A247 apps screen JS engine honesty (M246)"},
+            {"tools_maps", "recurring_across_locations", "A248 maps recurrence label (M573)"},
+            {"tools_maps", "Direct Upload (M172)", "A249 maps screen direct upload (M172)"},
+            {"tools_media", "LLM Chat Stream (M427)", "A250 media screen LLM honesty (M427)"},
+            {"tools_media", "ESPARGOS WebSDR (M533)", "A251 media screen ESPARGOS gate (M533)"},
+        };
+        for (const auto &w : kWalk) {
+            lv_obj_t *scr = feature_screen(w.id);
+            check(scr != nullptr, w.name);
+            if (scr == nullptr) continue;
+            lv_scr_load(scr);
+            pump(30);
+            check(subtree_has_label(lv_scr_act(), w.text, true), w.name);
+        }
+        lv_scr_load(feature_screen("home"));
+        pump(50);
+    }
+
     std::printf("PHASE A: %d checks, %d failures\n", g_checks, g_fails);
     std::fflush(stdout);
 }

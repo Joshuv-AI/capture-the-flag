@@ -130,6 +130,7 @@ g++ -O1 -g -std=gnu++17 -Wall -Wextra -Wno-unused-parameter \
     "$REPO/src/features/tools/tools_gps.cpp" \
     "$REPO/src/features/tools/tools_mesh_bus.cpp" \
     "$REPO/src/features/tools/tools_scripts.cpp" \
+    "$REPO/src/features/tools/tools_residual.cpp" \
     "$OUT/liblvgl.a" -lm \
     -o "$OUT/ui_sim"
 echo "built: $OUT/ui_sim"

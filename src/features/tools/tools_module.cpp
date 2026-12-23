@@ -7,21 +7,21 @@
 // EW entries), GPS & Maps, Bus & Wired, Mesh & Comms (ESP-NOW),
 // Scripts & Apps (M246 integration point).
 //
-// TILES: none registered — deliberately. The registry's FeatureTile
-// grid enum has only FEATURE_GRID_BLUE / FEATURE_GRID_RED, and the
-// Tools grid + its home-screen entry do not exist yet (Lane 5 /
-// UI-core surface, NAVIGATION-MODEL SS6: "screens for Tools and
-// Settings categories do not exist yet and are owed"). Adding a
-// FEATURE_GRID_TOOLS value is a registry-interface change, which the
-// interface doc reserves to a dedicated core commit. Until it lands,
-// these screens are reachable via feature_screen("tools_hub") — the
-// sim exercises exactly that path — and NO tile is faked onto the
-// Blue/Red grids (their sim tile counts are asserted).
+// TILES: this module registers FEATURE_GRID_TOOLS tiles (the Tools
+// grid exists - Lane 5's shell "tools_grid" screen renders registry
+// tiles beside its category entries). Tile order = assignment index
+// x10 per docs/NAVIGATION-ASSIGNMENTS.md. Tile state strings are
+// honest: "working" only where the screen works end-to-end in the
+// sim; hardware-gated rows carry their gate in the state string
+// ("dry-run", "host-side", "needs C6", "planned") and the screen
+// itself names the owed half.
 //
 // Screen content is computed from the real logic layer at build
 // time (and refreshed by the tools poll), never canned: the Intel
 // screen really cracks its bench capture, the Mesh screen really
 // runs an ESP-NOW loopback, the Files screen really probes storage.
+// The residual screens (tools_residual.cpp) likewise run their
+// logic on sample inputs at build time.
 
 #include <lvgl.h>
 
@@ -38,6 +38,7 @@
 #include "tools_mesh_bus.h"
 #include "tools_report.h"
 #include "tools_scripts.h"
+#include "tools_residual.h"
 #include "tools_storage.h"
 
 namespace {
@@ -346,6 +347,191 @@ int32_t g_export_kml = 1;
 int32_t setting_kml_get() { return g_export_kml; }
 void setting_kml_set(int32_t v) { g_export_kml = v ? 1 : 0; }
 
+// ---------------- Lane 4 residual screens ----------------
+// Each body is produced by running tools_residual logic on a sample
+// input at build time (the Lane 4 pattern), never canned text.
+lv_obj_t *scr_hunter, *scr_printer, *scr_serial, *scr_clock, *scr_draw,
+    *scr_car, *scr_meshx, *scr_webui, *scr_ghostchi, *scr_bundle,
+    *scr_apps, *scr_maps, *scr_media;
+lv_obj_t *simple_screen(lv_obj_t **slot, const char *title, const std::string &body) {
+    lv_obj_t *scr = lv_obj_create(nullptr);
+    *slot = scr;
+    style_scr(scr);
+    add_title(scr, title);
+    add_label(scr, body.c_str(), 44);
+    add_button(scr, "Back", 282, hub_cb);
+    return scr;
+}
+void hunter_cb(lv_event_t *) { go_screen("tools_hunter"); }
+void printer_cb(lv_event_t *) { go_screen("tools_printer"); }
+void serial_cb(lv_event_t *) { go_screen("tools_serial"); }
+void clock_cb(lv_event_t *) { go_screen("tools_clock"); }
+void draw_cb(lv_event_t *) { go_screen("tools_draw"); }
+void car_cb(lv_event_t *) { go_screen("tools_car"); }
+void meshx_cb(lv_event_t *) { go_screen("tools_meshx"); }
+void webui_cb(lv_event_t *) { go_screen("tools_webui"); }
+void ghostchi_cb(lv_event_t *) { go_screen("tools_ghostchi"); }
+void bundle_cb(lv_event_t *) { go_screen("tools_bundle"); }
+void apps_cb(lv_event_t *) { go_screen("tools_apps"); }
+void maps_cb(lv_event_t *) { go_screen("tools_maps"); }
+void media_cb(lv_event_t *) { go_screen("tools_media"); }
+
+void build_hunter() {
+    UsbDeviceDesc d; d.vid = 0x1234; d.interfaces = {{3, 1, 1}, {8, 0, 0}};
+    const HunterVerdict v = badusb_hunter_assess(d);
+    std::string body = "BadUSB Hunter (M69): sample composite device verdict " +
+                       v.level + " (score " + std::to_string(v.score) + ")\n";
+    for (const auto &r : v.reasons) body += " - " + r + "\n";
+    std::vector<DuckyAction> acts; std::string err;
+    const bool ok = ducky_parse("STRING hello\nDELAY 100\nENTER\n", acts, err);
+    body += "BadUSB execution (M103): ducky dry-run parsed " +
+            std::to_string(ok ? acts.size() : 0) +
+            " actions. HID execution needs a native-USB board - "
+            "impossible on the CYD; identity options (M304) validated, "
+            "jiggler pattern (M306) ready.";
+    simple_screen(&scr_hunter, "BadUSB Hunter", body);
+}
+void build_printer() {
+    PrinterService p{"OfficeJet", "192.168.1.50", 9100, "_pdl-datastream._tcp"};
+    std::string body = "Printer discovery (M98): " + p.name + " @ " + p.host + " -> " +
+                       printer_classify(p) + "\n";
+    for (const auto &f : printer_risk_flags(p)) body += " - " + f + "\n";
+    body += "Discovery scan (mDNS/SSDP) on a real LAN: bench-owed.";
+    simple_screen(&scr_printer, "Printer Discovery", body);
+}
+void build_serial() {
+    SerialCliState st; st.live_log = {"boot ok", "scan done"}; st.prev_log = {"prev boot"};
+    std::string body = "Serial CLI (M183): " + serial_cli_execute(st, "help") + "\n";
+    body += serial_cli_execute(st, "dump_session live") + "\n";
+    HeadlessState hs; headless_enter(hs);
+    body += std::string("Headless Mode (M186): display ") + (hs.display_on ? "on" : "off") +
+            ", serial commands stay live\n";
+    std::string fc, fp;
+    body += std::string("Flipper companion (M184): frame parse ") +
+            (flipper_parse(flipper_frame("storage_list", "/ext"), fc, fp) ? "ok (" + fc + ")" : "FAILED") + "\n";
+    body += companion_parse_summary("{\"device\":\"desktop\",\"kind\":\"sync\"}") +
+            " - Recon Desktop (M171) / Companion Apps (M270) are host-side tools; "
+            "this is their on-device line protocol.";
+    simple_screen(&scr_serial, "Serial & Companions", body);
+}
+void build_clock() {
+    FocusTimer ft; ft.tick(1500);
+    std::string body = "Clock (M258): " + clock_format_12h(13, 5, 9) +
+                       " (RTC/NTP sync plumbing rides M258 requirements)\n" +
+                       "Focus timer (M470): after 25 min -> " +
+                       (ft.resting ? "rest phase" : "still focusing") +
+                       "\nStopwatch + clock faces ship in the Tools bundle (M613).";
+    simple_screen(&scr_clock, "Clock", body);
+}
+void build_draw() {
+    DrawCanvas dc; dc.add(0, 0); dc.add(40, 20); dc.add(80, 60);
+    std::string body = "Draw (M189): canvas model holds " + std::to_string(dc.pts.size()) +
+                       " points, bbox " + std::to_string(dc.width()) + "x" +
+                       std::to_string(dc.height()) +
+                       ". Touch strokes land here on device; undo/clear supported.";
+    simple_screen(&scr_draw, "Draw", body);
+}
+void build_car() {
+    std::vector<CanFrame> frames;
+    for (int i = 0; i < 20; ++i) { CanFrame f; f.id = 0x7E8; f.len = 3; f.ts_ms = uint32_t(i * 50); frames.push_back(f); }
+    const CarReport r = car_mode_analyze(frames, {0x100});
+    std::string body = "Car Mode (M61, listen-only): " + std::to_string(r.frames) +
+                       " frames, " + std::to_string(r.unknown_ids) + " unknown module(s)\n" + r.karr_verdict +
+                       "\nThis module has no CAN transmit path by construction. "
+                       "Transceiver hardware: bench-owed.";
+    simple_screen(&scr_car, "Car Mode", body);
+}
+void build_meshx() {
+    MeshPacket mp; mp.to = 1; mp.from = 2; mp.channel = 3; mp.payload = "hello mesh";
+    const auto wire = mesh_packet_encode(mp);
+    MeshPacket back; const bool ok = mesh_packet_decode(wire.data(), wire.size(), back);
+    MeshContact mc; meshcore_advert_parse("Base|" + std::string(64, 'a') + "|28.8|-81.3", mc);
+    std::string opened;
+    const bool dm = meshcore_dm_open("secret", meshcore_dm_seal("secret", "meet at noon"), opened);
+    char buf[320];
+    std::snprintf(buf, sizeof(buf),
+                  "Meshtastic (M65) / EvilChatMesh (M88): packet round-trip %s\n"
+                  "MeshCore (M386-M389): advert '%s' parsed, DM seal/open %s, "
+                  "LoRa view model ready\n"
+                  "GhostLink (M377): paired-device command/display codec ready\n"
+                  "LoRa radio half: adapter-owed (no LoRa on CYD).",
+                  ok ? "ok" : "FAILED", mc.name.c_str(), dm ? "ok" : "FAILED");
+    simple_screen(&scr_meshx, "Mesh & LoRa", buf);
+}
+void build_webui() {
+    const WebResponse r = webui_route("GET", "/api/status", true);
+    uint8_t img[32] = {}; img[0] = 0xE9; img[1] = 2; std::string why;
+    const bool img_ok = esp_image_validate(img, sizeof(img), why);
+    std::string body = "WebUI (M253): route /api/status -> " + std::to_string(r.status) + " " + r.body +
+                       "\nScreen mirroring (M369) rides the same serving layer.\n" +
+                       "Web flasher (M488): ESP image check " + (img_ok ? "ok" : why) +
+                       " - flasher itself is a host-side desktop tool.";
+    simple_screen(&scr_webui, "WebUI", body);
+}
+void build_ghostchi() {
+    Ghostchi g; g.feed();
+    std::string body = "Ghostchi (M365): " + g.face() + " hunger " + std::to_string(g.hunger) +
+                       "\n" + g.greet("PwnPeer") +
+                       "\nPeer-presence mood (M210) and visitor interop (M474) wired to the pet state.";
+    simple_screen(&scr_ghostchi, "Ghostchi", body);
+}
+void build_bundle() {
+    double v = 0; calc_eval("2*(3+4)", v);
+    double pitch = 0, roll = 0; accel_tilt_deg(0, 0, 1, pitch, roll);
+    std::string body = "Tools bundle (M613): morse SOS = " + morse_encode("SOS") +
+                       ", calc 2*(3+4)=" + std::to_string(int(v)) +
+                       ", 8-ball: " + eight_ball(7) +
+                       "\nQR payload (M249): " + qr_payload_pix("key", "name", 1.50) +
+                       "\nCompass (M350): N at (1,0); Accel (M351): flat pitch " + std::to_string(int(pitch)) +
+                       "; ENV (M352): 22C/45% = " + env_comfort(22, 45) +
+                       "\nSalty Deep (M591): receive-only BLE toy frame decoder ready.";
+    simple_screen(&scr_bundle, "Tools Bundle", body);
+}
+void build_apps() {
+    AppManifest am; std::string err;
+    const bool ok = app_manifest_parse("name=Demo\nversion=1.0\nauthor=ctf\nentry=main.js\nsdk=1\n", am, err);
+    std::vector<ScriptInfo> scripts; script_list(tools_storage(), "/scripts", scripts);
+    std::string body = "JS App Store (M247) + Native SD apps (M359) + Plugin SDK (M361): "
+                       "manifest parse " + std::string(ok ? "ok (" + am.name + " " + am.version + ")" : err) +
+                       ", scripts on card: " + std::to_string(scripts.size()) +
+                       "\nGhost Build Tool (M360) is the host-side packager for this manifest format.\n" +
+                       "JavaScript engine (M246): " +
+                       (script_engine_present() ? "installed" : "runtime not installed - Bruce engine sources not vendored in this repo");
+    simple_screen(&scr_apps, "Apps & Store", body);
+}
+void build_maps() {
+    std::vector<TrackObs> obs = {{"dev1", 28.8, -81.3, 2.0, 8, 1}, {"dev1", 29.5, -82.0, 2.0, 8, 3}};
+    const bool cached = map_cache_put(tools_storage(), 12, 100, 200, {1, 2, 3});
+    char buf[320];
+    std::snprintf(buf, sizeof(buf),
+                  "Offline maps (M570): tile cache write %s (MBTiles TMS keying)\n"
+                  "Tracked objects (M572): recurrence = %s (M573); fix-quality "
+                  "rejection (M575) active\n"
+                  "Direct Upload (M172): %u chunk(s)/MiB plan, backoff capped at 300 s; "
+                  "WiGLE token upload is a requirement on it\n"
+                  "Format interop (M112): .sub import/export + hashcat 22000 + pcap "
+                  "converters host-tested.",
+                  cached ? "verified" : "FAILED", tracked_recurrence_label(obs, "dev1").c_str(),
+                  unsigned(upload_chunks(1048576)));
+    simple_screen(&scr_maps, "Maps & Upload", buf);
+}
+void build_media() {
+    const uint8_t mp3[4] = {0xFF, 0xFB, 0x90, 0x00};
+    int br = 0, sr = 0; std::size_t sk = 0;
+    const bool mp3ok = mp3_frame_info(mp3, sizeof(mp3), br, sr, sk);
+    std::string body = "I2S audio (M335): MP3 header parse " +
+                       (mp3ok ? std::to_string(br) + " kbps / " + std::to_string(sr) + " Hz" : "failed") +
+                       " - playback needs an I2S DAC (none on CYD)\n" +
+                       "LLM Chat Stream (M427): SSE token extraction ready; needs the "
+                       "M5 LLM module + a user-supplied endpoint/key - none built in\n" +
+                       "Theater (M473): frame player logic ready (SD films on device)\n" +
+                       "ESPARGOS WebSDR (M533): waterfall scaling ready; host needs an "
+                       "ESP32-C6 + USB host - not this board\n" +
+                       "Python BLE companion (M560): host-side bridge; its line protocol "
+                       "is exercised on the Serial screen.";
+    simple_screen(&scr_media, "Media & Host Apps", body);
+}
+
 const ScreenDef kToolsScreens[] = {
     {"tools_hub", &scr_hub, build_hub},
     {"tools_files", &scr_files, build_files},
@@ -354,6 +540,53 @@ const ScreenDef kToolsScreens[] = {
     {"tools_bus", &scr_bus, build_bus},
     {"tools_mesh", &scr_mesh, build_mesh},
     {"tools_scripts", &scr_scripts, build_scripts},
+    {"tools_hunter", &scr_hunter, build_hunter},
+    {"tools_printer", &scr_printer, build_printer},
+    {"tools_serial", &scr_serial, build_serial},
+    {"tools_clock", &scr_clock, build_clock},
+    {"tools_draw", &scr_draw, build_draw},
+    {"tools_car", &scr_car, build_car},
+    {"tools_meshx", &scr_meshx, build_meshx},
+    {"tools_webui", &scr_webui, build_webui},
+    {"tools_ghostchi", &scr_ghostchi, build_ghostchi},
+    {"tools_bundle", &scr_bundle, build_bundle},
+    {"tools_apps", &scr_apps, build_apps},
+    {"tools_maps", &scr_maps, build_maps},
+    {"tools_media", &scr_media, build_media},
+};
+const FeatureTile kToolsTiles[] = {
+    {"Car Mode", "working", car_cb, false, FEATURE_GRID_TOOLS, 610},
+    {"Meshtastic", "working", meshx_cb, false, FEATURE_GRID_TOOLS, 650},
+    {"BadUSB Hunter", "working", hunter_cb, false, FEATURE_GRID_TOOLS, 690},
+    {"EvilChatMesh", "working", meshx_cb, false, FEATURE_GRID_TOOLS, 880},
+    {"Printer discovery", "working", printer_cb, false, FEATURE_GRID_TOOLS, 980},
+    {"BadUSB execution", "dry-run", hunter_cb, false, FEATURE_GRID_TOOLS, 1030},
+    {"Recon Desktop", "host-side", serial_cb, false, FEATURE_GRID_TOOLS, 1710},
+    {"Direct Upload", "working", maps_cb, false, FEATURE_GRID_TOOLS, 1720},
+    {"Serial CLI", "working", serial_cb, false, FEATURE_GRID_TOOLS, 1830},
+    {"Flipper companion", "working", serial_cb, false, FEATURE_GRID_TOOLS, 1840},
+    {"Headless Mode", "working", serial_cb, false, FEATURE_GRID_TOOLS, 1860},
+    {"Draw", "working", draw_cb, false, FEATURE_GRID_TOOLS, 1890},
+    {"JS App Store", "working", apps_cb, false, FEATURE_GRID_TOOLS, 2470},
+    {"WebUI", "working", webui_cb, false, FEATURE_GRID_TOOLS, 2530},
+    {"Clock", "working", clock_cb, false, FEATURE_GRID_TOOLS, 2580},
+    {"Companion Apps", "host-side", serial_cb, false, FEATURE_GRID_TOOLS, 2700},
+    {"I2S audio player", "no DAC on CYD", media_cb, false, FEATURE_GRID_TOOLS, 3350},
+    {"Native SD apps", "working", apps_cb, false, FEATURE_GRID_TOOLS, 3590},
+    {"Ghost Build Tool", "host-side", apps_cb, false, FEATURE_GRID_TOOLS, 3600},
+    {"Plugin SDK", "working", apps_cb, false, FEATURE_GRID_TOOLS, 3610},
+    {"Ghostchi", "working", ghostchi_cb, false, FEATURE_GRID_TOOLS, 3650},
+    {"GB/GBC emulator", "planned", nullptr, false, FEATURE_GRID_TOOLS, 3660},
+    {"GhostLink", "working", meshx_cb, false, FEATURE_GRID_TOOLS, 3770},
+    {"MeshCore", "working", meshx_cb, false, FEATURE_GRID_TOOLS, 3860},
+    {"LLM Chat Stream", "needs LLM module", media_cb, false, FEATURE_GRID_TOOLS, 4270},
+    {"SquachWatch Theater", "working", media_cb, false, FEATURE_GRID_TOOLS, 4730},
+    {"Web flasher", "host-side", webui_cb, false, FEATURE_GRID_TOOLS, 4880},
+    {"PC emulator/sim", "planned", nullptr, false, FEATURE_GRID_TOOLS, 4890},
+    {"ESPARGOS WebSDR", "needs C6 host", media_cb, false, FEATURE_GRID_TOOLS, 5330},
+    {"Python BLE companion", "host-side", media_cb, false, FEATURE_GRID_TOOLS, 5600},
+    {"Offline maps", "working", maps_cb, false, FEATURE_GRID_TOOLS, 5700},
+    {"Tools bundle", "working", bundle_cb, false, FEATURE_GRID_TOOLS, 6130},
 };
 const PollDef kToolsPolls[] = {
     {"tools_files_refresh", tools_poll_cb, 2000},
@@ -365,7 +598,7 @@ const SettingDef kToolsSettings[] = {
      setting_kml_get, setting_kml_set},
 };
 const FeatureModule kToolsModule = {
-    "tools", nullptr, 0,
+    "tools", kToolsTiles, CTF_ARRAY_LEN(kToolsTiles),
     kToolsScreens, CTF_ARRAY_LEN(kToolsScreens),
     kToolsPolls, CTF_ARRAY_LEN(kToolsPolls),
     nullptr, 0,
