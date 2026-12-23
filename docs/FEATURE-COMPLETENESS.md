@@ -337,7 +337,12 @@ state; "sim-exercised" is the only state that may read "working"):
   #58 Signed reporting (Ed25519, host-tested) · #62 Duress PIN (S36,
   sim-verified incl. silent wipe → dark reboot) · #66 SATCOM Tracker ·
   #67 NTLMv2 cracker · #68 WiFi Dead Drop (all three built in the
-  Tools Intel Library screens).
+  Tools Intel Library screens) · M471 Status light — the semantic
+  LED colour language (SPEC-LOCKED) is implemented as the LED
+  service (`src/features/led/`): every spec binding host-tested
+  (tests/host/test_led.cpp, 79 checks), LED Legend + LED Test
+  Settings screens sim-verified (A228–A239); physical pin→colour
+  verification is bench-owed (board-header config, audit item 19).
 - **Built-unverified (code/screen exists, no sim assertion yet):**
   #19 RING IT (inside Locate; per-ecosystem treatment unasserted) ·
   #50 Signal Integrity (renders honest unscored state; scoring not
