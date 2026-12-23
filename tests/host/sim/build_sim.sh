@@ -84,13 +84,20 @@ g++ -O1 -g -std=gnu++17 -Wall -Wextra -Wno-unused-parameter \
     "${CONFDIR_FLAGS[@]}" \
     -I"$REPO/include" -I"$LVGL" -I"$SIM_DIR" -I"$REPO/src" \
     -DBOARD_CYD_2432S028=1 \
+    -DCTF_HOST_TEST=1 \
     -fsanitize=address,undefined -fno-sanitize-recover=all \
     "$SIM_DIR/sim_main.cpp" \
     "$SIM_DIR/stubs.cpp" \
+    "$SIM_DIR/scan_stubs.cpp" \
     "$REPO/src/app/ui.cpp" \
     "$REPO/src/app/feature_registry.cpp" \
     "$REPO/src/app/hold_confirm.cpp" \
+    "$REPO/src/core/feed_format.cpp" \
+    "$REPO/src/core/baseline.cpp" \
     "$REPO/src/features/atm_wall.cpp" \
+    "$REPO/src/features/scan/fingerprints.cpp" \
+    "$REPO/src/features/scan/subghz_bands.cpp" \
+    "$REPO/src/features/scan/scan_module.cpp" \
     "$OUT/liblvgl.a" -lm \
     -o "$OUT/ui_sim"
 echo "built: $OUT/ui_sim"
