@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+  body { background:#0b0e13; color:#e8ecf1; padding:28px; }
+  h1 { font-size:22px; font-weight:600; margin-bottom:4px; }
+  .sub { color:#8b94a3; font-size:13px; margin-bottom:24px; }
+  .grid { display:grid; grid-template-columns:320px 320px; gap:26px 28px; }
+  .cell { width:320px; }
+  .cap { font-size:12px; color:#8b94a3; margin-top:8px; text-align:center; letter-spacing:.4px; }
+  .dev { width:320px; height:240px; border-radius:14px; overflow:hidden; position:relative;
+         background:#10141b; border:1px solid #232a36; box-shadow:0 8px 28px rgba(0,0,0,.5); }
+  /* boot */
+  .boot { display:flex; flex-direction:column; align-items:center; justify-content:center; height:100%; background:radial-gradient(circle at 50% 38%, #16202e 0%, #10141b 70%); }
+  .flag { font-size:44px; }
+  .boot .name { font-size:19px; font-weight:700; letter-spacing:3px; margin-top:8px; }
+  .boot .tag { font-size:10px; color:#8b94a3; letter-spacing:1.6px; margin-top:3px; }
+  .bar { width:170px; height:5px; background:#232a36; border-radius:3px; margin-top:22px; overflow:hidden; }
+  .bar i { display:block; height:100%; width:68%; background:#3d9bff; border-radius:3px; }
+  .boot .pct { font-size:10px; color:#5f6b7d; margin-top:7px; }
+  /* mode pick */
+  .pick { display:flex; flex-direction:column; height:100%; }
+  .half { flex:1; display:flex; align-items:center; gap:14px; padding:0 22px; }
+  .half.blue { background:linear-gradient(135deg,#0d2f52,#0a1f38); }
+  .half.red  { background:linear-gradient(135deg,#4a1220,#2a0a12); }
+  .half .ic { font-size:34px; }
+  .half .t1 { font-size:19px; font-weight:700; letter-spacing:1px; }
+  .half .t2 { font-size:11px; color:#aeb9c8; margin-top:2px; }
+  .chev { margin-left:auto; font-size:22px; color:#aeb9c8; }
+  /* shared chrome */
+  .topbar { height:30px; display:flex; align-items:center; gap:8px; padding:0 10px; background:#0d1117; border-bottom:1px solid #232a36; font-size:11px; }
+  .dot { width:7px; height:7px; border-radius:50%; }
+  .tb-right { margin-left:auto; color:#8b94a3; font-size:10px; }
+  /* dashboard */
+  .verdict { margin:8px 10px 4px; background:#0e2a1c; border:1px solid #1d5c3a; border-radius:9px; padding:6px 10px; }
+  .verdict .v1 { font-size:13px; font-weight:700; color:#4ade80; }
+  .verdict .v2 { font-size:10px; color:#9fd8b4; margin-top:1px; }
+  .row { display:flex; align-items:center; gap:9px; margin:5px 10px; background:#151b25; border:1px solid #232a36; border-radius:9px; padding:5px 10px; }
+  .row .ic { font-size:17px; }
+  .row .r1 { font-size:12px; font-weight:600; }
+  .row .r2 { font-size:10px; color:#8b94a3; }
+  .row .dist { margin-left:auto; font-size:11px; color:#c8d2e0; font-weight:600; }
+  .chip { font-size:8.5px; padding:2px 6px; border-radius:6px; font-weight:700; letter-spacing:.4px; }
+  .chip.new { background:#3a2b07; color:#fbbf24; border:1px solid #92600a; }
+  .chip.known { background:#12283f; color:#3d9bff; border:1px solid #1d4e79; }
+  /* detail */
+  .detail { padding:9px 14px; }
+  .detail .d-ic { font-size:24px; }
+  .detail .d-name { font-size:16px; font-weight:700; margin-top:4px; }
+  .detail .d-sub { font-size:11px; color:#8b94a3; margin-top:2px; line-height:1.5; }
+  .kv { display:flex; gap:8px; margin-top:8px; }
+  .kv div { flex:1; background:#151b25; border:1px solid #232a36; border-radius:8px; padding:6px 8px; }
+  .kv .k { font-size:9px; color:#8b94a3; letter-spacing:.6px; }
+  .kv .v { font-size:12px; font-weight:700; margin-top:2px; }
+  .btns { display:flex; gap:8px; margin-top:9px; }
+  .btn { flex:1; text-align:center; padding:7px 0; border-radius:9px; font-size:12px; font-weight:700; }
+  .btn.primary { background:#1d6fd1; color:#fff; }
+  .btn.ghost { background:#151b25; border:1px solid #2c3646; color:#c8d2e0; }
+  /* red grid */
+  .apps { display:grid; grid-template-columns:repeat(4,1fr); gap:9px; padding:12px; }
+  .app { background:#1a1216; border:1px solid #3a1f28; border-radius:10px; padding:9px 2px 7px; text-align:center; }
+  .app .a-ic { font-size:19px; }
+  .app .a-t { font-size:8.5px; color:#e5c3cc; margin-top:4px; line-height:1.25; }
+  /* locate */
+  .locate { display:flex; flex-direction:column; align-items:center; height:100%; padding-top:12px; background:radial-gradient(circle at 50% 30%, #2a1408 0%, #10141b 72%); }
+  .locate .l-name { font-size:12px; color:#c8d2e0; font-weight:600; }
+  .dbm { font-size:52px; font-weight:800; color:#fb923c; margin-top:6px; }
+  .dbm small { font-size:16px; color:#8b94a3; font-weight:600; }
+  .hot { font-size:13px; font-weight:800; letter-spacing:2.5px; color:#fb923c; }
+  .gauge { width:230px; height:9px; background:#232a36; border-radius:5px; margin-top:9px; overflow:hidden; }
+  .gauge i { display:block; height:100%; width:78%; background:linear-gradient(90deg,#fbbf24,#fb923c,#ef4444); }
+  .ring { margin-top:14px; background:#1d6fd1; color:#fff; font-size:12px; font-weight:700; padding:8px 20px; border-radius:9px; }
+</style></head>
+<body>
+<h1>Capture The Flag — UI design targets</h1>
+<div class="sub">Rendered at the device's real resolution, 320 × 240 (Cheap Yellow Display). Mockups, not photos of running hardware — these are the screens the firmware is being built to match.</div>
+<div class="grid">
+
+  <div class="cell"><div class="dev"><div class="boot">
+    <div class="flag">🚩</div>
+    <div class="name">CAPTURE THE FLAG</div>
+    <div class="tag">OPEN-SOURCE FIELD SECURITY</div>
+    <div class="bar"><i></i></div>
+    <div class="pct">LOADING FINGERPRINTS · 68%</div>
+  </div></div><div class="cap">1 · BOOT</div></div>
+
+  <div class="cell"><div class="dev"><div class="pick">
+    <div class="half blue"><div class="ic">🛡️</div><div><div class="t1">BLUE TEAM</div><div class="t2">Detect · Watch · Protect</div></div><div class="chev">›</div></div>
+    <div class="half red"><div class="ic">⚔️</div><div><div class="t1">RED TEAM</div><div class="t2">Test · Probe · Verify</div></div><div class="chev">›</div></div>
+  </div></div><div class="cap">2 · MODE PICK (YOUR CONCEPT)</div></div>
+
+  <div class="cell"><div class="dev">
+    <div class="topbar"><span class="dot" style="background:#3d9bff"></span><b>BLUE TEAM</b><span class="tb-right">HOME · BASELINE ✓</span></div>
+    <div class="verdict"><div class="v1">✓ All quiet — this matches your normal</div><div class="v2">Baseline learned over 6 days · 41 known devices</div></div>
+    <div class="row"><div class="ic">📷</div><div><div class="r1">Flock ALPR camera</div><div class="r2">Parking lot entrance</div></div><span class="chip known">KNOWN</span><span class="dist">~35 m</span></div>
+    <div class="row"><div class="ic">🏷️</div><div><div class="r1">AirTag</div><div class="r2">Seen 3× today · moving with you?</div></div><span class="chip new">NEW</span><span class="dist">-58 dBm</span></div>
+    <div class="row"><div class="ic">🎙️</div><div><div class="r1">AI voice recorder</div><div class="r2">Plaud-type · in this room</div></div><span class="chip new">NEW</span><span class="dist">-71 dBm</span></div>
+  </div></div><div class="cap">3 · BLUE DASHBOARD — “KNOW YOUR NORMAL”</div></div>
+
+  <div class="cell"><div class="dev">
+    <div class="topbar"><span class="dot" style="background:#3d9bff"></span><b>DEVICE DETAIL</b><span class="tb-right">‹ BACK</span></div>
+    <div class="detail">
+      <div class="d-ic">🏷️</div>
+      <div class="d-name">AirTag — unknown</div>
+      <div class="d-sub">First seen 2:14 PM · seen at 3 places today.<br>Verdict: possibly following you.</div>
+      <div class="kv"><div><div class="k">SIGNAL</div><div class="v">-58 dBm</div></div><div><div class="k">SEEN</div><div class="v">3 places</div></div><div><div class="k">RISK</div><div class="v" style="color:#fbbf24">CHECK</div></div></div>
+      <div class="btns"><div class="btn primary">LOCATE IT</div><div class="btn ghost">★ WATCH</div><div class="btn ghost">IGNORE</div></div>
+    </div>
+  </div></div><div class="cap">4 · TAP-A-DEVICE DETAIL VIEW</div></div>
+
+  <div class="cell"><div class="dev">
+    <div class="topbar"><span class="dot" style="background:#ef4444"></span><b>RED TEAM</b><span class="tb-right">HOLD-TO-RUN ARMED</span></div>
+    <div class="apps">
+      <div class="app"><div class="a-ic">📡</div><div class="a-t">Deauth Test</div></div>
+      <div class="app"><div class="a-ic">🌀</div><div class="a-t">Evil Portal</div></div>
+      <div class="app"><div class="a-ic">🔑</div><div class="a-t">PMKID Capture</div></div>
+      <div class="app"><div class="a-ic">🎭</div><div class="a-t">Karma AP</div></div>
+      <div class="app"><div class="a-ic">🍏</div><div class="a-t">BLE Spam</div></div>
+      <div class="app"><div class="a-ic">📶</div><div class="a-t">Beacon Flood</div></div>
+      <div class="app"><div class="a-ic">🕵️</div><div class="a-t">Probe Sniff</div></div>
+      <div class="app"><div class="a-ic">👁️</div><div class="a-t">Overwatch</div></div>
+    </div>
+  </div></div><div class="cap">5 · RED TEAM APP GRID</div></div>
+
+  <div class="cell"><div class="dev"><div class="locate">
+    <div class="l-name">🏷️ AirTag — unknown</div>
+    <div class="dbm">-52 <small>dBm</small></div>
+    <div class="hot">▲ HOTTER</div>
+    <div class="gauge"><i></i></div>
+    <div class="ring">🔔 RING IT</div>
+  </div></div><div class="cap">6 · LOCATE MODE — WALK TO IT</div></div>
+
+</div>
+</body></html>

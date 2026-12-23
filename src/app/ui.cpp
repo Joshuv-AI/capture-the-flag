@@ -1,0 +1,213 @@
+#include "ui.h"
+
+#include <Arduino.h>
+#include <lvgl.h>
+
+#include "core/scan_core.h"
+#include "hold_confirm.h"
+
+namespace {
+
+lv_obj_t *scr_splash;
+lv_obj_t *scr_home;
+lv_obj_t *scr_blue;
+lv_obj_t *scr_red;
+lv_obj_t *scr_feed;
+
+lv_obj_t *feed_list;
+lv_obj_t *feed_count_label;
+uint32_t feed_count = 0;
+
+void load(lv_obj_t *scr) { lv_scr_load(scr); }
+
+void go_home_cb(lv_event_t *) { load(scr_home); }
+void go_blue_cb(lv_event_t *) { load(scr_blue); }
+void go_red_cb(lv_event_t *) { load(scr_red); }
+void go_feed_cb(lv_event_t *) { load(scr_feed); }
+
+void splash_done_cb(lv_timer_t *timer) {
+    lv_timer_del(timer);
+    load(scr_home);
+}
+
+// Drain scan results into the feed list. Runs on the UI core via LVGL timer,
+// so list mutation never races the renderer.
+void feed_poll_cb(lv_timer_t *) {
+    ScanResult r;
+    while (scan_core_poll(r)) {
+        char line[96];
+        snprintf(line, sizeof(line), "%s\n%d dBm  ch %u%s", r.ssid, r.rssi,
+                 r.channel, r.open_network ? "  OPEN" : "");
+        lv_obj_t *btn = lv_list_add_btn(feed_list, nullptr, line);
+        lv_obj_set_style_text_font(btn, &lv_font_montserrat_14, 0);
+        ++feed_count;
+    }
+    if (feed_count > 0) {
+        char buf[32];
+        snprintf(buf, sizeof(buf), "%lu networks seen", static_cast<unsigned long>(feed_count));
+        lv_label_set_text(feed_count_label, buf);
+    }
+}
+
+void red_demo_confirmed() {
+    // Stub: a real Red action would start here, only after the full hold.
+    lv_obj_t *toast = lv_msgbox_create(nullptr, "Hold confirmed",
+                                       "Red action stub - nothing executed.", nullptr, true);
+    lv_obj_center(toast);
+}
+
+lv_obj_t *make_header(lv_obj_t *scr, const char *title, lv_event_cb_t back_cb) {
+    lv_obj_t *hdr = lv_obj_create(scr);
+    lv_obj_set_size(hdr, lv_pct(100), 44);
+    lv_obj_set_style_pad_all(hdr, 6, 0);
+    lv_obj_clear_flag(hdr, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *back = lv_btn_create(hdr);
+    lv_obj_set_size(back, 56, 30);
+    lv_obj_align(back, LV_ALIGN_LEFT_MID, 0, 0);
+    lv_obj_add_event_cb(back, back_cb, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t *bl = lv_label_create(back);
+    lv_label_set_text(bl, "Back");
+    lv_obj_center(bl);
+
+    lv_obj_t *t = lv_label_create(hdr);
+    lv_label_set_text(t, title);
+    lv_obj_set_style_text_font(t, &lv_font_montserrat_20, 0);
+    lv_obj_align(t, LV_ALIGN_CENTER, 20, 0);
+    return hdr;
+}
+
+// A grid tile. Planned features are shown but clearly marked, per the
+// project's no-fake-results rule: a tile that does nothing says so.
+lv_obj_t *make_tile(lv_obj_t *parent, const char *name, const char *state,
+                    lv_event_cb_t cb) {
+    lv_obj_t *btn = lv_btn_create(parent);
+    lv_obj_set_size(btn, 104, 74);
+    if (cb != nullptr) lv_obj_add_event_cb(btn, cb, LV_EVENT_CLICKED, nullptr);
+
+    lv_obj_t *n = lv_label_create(btn);
+    lv_label_set_text(n, name);
+    lv_label_set_long_mode(n, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(n, 96);
+    lv_obj_set_style_text_align(n, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_align(n, LV_ALIGN_TOP_MID, 0, 4);
+
+    lv_obj_t *s = lv_label_create(btn);
+    lv_label_set_text(s, state);
+    lv_obj_set_style_text_font(s, &lv_font_montserrat_14, 0);
+    lv_obj_align(s, LV_ALIGN_BOTTOM_MID, 0, -4);
+    return btn;
+}
+
+lv_obj_t *make_grid(lv_obj_t *scr) {
+    lv_obj_t *grid = lv_obj_create(scr);
+    lv_obj_set_size(grid, lv_pct(100), 268);
+    lv_obj_set_y(grid, 48);
+    lv_obj_set_style_pad_all(grid, 6, 0);
+    lv_obj_set_flex_flow(grid, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_flex_align(grid, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    lv_obj_set_style_pad_row(grid, 6, 0);
+    lv_obj_set_style_pad_column(grid, 6, 0);
+    return grid;
+}
+
+void build_splash() {
+    scr_splash = lv_obj_create(nullptr);
+    lv_obj_t *title = lv_label_create(scr_splash);
+    lv_label_set_text(title, "CAPTURE\nTHE FLAG");
+    lv_obj_set_style_text_font(title, &lv_font_montserrat_28, 0);
+    lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_align(title, LV_ALIGN_CENTER, 0, -30);
+
+    lv_obj_t *sub = lv_label_create(scr_splash);
+    lv_label_set_text(sub, "working title - v0.1 scaffold");
+    lv_obj_align(sub, LV_ALIGN_CENTER, 0, 30);
+    // Splash animation (text-decode boot effect from the UI notes) is a
+    // later pass; v0.1 holds the splash briefly, then hands off to home.
+    lv_timer_create(splash_done_cb, 1200, nullptr);
+}
+
+void build_home() {
+    scr_home = lv_obj_create(nullptr);
+    lv_obj_set_flex_flow(scr_home, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_all(scr_home, 10, 0);
+    lv_obj_set_style_pad_row(scr_home, 10, 0);
+
+    // Joshua's layout rule: Blue Team on top (defensive first), Red below.
+    lv_obj_t *blue = lv_btn_create(scr_home);
+    lv_obj_set_size(blue, lv_pct(100), 130);
+    lv_obj_add_event_cb(blue, go_blue_cb, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t *bl = lv_label_create(blue);
+    lv_label_set_text(bl, "BLUE TEAM\ndefense - detect, watch, locate");
+    lv_obj_set_style_text_font(bl, &lv_font_montserrat_20, 0);
+    lv_obj_set_style_text_align(bl, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_center(bl);
+
+    lv_obj_t *red = lv_btn_create(scr_home);
+    lv_obj_set_size(red, lv_pct(100), 130);
+    lv_obj_add_event_cb(red, go_red_cb, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t *rl = lv_label_create(red);
+    lv_label_set_text(rl, "RED TEAM\noffense - authorized testing only");
+    lv_obj_set_style_text_font(rl, &lv_font_montserrat_20, 0);
+    lv_obj_set_style_text_align(rl, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_center(rl);
+}
+
+void build_blue() {
+    scr_blue = lv_obj_create(nullptr);
+    make_header(scr_blue, "Blue Team", go_home_cb);
+    lv_obj_t *grid = make_grid(scr_blue);
+    make_tile(grid, "Live Feed", "working", go_feed_cb);
+    make_tile(grid, "Baseline", "planned", nullptr);
+    make_tile(grid, "CSI Room Sense", "planned", nullptr);
+    make_tile(grid, "Sentry", "planned", nullptr);
+    make_tile(grid, "Locate", "planned", nullptr);
+    make_tile(grid, "Spectrum", "planned", nullptr);
+}
+
+void build_red() {
+    scr_red = lv_obj_create(nullptr);
+    make_header(scr_red, "Red Team", go_home_cb);
+
+    lv_obj_t *note = lv_label_create(scr_red);
+    lv_label_set_text(note, "Red actions require hold-to-confirm.");
+    lv_obj_set_y(note, 52);
+    lv_obj_set_x(note, 10);
+
+    lv_obj_t *demo = hold_confirm_create(scr_red, "HOLD: demo action (stub)", 1200,
+                                         red_demo_confirmed);
+    lv_obj_set_size(demo, 220, 64);
+    lv_obj_set_pos(demo, 10, 84);
+
+    lv_obj_t *grid = make_grid(scr_red);
+    lv_obj_set_y(grid, 160);
+    lv_obj_set_height(grid, 156);
+    make_tile(grid, "Overwatch", "planned", nullptr);
+    make_tile(grid, "Parity tools", "planned", nullptr);
+}
+
+void build_feed() {
+    scr_feed = lv_obj_create(nullptr);
+    make_header(scr_feed, "Live Feed", go_blue_cb);
+
+    feed_count_label = lv_label_create(scr_feed);
+    lv_label_set_text(feed_count_label, "scanning...");
+    lv_obj_set_pos(feed_count_label, 10, 50);
+
+    feed_list = lv_list_create(scr_feed);
+    lv_obj_set_size(feed_list, lv_pct(100), 240);
+    lv_obj_set_y(feed_list, 76);
+
+    lv_timer_create(feed_poll_cb, 250, nullptr);
+}
+
+} // namespace
+
+void ui_init() {
+    build_splash();
+    build_home();
+    build_blue();
+    build_red();
+    build_feed();
+    load(scr_splash);
+}
