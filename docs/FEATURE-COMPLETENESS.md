@@ -431,4 +431,19 @@ timing bench-owed.
   endpoint/key (none built in). Tile state "needs LLM module".
 - M533 ESPARGOS WebSDR Host — waterfall/FFT scaling logic built;
   the host role needs an ESP32-C6 + USB host, not this board.
-  Tile state "needs C6 host
+  Tile state "needs C6 host".
+- M560 Python BLE companion — host-side by assignment; its line
+  protocol is exercised on-device (Serial screen), the Python
+  bridge itself runs on a host PC and is not firmware. Tile
+  state "host-side".
+- Platform board rows M336, M337, M353, M358, M378, M379, M380,
+  M382, M383, M568 — board-support rows that surface only on their
+  own boards; no CYD tile is forced for them. State unchanged:
+  config-only per `docs/BOARD-ENVS.md`, exercise is per-board
+  compile (Lane 7) + bench (Lane 8).
+
+**Bench-owed from this lane:** LoRa link (M65/M88/M386-M389 radio
+half), CAN transceiver listen (M61/M93), USB-OTG enumeration
+(M69), mDNS/SSDP printer scan on a real LAN (M98), Flipper over a
+real expansion board (M184), WebUI over real Wi-Fi (M253 socket
+task is device glue), GPS/map rendering (M570 family).
