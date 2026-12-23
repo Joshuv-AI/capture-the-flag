@@ -37,10 +37,16 @@ FT-27…FT-30 and FT-25 reference them as the oracle implementations.
   advances to the Home (mode pick) screen automatically, with no input.
 - Source: `src/app/ui.cpp` `build_splash()` / `splash_done_cb`;
   SPEC-LOCKED.md, Brand & presentation (boot concept).
-- ORACLE GAP: spec silent on the observable behavior of the locked
-  text-decode boot animation (UI-REEL-NOTES.md names the effect;
-  `ui.cpp` admits the current splash is a static placeholder) — there is
-  no defined end-state, frame behavior, or duration to test against.
+- DECIDED (Dec 23, 2026, Lane 6 — gap #17 CLOSED): the text-decode
+  boot animation's observable contract is: title glyphs cycle through
+  random characters and resolve left-to-right into "CAPTURE / THE
+  FLAG"; the **end-state is the fully resolved title + subtitle,
+  held complete at 1,200 ms**, at which point the device advances to
+  the Home (mode pick) screen with no input — the same 1,200 ms
+  advance the placeholder already implements. Any tap after the
+  animation starts skips straight to the resolved end-state. No
+  unresolved/scrambled glyph may be visible at or after 1,200 ms.
+  (Konan default, Joshua can override.)
 
 **FT-02 · Home / mode pick layout** — IMPLEMENTED
 - Preconditions: Home screen displayed.
@@ -171,15 +177,27 @@ FT-27…FT-30 and FT-25 reference them as the oracle implementations.
   timer drains the scan queue regardless of which screen is active.
 - Source: `src/app/ui.cpp` `build_feed()` (timer created once) and
   `feed_poll_cb` (no active-screen check).
-- ORACLE GAP: spec silent on whether the *design* feed (screen 8) is
-  what the firmware feed must become: screen 8 rows carry a timestamp,
-  a security label (e.g. "WPA2"), a KNOWN/NEW/ALERT badge, and BLE and
-  classified-device entries (Meta Glasses, drone, body cam), while the
-  firmware row carries SSID/RSSI/channel/OPEN only. Which expectation
-  governs is undecided, so the richer row is untestable today.
-- ORACLE GAP: spec silent on what tapping a feed row does today —
-  the tap-a-device detail view (screen 4) is designed but unbuilt, and
-  no interim behavior is defined.
+- DECIDED (Dec 23, 2026, Lane 6 — gap #5 CLOSED): **the design
+  screens govern.** Screen 8 is the expectation the firmware feed
+  must reach; FT-10's SSID/RSSI/channel/OPEN row is the interim
+  build state, not the target. The governing feed row is: line 1 =
+  display name (SSID, BLE name, or classified device name, e.g.
+  "Meta Glasses", "Drone (Remote ID)"); line 2 = last-seen time
+  (12-hour) · radio detail (Wi-Fi: "ch <n> · <security label>",
+  where the security label is OPEN / WEP / WPA / WPA2 / WPA3 as
+  detected; BLE: "BLE · <signature match | randomized MAC | service
+  summary>"; sub-GHz/adapter detections: band + classification
+  note); a badge — KNOWN (in the current place's baseline or seen
+  before today), NEW (first sighting ever), or ALERT (watchlist hit
+  or alert-class classification); right-aligned RSSI in dBm. Rows
+  sort newest-first by last-seen time. The count label counts
+  distinct devices across all radios.
+- DECIDED (Dec 23, 2026, Lane 6 — feed-row tap, part of gap #5):
+  tapping a feed row opens the tap-a-device detail view (screen 4)
+  for that device. Until the detail view is built, the interim
+  behavior is: the tap is inert (no navigation, no dialog) — a
+  known build gap tracked in FEATURE-COMPLETENESS row 6, not a
+  spec choice.
 
 ## D. Hold-to-confirm (Red safety mechanism, working)
 
@@ -315,14 +333,18 @@ duplicated)** — IMPLEMENTED
   asserts it).
 - Source: docs/ATM-MALWARE-WALL.md, "What it is not";
   `tools/validate_atm_wall_pack.py` posture assertion.
-- ORACLE GAP: conflicting sources on the profile's contents —
-  ATM-MALWARE-WALL.md §"What it is" promises name, **variants**,
-  first-seen date, behavior tags, and profile; the shipped profile
-  (FT-23) shows first-seen, tag, and summary but never the variants
-  list the pack carries. Which governs is undecided.
-- ORACLE GAP: spec silent on the family list's sort order (pack
-  order, alphabetical, and first-seen order are all plausible; the
-  build uses pack order by construction, but no doc says it must).
+- DECIDED (Dec 23, 2026, Lane 6 — gap #6 CLOSED): **the doc
+  governs** — ATM-MALWARE-WALL.md's profile contents win over the
+  shipped build. The family profile dialog shows, in order: family
+  name (title), "First seen <full ISO date> - <tag>", the variants
+  list from the pack ("Variants: <count> — <variant names as listed
+  in the pack>"), a blank line, then the plain-language summary.
+  FT-23's expected text is amended accordingly; the build must add
+  the variants line.
+- DECIDED (Dec 23, 2026, Lane 6 — list sort, part of gap #6): the
+  family list sorts by **first-seen date ascending (oldest first),
+  ties broken by family name A–Z**. Pack order is not the display
+  order. (Konan default, Joshua can override.)
 
 ## F. Camera Census — discovery core (parser built + host-tested)
 
@@ -377,11 +399,21 @@ duplicated)** — IMPLEMENTED
   hardware ID, firmware (where the device reports it), ONVIF service
   URL, stream paths, and whether the stream demands auth.
 - Source: docs/CAMERA-CENSUS.md §1 (Census output list).
-- ORACLE GAP: spec silent on the census collection window (how long
-  responses are gathered before the list is final), on the dedupe key
-  when a camera answers twice or on two interfaces, and on how stream
-  paths are discovered/probed — so completeness of a census ("did we
-  find them all?") has no testable definition yet.
+- DECIDED (Dec 23, 2026, Lane 6 — gap #12 CLOSED): **collection
+  window** = 10 s total: WS-Discovery probes are sent at t = 0, 1,
+  and 2 s; responses are collected until t = 10 s, when the list is
+  final for the run. If a *new* device (dedupe key not yet seen)
+  answers in the final 2 s, the window extends once by 5 s (15 s
+  hard cap). **Dedupe key** = MAC address; if no MAC is obtainable,
+  the ONVIF endpoint reference UUID. A camera answering twice, or on
+  two interfaces with the same MAC, is ONE record carrying every
+  observed IP. **Stream paths** are discovered only by asking the
+  device: ONVIF GetStreamUri per reported media profile, plus an
+  RTSP OPTIONS probe of the returned URI. Paths are listed exactly
+  as the device reports them; a path the device does not report is
+  never guessed or shown. "Found them all" therefore means: every
+  device that answered a standard probe inside the window, deduped
+  by the key above. (Konan default, Joshua can override.)
 
 ## G. Camera Posture & Blind Spot Test (designed; engine unbuilt)
 
@@ -448,9 +480,16 @@ duplicated)** — IMPLEMENTED
   check caps the grade at B, shown "(partial — N checks not run)".
   Screen 19's example (2 Critical FAILs) grades F under this rubric,
   matching the design record.
-- ORACLE GAP: spec silent on the Blind Spot Test's "brief" link-drop
-  duration, and no results screen is designed for its three outputs
-  (audit gap: button exists on screen 23, results screen does not).
+- DECIDED (Dec 23, 2026, Lane 6 — gap #14 CLOSED): "brief" = a
+  **10-second** link drop, counted from the deauth burst to link
+  restoration, timed and logged by Overwatch. (Konan default,
+  Joshua can override.) The results presentation is the posture
+  screen pattern (screen 19 layout): a result screen titled "Blind
+  Spot Test" showing exactly the three outputs as verdict rows —
+  "Blind for <N> seconds", the local-buffer verdict ("Kept
+  recording locally" / "Did not record locally"), and the alert
+  verdict ("Alert sent" / "No alert") — plus the camera name/IP
+  header. No grade is computed from the Blind Spot Test.
 
 ## H. FPV Watch (Red, working — bench verification owed)
 
@@ -544,19 +583,36 @@ duplicated)** — IMPLEMENTED
   estimate (meters/miles) appears anywhere.
 - Source: docs/FPV-WATCH.md, Hardware reality ("The UI shows RSSI
   and trend, never an invented distance").
-- ORACLE GAP: spec silent on any UI path for the off-grid verdict —
-  FPV-WATCH.md §2 requires off-grid energy to be labeled "AV sender /
-  unknown video", but the receiver tunes only the on-grid channel
-  table and no screen or field displays that label, so the
-  classification cannot be observed, let alone tested.
-- ORACLE GAP: spec silent on Tier-2 escalation cadence — the rate at
-  which alert cadence escalates as RSSI climbs (and de-escalates as
-  it falls) has no numbers anywhere.
-- ORACLE GAP: spec silent on the walk-the-signal proximity view's
-  behavior beyond "big RSSI bar + trend arrow" (FPV-WATCH.md §3) —
-  no screen exists; how it differs observably from the main FPV
-  screen is undefined. (The RSSI %-from-analog conversion is likewise
-  uncalibrated until the owed bench pass.)
+- DECIDED (Dec 23, 2026, Lane 6 — gap #7 CLOSED, off-grid path):
+  after each on-grid sweep, the receiver samples 8 off-grid midpoint
+  frequencies (one between each pair of adjacent grid channels in
+  the active band, rotating bands per sweep). Energy at a midpoint
+  above the lock threshold with no on-grid lock within ±10 MHz in
+  the same sweep is an **off-grid event**: it appears in the lock
+  list and in the feed as a row whose classification field reads
+  exactly "AV sender / unknown video", with frequency and RSSI; it
+  follows the same Tier 0/1 rules as a grid lock. That row and label
+  are the observable UI path for the §2 verdict.
+- DECIDED (Dec 23, 2026, Lane 6 — gap #7 CLOSED, Tier-2 cadence):
+  Tier 2 engages when the strongest lock's RSSI rises across 3
+  consecutive sweeps (per-sweep trend > +3, the FT-41 threshold).
+  In Tier 2 the device beeps at an interval set by the strongest
+  lock's RSSI %: < 60% → every 2 s; 60–74% → every 1 s; 75–89% →
+  every 0.5 s; ≥ 90% → continuous tone. De-escalation is symmetric:
+  after 2 consecutive falling sweeps (trend < −3) the interval
+  steps back down one band per 2 sweeps; when RSSI falls below the
+  lock threshold the lock returns to Tier 0 (log only). (Konan
+  default, Joshua can override.)
+- DECIDED (Dec 23, 2026, Lane 6 — gap #7 CLOSED, proximity view):
+  tapping a lock row opens the proximity view, which is a distinct
+  full screen containing ONLY: the lock's band/channel + frequency,
+  a giant RSSI % number, a full-width RSSI bar, and the trend word
+  ("approaching" / "steady" / "leaving", FT-41 thresholds) — no
+  lock list, no other locks, no other controls except Back. It
+  refreshes every sweep (~1.3 s). That minimal content set is
+  exactly how it differs observably from the main FPV screen. (The
+  RSSI %-from-analog conversion remains uncalibrated until the owed
+  bench pass; the view's *behavior* is now fully specified.)
 
 ## I. Baseline Learning — "Know Your Normal" (Blue, designed)
 
@@ -580,11 +636,21 @@ duplicated)** — IMPLEMENTED
   door device, distinct from a generic new-device change.
 - Source: docs/DOOR-CENSUS.md ("a *new* door device appearing at a
   place is a Blue alert category of its own").
-- ORACLE GAP: spec silent on the baseline learning period ("learns
-  over days" — no number of days/scans), on what makes a device
-  "persistent" or an hour "wrong" (thresholds), and on all baseline
-  management behavior (train, reset, per-place baselines — no screen
-  is designed).
+- DECIDED (Dec 23, 2026, Lane 6 — gap #9 CLOSED): **learning
+  period** = 7 days AND at least 20 scan sessions at that place,
+  whichever completes later; until both are met the place shows
+  "learning" and produces no change reports. **Persistent** = a
+  device seen in ≥ 3 separate sessions on ≥ 2 different days.
+  **Missing** = a baselined (persistent) device absent from 3
+  consecutive sessions at the place spanning ≥ 24 h. **Wrong-hour**
+  = a baselined device appearing in an hour block (00–23) in which
+  it was present in fewer than 1 in 20 baseline sessions. Baselines
+  are **per-place**: each place has its own baseline, learning
+  state, and thresholds above. Management surface: the Baseline
+  screen lists places; per place it offers Train/Extend learning
+  (adds sessions without resetting) and Reset baseline
+  (hold-to-confirm; clears that place only). (Konan defaults,
+  Joshua can override.)
 
 ## J. CSI Room Sense (Blue, designed)
 
@@ -599,9 +665,19 @@ duplicated)** — IMPLEMENTED
 - Source: docs/screens screen 10 (CSI Room Sense design record);
   docs/CURATED-FEATURES.md Blue #2 and CUT list (CSI vitals/pose
   claims cut).
-- ORACLE GAP: spec silent on the motion-level thresholds — what
-  disturbance separates STILL from WALKING from ACTIVE is nowhere
-  quantified, and room-assignment behavior is undefined.
+- DECIDED (Dec 23, 2026, Lane 6 — gap #15 CLOSED): the motion
+  level is a disturbance index 0–100: the normalized CSI amplitude
+  variance over a rolling 1 s window, scaled against the room's
+  calibration (a 30 s empty-room calibration runs on first enable
+  per room and sets the noise floor). **STILL < 10 · WALKING
+  10–45 · ACTIVE > 45.** A state change requires the new band to
+  hold for 5 s (hysteresis) before the display switches. Room
+  assignment: CSI Room Sense binds to the AP the device is
+  associated with; the room is the user-named place for that AP,
+  one room per associated AP — switching APs switches rooms.
+  Thresholds are Konan defaults pending the owed bench calibration
+  (Joshua can override); the bands and hysteresis are the testable
+  contract.
 
 ## K. Sentry Mode + Watchlist (Blue, designed)
 
@@ -647,12 +723,22 @@ duplicated)** — IMPLEMENTED
   the same fingerprint surfacing across multiple places/times is
   the flag condition.
 - Source: docs/CURATED-FEATURES.md, Blue #3.
-- ORACLE GAP: spec silent on Sentry's duty-cycle interval and power
-  budget (no seconds, no %), on how many places/times make a
-  follower flag ("multiple" is the only quantifier), on the alert
-  modality for a watchlist hit (tone / screen wake / both), and on
-  where the star action lives (its designed home, the device detail
-  view, is unbuilt).
+- DECIDED (Dec 23, 2026, Lane 6 — gap #8 CLOSED): **duty cycle** =
+  the design record's own number (screen 9): Sentry wakes **every
+  2 minutes** and scans for 10 s (full Wi-Fi sweep + BLE scan),
+  screen off and radio asleep between wakes; WAKE NOW forces an
+  immediate scan. The Sentry screen shows the live battery estimate
+  in hours of watching, as screen 9 draws it. **Follower flag** =
+  the design record's own pattern (screen 13): the same unstarred
+  persistent fingerprint sighted at **≥ 3 distinct places within
+  24 h** — "three places, one day". **Watchlist-hit alert modality**
+  = both: tone + screen wake to the full alert screen (screen 13
+  pattern, with LOCATE IT and SEE HISTORY actions); in Sentry sleep
+  the hit wakes the device to that same screen. **Star action
+  home** = the tap-a-device detail view (screen 4), a star toggle
+  on the device's header; the Watchlist screen lists starred
+  fingerprints and can unstar them. Trusted-listed fingerprints
+  never alert and never count toward a follower flag (FT-53).
 
 ## L. Locate Mode (Blue, designed)
 
@@ -674,9 +760,20 @@ duplicated)** — IMPLEMENTED
   the *found tracker* ring, not the device).
 - Source: docs/CURATED-FEATURES.md, inspired list (SquachWatch
   uniques: "RING IT inside Locate Mode").
-- ORACLE GAP: spec silent on the beep-rate-vs-RSSI mapping (rates,
-  thresholds), on which tracker ecosystems RING IT supports, and on
-  Locate Mode's behavior when the target goes silent mid-homing.
+- DECIDED (Dec 23, 2026, Lane 6 — gap #10 CLOSED): **beep-rate
+  mapping** (stepwise, evaluated on the latest RSSI reading):
+  ≥ −50 dBm → 8 beeps/s; −55 → 6/s; −60 → 4/s; −65 → 3/s; −70 →
+  2/s; −75 → 1.5/s; −80 → 1/s; −85 → 1 per 1.5 s; −90 → 1 per 2 s;
+  below −90 → 1 per 3 s (floor, while any advertisement is heard
+  at all). **RING IT scope**: shown only for ecosystems whose
+  play-sound command the device can issue — Apple FindMy
+  accessories (AirTag and FindMy-network trackers) and Tile.
+  For every other tracker type the RING IT control is absent (not
+  greyed, not stubbed). **Target goes silent**: after 30 s with no
+  advertisement from the target, beeping stops and the screen shows
+  "Signal lost — last seen <time>, last RSSI <value>"; homing
+  resumes automatically on the next sighting, with no user action.
+  (Konan defaults, Joshua can override.)
 
 ## M. Spectrum View (Blue, designed)
 
@@ -693,9 +790,18 @@ duplicated)** — IMPLEMENTED
   devices").
 - Source: docs/CURATED-FEATURES.md, Blue #7; docs/screens screen 11
   (Spectrum View design record).
-- ORACLE GAP: spec silent on the waterfall's refresh rate, its
-  RSSI-to-color scale, and the count semantics (unique devices vs.
-  sightings) behind the summary line.
+- DECIDED (Dec 23, 2026, Lane 6 — gap #16 CLOSED): **refresh** =
+  the waterfall redraws once per completed channel sweep, at most
+  every 2 s. **RSSI-to-color scale** (per channel, strongest AP on
+  that channel): ≥ −50 dBm bright; −51…−70 mid; −71…−85 dim;
+  < −85 or none = floor/background. The user's own network's
+  channel is drawn in the accent color with the "YOUR WI-FI"
+  marker, as screen 11 shows. **Count semantics**: the summary line
+  counts **unique devices** — distinct BSSIDs for networks,
+  distinct BLE addresses for BLE devices — seen within the last
+  60 s, in screen 11's form ("<N> networks · <M> BLE devices").
+  Sightings of the same device never double-count. (Konan
+  defaults, Joshua can override.)
 
 ## N. Replay Watch — Echo Guard (Blue countermeasure, designed)
 
@@ -725,10 +831,23 @@ duplicated)** — IMPLEMENTED
   that means. A bare "replay detected" with no fix does not pass.
 - Source: docs/ECHO-GUARD.md §3 ("Verdicts come with the fix in
   plain language").
-- ORACLE GAP: spec silent on the window length in FT-59, on the
-  numeric geometry thresholds in FT-58 ("doesn't match its owner"
-  has no RSSI/bearing tolerances), and on the enrollment flow by
-  which legitimate signals get fingerprinted in the first place.
+- DECIDED (Dec 23, 2026, Lane 6 — gap #11 CLOSED): **window
+  (FT-59)** = 60 s: the identical frame arriving twice within 60 s
+  from a device enrolled as once-per-event flags the second arrival.
+  **Geometry tolerance (FT-58)**: an arrival mismatches its owner
+  when its RSSI is ≥ 15 dB below OR ≥ 15 dB above the enrolled
+  median RSSI for that signal at that place, or when it arrives in
+  an hour block where the enrolled signal was active in fewer than
+  1 in 20 enrolled observations (the baseline wrong-hour rule).
+  Either mismatch + bit-identical frame = replay flag (screen 25's
+  "RSSI weak · street side" vs. "RSSI strong · driveway side" is
+  this rule in words). **Enrollment flow**: from the device detail
+  view or the Echo Guard hub, "Enroll this signal" starts capture;
+  the user triggers the legitimate device; enrollment completes
+  after 3 captures of the identical frame, recording frame hash,
+  median RSSI, place, and active hours. Fewer than 3 matching
+  captures = not enrolled, stated on screen. (Konan defaults,
+  Joshua can override.)
 
 ## O. Outage Sentinel — Grid-Down (Blue, designed)
 
@@ -766,13 +885,22 @@ duplicated)** — IMPLEMENTED
 - Expected: the event alerts locally (screen/tone) and is relayed
   over LoRa to the paired unit.
 - Source: docs/GRID-DOWN.md §1 (alert path).
-- ORACLE GAP: spec silent on the collapse threshold itself — the
-  % of baseline infrastructure that must vanish inside 60 s is
-  never given a number ("thresholded" only), the trend-confirmation
-  parameters behind FT-62 are undefined, and which baseline devices
-  count as "infrastructure" vs. ordinary devices is not defined.
-  FT-61/FT-62 can be staged but not pass/fail-graded until these
-  exist.
+- DECIDED (Dec 23, 2026, Lane 6 — gap #4 CLOSED): **infrastructure**
+  = the place baseline's persistent devices (FT-48's persistence
+  rule) that are network infrastructure by class: access points and
+  persistent beacons — excluding the user's own/trusted devices and
+  excluding client devices (phones, laptops, trackers).
+  **Collapse threshold** = ≥ 50% of the infrastructure set unseen
+  inside a 60 s window, with a floor condition: the baseline must
+  hold ≥ 8 infrastructure devices for the % rule; below 8, an event
+  requires ≥ 4 devices gone AND ≥ 50%. **Trend confirmation** = at
+  the next scan 30 s after the window closes, the missing fraction
+  is still ≥ 50% — a set that has already recovered does not raise
+  an event, and a single device dropping or rebooting can never
+  reach 50% of a ≥ 8-device baseline (FT-62 holds by construction).
+  The design record is consistent: screen 24's event (41 → 7
+  networks in 40 s = 83% gone) clears the threshold. (Konan
+  defaults, Joshua can override.)
 
 ## P. Door Census & Posture (Blue, designed)
 
@@ -906,15 +1034,29 @@ duplicated)** — IMPLEMENTED
   state plainly instead of failing silently.
 - Source: docs/SPEC-LOCKED.md, Silent-Failure / Verified-Write
   Rule.
-- ORACLE GAP: spec silent on the report template — the field list
-  of the signed report and its plain-language companion is not
-  specified beyond formats (CSV/KML), so report *contents* cannot
-  be fully tested.
-- ORACLE GAP: spec silent on export behavior with no GPS fix —
-  whether findings export untagged, are held, or are marked
-  location-less is undefined; likewise the signing key's
-  provisioning and identity (what makes a signature *this
-  device's*) is undefined.
+- DECIDED (Dec 23, 2026, Lane 6 — gap #13 CLOSED, report template):
+  every signed report contains, in order: (1) header — report ID,
+  device ID, firmware version, definition-pack versions, generation
+  timestamp, place name (or "no place"); (2) summary — counts by
+  category (devices seen, alerts, watchlist hits, posture grades
+  issued); (3) one row per finding — timestamp, place, category,
+  device identity (name/identifiers as recorded), verdict in plain
+  language, GPS coordinates or the literal "no fix"; (4) signature
+  block — Ed25519 signature over the canonical log + the device's
+  public-key fingerprint. The plain-language companion carries the
+  same findings in sentence form, same order. CSV carries the
+  finding rows as columns in the same field order; KML carries one
+  point per finding that has a fix.
+- DECIDED (Dec 23, 2026, Lane 6 — gap #13 CLOSED, no-GPS + key):
+  **no GPS fix never blocks an export**: findings export with
+  "no fix" in the report, empty lat/lon in CSV, and are omitted
+  from KML points (counted in the KML header comment as
+  unlocated). Coordinates are never invented or back-filled.
+  **Signing key**: an Ed25519 keypair is generated on-device at
+  first run and stored in NVS; the signature's identity *is* that
+  key — its fingerprint (first 16 hex of the public key's SHA-256)
+  is shown in Settings → About & Board and printed in every report
+  header. There is no cloud identity and no key escrow.
 
 ## R. Definition Updates (platform, designed — no UI exists)
 
@@ -926,12 +1068,29 @@ duplicated)** — IMPLEMENTED
   signed and versioned, and only signed packs ship to devices.
 - Source: docs/CURATED-FEATURES.md, Platform #10 (Definition
   Updates: signed, versioned packs).
-- ORACLE GAP: spec silent on everything else about updates — no
-  Settings or update screen exists in firmware or in any of the 28
-  design screens, so current-version display, update flow,
-  progress, failure, and rollback behavior have no defined
-  expectation at all (audit gap #3). FT-75 is the only statable
-  case for the project's stated adoption engine.
+- DECIDED (Dec 23, 2026, Lane 6 — gap #3 CLOSED): Definition
+  Updates lives at **Settings → S1 Updates** (NAVIGATION-MODEL §6).
+  Its defined behavior: (a) **version display** — the screen lists
+  every installed pack by name with its version and pack date, plus
+  "last checked <time>"; the same per-pack versions appear in
+  Settings → About & Board. (b) **Flow** — Check for Updates (over
+  Wi-Fi; or stage a pack file from SD/USB) → the device shows the
+  offered pack's name, version, and size → user confirms → download
+  with progress % → signature verification (FT-75) → atomic apply:
+  the new pack replaces the old only after it verifies and loads.
+  (c) **Failure behavior** — bad signature: pack rejected, current
+  pack untouched, screen states "signature check failed — update
+  not applied". Download interrupted: partial file discarded,
+  current pack untouched, retry offered. (d) **Rollback** — the
+  previous pack version is retained on SD until the new pack has
+  loaded successfully once; if the new pack fails to load, the
+  device reverts to the retained previous version automatically
+  and the Updates screen states that a rollback happened and to
+  which version. A successful update deletes the retained previous
+  version only after the first successful load. Firmware OTA
+  (convergent class 8) shares the S1 screen but is labeled and
+  versioned separately from definition packs. (Konan defaults
+  where a choice was arbitrary, Joshua can override.)
 
 ---
 
@@ -964,60 +1123,75 @@ duplicated)** — IMPLEMENTED
 Level split: 31 IMPLEMENTED (runnable against the current build/sim
 today) · 44 SPEC (oracles for designed-but-unbuilt features).
 
-## ORACLE GAP list — ordered by user visibility
+## ORACLE GAP list — ALL 17 CLOSED Dec 23, 2026 (Lane 6)
 
-1. **Camera Posture A–F grade rubric does not exist** (FT-32). The
-   letter grade is the feature's headline output; no doc maps check
-   outcomes to a grade, so the grade cannot be tested at all.
-2. **Door Posture grade rubric does not exist** (FT-68). "Same plain
-   language as cameras" — and cameras' rubric is gap #1; doors show
-   grades only by example in screens 27/28.
-3. **Definition Updates behavior is undefined past "signed,
-   versioned"** (FT-75). No version display, update flow, or
-   failure/rollback expectation exists — for the project's stated
-   adoption engine.
-4. **Outage Sentinel thresholds are unnumbered** (FT-61/62). Collapse
-   %, trend-confirmation parameters, and what counts as
-   "infrastructure" are all undefined; the flagship Grid-Down
-   feature cannot be pass/fail-graded.
-5. **Live Feed: design record and firmware disagree** (FT-15).
-   Screen 8 specifies timestamps, security labels, KNOWN/NEW/ALERT
-   badges, BLE and classified devices; the firmware shows
-   SSID/RSSI/channel/OPEN. Governing expectation undecided. Feed-row
-   tap behavior is likewise undefined (detail view designed,
-   unbuilt).
-6. **ATM Wall profile contents conflict** (FT-26). The doc promises
-   variants in the profile; the build never displays them. List sort
-   order is also undefined.
-7. **FPV Watch classification and escalation are unobservable**
-   (FT-45/47). The off-grid "AV sender / unknown video" verdict has
-   no UI path; Tier-2 cadence has no numbers; the walk-the-signal
-   view is prose only.
-8. **Sentry/Watchlist quantifiers are missing** (FT-51/54).
-   Duty-cycle interval, follower place/time counts, alert modality,
-   and the star action's home are all undefined.
-9. **Baseline thresholds and management are undefined** (FT-48).
-   Learning period, "persistent", and "wrong-hour" have no numbers;
-   no train/reset/per-place behavior is designed.
-10. **Locate Mode mappings are undefined** (FT-55/56). Beep-rate vs.
-    RSSI, RING IT's supported ecosystems, and target-goes-silent
-    behavior are all unspecified.
-11. **Replay Watch windows and tolerances are undefined**
-    (FT-58/59). Window length, geometry tolerances, and the
-    enrollment flow for legitimate signals are missing.
-12. **Census completeness is undefined** (FT-31). Collection
-    window, dedupe key, and stream-path probing method are
-    unspecified — "found them all" has no testable meaning yet.
-13. **Report contents and no-GPS behavior are undefined**
-    (FT-71/74). No report field list/template; no rule for exports
-    without a GPS fix; signing-key identity/provisioning unstated.
-14. **Blind Spot Test duration and results presentation are
-    undefined** (FT-37). "Brief" has no number; its three defined
-    outputs have no designed results screen.
-15. **CSI motion thresholds are undefined** (FT-50). STILL /
-    WALKING / ACTIVE boundaries are unquantified.
-16. **Spectrum scales are undefined** (FT-57). Refresh rate,
-    RSSI-to-color scale, and count semantics are unspecified.
-17. **Boot animation behavior is undefined** (FT-01). The locked
-    text-decode effect has no defined observable end-state; the
-    shipped splash is an admitted placeholder.
+Every gap below was closed by a decision recorded inline at its test
+case (marked "DECIDED (Dec 23, 2026, Lane 6)") and, for the two
+rubrics, in the owning feature doc. Arbitrary choices are marked
+"Konan default, Joshua can override" at the decision site. This list
+is kept as the record of what was decided, in the original order:
+
+1. **Camera Posture A–F rubric** (FT-32/37) — CLOSED: severity
+   table + deterministic count ladder in CAMERA-CENSUS.md.
+2. **Door Posture grade rubric** (FT-68/69) — CLOSED: same ladder,
+   door severities + hubbed-door treatment in DOOR-CENSUS.md.
+3. **Definition Updates behavior** (FT-75) — CLOSED: Settings → S1
+   screen, per-pack version display, confirm → download → verify →
+   atomic apply flow, signature/download failure behavior, and
+   retain-previous-version rollback. See FT-75.
+4. **Outage Sentinel thresholds** (FT-61/62) — CLOSED:
+   infrastructure defined; collapse = ≥ 50% gone in 60 s (floor:
+   baseline ≥ 8 devices, else ≥ 4 gone and ≥ 50%); trend
+   confirmation = still ≥ 50% missing at the +30 s re-scan.
+5. **Live Feed governing expectation** (FT-15) — CLOSED: the design
+   screens govern; governing row contents (name / time · radio
+   detail / KNOWN-NEW-ALERT badge / RSSI) and tap → device detail
+   (screen 4) defined; inert tap is the interim build state only.
+6. **ATM Wall profile + sort** (FT-26) — CLOSED: the doc governs —
+   profile shows the variants list; list sorts first-seen ascending,
+   ties by name.
+7. **FPV Watch observability** (FT-45/47) — CLOSED: off-grid
+   midpoint sampling produces lock-list/feed rows labeled "AV
+   sender / unknown video"; Tier-2 cadence numbered (2 s / 1 s /
+   0.5 s / continuous at RSSI 60/75/90%); proximity view contents
+   fixed to band/channel + giant RSSI + bar + trend word only.
+8. **Sentry/Watchlist quantifiers** (FT-51/54) — CLOSED: wake every
+   2 min, 10 s scan (screen 9); follower = ≥ 3 distinct places in
+   24 h (screen 13); watchlist alert = tone + screen wake to the
+   alert screen; star lives in the device detail view.
+9. **Baseline thresholds + management** (FT-48) — CLOSED: learning
+   = 7 days AND ≥ 20 sessions; persistent = ≥ 3 sessions on ≥ 2
+   days; missing = absent 3 consecutive sessions over ≥ 24 h;
+   wrong-hour = < 1-in-20 baseline presence for that hour block;
+   per-place baselines with Train/Extend and hold-to-confirm Reset.
+10. **Locate mappings** (FT-55/56) — CLOSED: stepwise beep table
+    (−50 dBm → 8/s down to < −90 → 1 per 3 s); RING IT only for
+    FindMy accessories + Tile, control absent otherwise; silent
+    target = beeps stop at 30 s, "Signal lost" state, auto-resume.
+11. **Replay Watch windows/tolerances/enrollment** (FT-58/59) —
+    CLOSED: window 60 s; geometry mismatch = RSSI ≥ 15 dB either
+    side of the enrolled median, or wrong-hour arrival; enrollment
+    = 3 identical captures via "Enroll this signal".
+12. **Census completeness** (FT-31) — CLOSED: 10 s window (probes
+    at 0/1/2 s, one 5 s extension, 15 s cap); dedupe key = MAC,
+    fallback ONVIF endpoint UUID; stream paths only as the device
+    reports them via GetStreamUri + RTSP OPTIONS.
+13. **Report template + no-GPS + signing key** (FT-71/74) — CLOSED:
+    field list fixed (header / summary / per-finding rows /
+    signature block); no fix never blocks export ("no fix" in
+    report, empty CSV coords, omitted from KML points); key is
+    generated on-device at first run, fingerprint is the identity.
+14. **Blind Spot Test duration + results** (FT-37) — CLOSED:
+    "brief" = 10 s link drop; results on a screen-19-pattern result
+    screen with the three outputs as verdict rows; no grade.
+15. **CSI motion thresholds** (FT-50) — CLOSED: disturbance index
+    0–100 vs. 30 s empty-room calibration; STILL < 10, WALKING
+    10–45, ACTIVE > 45; 5 s hysteresis; room = associated AP's
+    named place.
+16. **Spectrum scales** (FT-57) — CLOSED: redraw per sweep, ≤ 2 s;
+    color bands at −50 / −70 / −85 dBm; counts = unique BSSIDs /
+    BLE addresses in the last 60 s.
+17. **Boot animation end-state** (FT-01) — CLOSED: glyphs resolve
+    left-to-right; end-state = fully resolved title + subtitle held
+    at 1,200 ms, then auto-advance to mode-pick; any tap skips to
+    the end-state.
