@@ -21,6 +21,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "app/first_run_screens.h"
 #include "app/ui.h"
 #include "core/feed_format.h"
 #include "feature_registry.h"
@@ -1110,7 +1111,14 @@ void wizard_next_cb(lv_event_t *) {
         wizard_step = 0;
         lv_label_set_text(wizard_label, kWizardSteps[0]);
         lv_label_set_text(lv_obj_get_child(wizard_btn, 0), "Next");
-        load(feature_screen("home"));
+        // DC-5 / G8: the §10 wizard continues into the five-step
+        // first-run checklist while any step is still open; once all
+        // steps are settled it goes straight home (never re-nagged).
+        if (ctf::firstrun::fr_open_count(ctf::firstrun::fr_record()) > 0) {
+            shell_show_firstrun();
+        } else {
+            load(feature_screen("home"));
+        }
         return;
     }
     lv_label_set_text(wizard_label, kWizardSteps[wizard_step]);
