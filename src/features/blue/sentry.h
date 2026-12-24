@@ -3,8 +3,10 @@
 #include <cstddef>
 #include <cstdint>
 
-// Sentry Mode (M16) + Watchlist & follower detection (M17) — Blue
-// originals per docs/CURATED-FEATURES.md Blue #3; no upstream winner.
+// Watchlist & follower detection (M17) + sighting log — the data
+// engine under the always-on Sentry layer (M16 as re-decided
+// Dec 24, 2026: a background layer from boot, not a mode — see
+// sentry_layer.h, which dispatches this engine's alert bits).
 //
 // Spec: FT-51/FT-52/FT-53/FT-54 with the Lane 6 DECIDED block
 // (gap #8): Sentry wakes every 2 minutes and scans for 10 s (full
@@ -49,13 +51,11 @@ std::size_t watchlist_count();
 bool sentry_in_scan_window(uint32_t now_s);
 void sentry_wake_now(uint32_t now_s);
 
-// Battery estimate helper for the Sentry screen (screen 9 draws
-// "hours of watching"): linear model on the duty cycle — scan draws
-// kSentryScanMa, sleep draws kSentrySleepMa. Estimate only, labeled
-// as such on screen.
-constexpr uint32_t kSentryScanMa = 160;
-constexpr uint32_t kSentrySleepMa = 8;
-uint32_t sentry_battery_hours(uint32_t battery_mah);
+// NOTE (Dec 24, 2026): on-device battery math / runtime estimates
+// are NOT a feature (SPEC-LOCKED.md, "DECIDED — NOT FEATURES"): the
+// device runs off the user's own battery bank and health is read on
+// the bank. The Dec 23 battery-hours helper was removed with this
+// rework; do not re-add it.
 
 // One sighting at a place. Returns the alert bitmask for this
 // sighting. Every sighting is logged (FT-51) regardless of alerts.
