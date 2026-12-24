@@ -6,6 +6,7 @@
 
 #include "features/dashboard/dash_assets.h"
 #include "features/dashboard/dash_export.h"
+#include "features/dashboard/dash_agent.h"
 #include "features/dashboard/dash_tuning.h"
 
 namespace ctf {
@@ -188,6 +189,8 @@ static HttpResponse route_state(const HttpRequest &) {
     out += ",\"records_total\":" + std::to_string(src.total());
     out += ",\"records_today\":" + std::to_string(st.records_today);
     out += ",\"detections_today\":" + std::to_string(st.detections_today);
+    out += ",\"agent_control\":" + std::string(agent_control_active() ? "true" : "false");
+    out += ",\"agent_paused\":" + std::string(agent_paused() ? "true" : "false");
     out += "}";
     return json_response(200, out);
 }
@@ -363,12 +366,6 @@ static std::string body_field(const std::string &body, const char *key) {
     return body.substr(p + 1, e - p - 1);
 }
 
-// ---- tuning: knobs, profiles, uploads (dash_tuning.h) -------------------
-// Every write path here returns the device's read-back state, never the
-// request echo: a knob shows as applied only when tuning_set_knob /
-// tuning_apply_profile verified it against the store (Joshua's
-// acceptance gate, Dec 24, 2026, 4:41 AM ET).
-
 static long body_long(const std::string &body, const char *key, long dflt,
                       bool &found) {
     std::string needle = "\"";
@@ -385,6 +382,163 @@ static long body_long(const std::string &body, const char *key, long dflt,
     found = true;
     return v;
 }
+
+// ---- agent control / bench automation (dash_agent.h) --------------------
+// All routes except pair require an active pairing (the handlers gate
+// on it); destructive actions have no agent route at all.
+
+static HttpResponse route_agent_pair(const HttpRequest &req) {
+    std::string token = body_field(req.body, "token");
+    if (!agent_pair(token))
+        return error_response(403, "pairing refused: agent control is disabled "
+                                   "or the token does not match");
+    return json_response(200, "{\"ok\":true,\"message\":\"Paired. Agent control "
+                              "is active and shown on the device.\"}");
+}
+
+static HttpResponse route_agent_state(const HttpRequest &) {
+    std::string out = "{\"paired\":";
+    out += agent_paired() ? "true" : "false";
+    out += ",\"active\":";
+    out += agent_control_active() ? "true" : "false";
+    out += ",\"paused\":";
+    out += agent_paused() ? "true" : "false";
+    out += "}";
+    return json_response(200, out);
+}
+
+static HttpResponse route_agent_input(const HttpRequest &req) {
+    std::string kind = body_field(req.body, "kind");
+    bool f1 = false, f2 = false;
+    InputResult r;
+    if (kind == "tap_xy") {
+        long x = body_long(req.body, "x", -1, f1);
+        long y = body_long(req.body, "y", -1, f2);
+        r = agent_input_tap(static_cast<int32_t>(x), static_cast<int32_t>(y));
+    } else if (kind == "key") {
+        r = agent_input_key(body_field(req.body, "key"));
+    } else {
+        r = agent_input_semantic(body_field(req.body, "action"),
+                                 body_field(req.body, "target"));
+    }
+    std::string out = "{\"ok\":" + std::string(r.ok ? "true" : "false");
+    out += ",\"message\":" + jstr(r.message) + "}";
+    return json_response(r.ok ? 200 : 409, out);
+}
+
+static HttpResponse route_agent_batch(const HttpRequest &req) {
+    // Minimal array-of-flat-objects parse: each {...} inside "steps".
+    std::vector<BatchStep> steps;
+    std::size_t p = req.body.find("\"steps\"");
+    if (p != std::string::npos) {
+        p = req.body.find('[', p);
+        while (p != std::string::npos) {
+            std::size_t open = req.body.find('{', p);
+            if (open == std::string::npos) break;
+            std::size_t close = req.body.find('}', open);
+            if (close == std::string::npos) break;
+            std::string obj = req.body.substr(open, close - open + 1);
+            BatchStep s;
+            s.kind = body_field(obj, "kind");
+            s.feature = body_field(obj, "feature");
+            s.knob = body_field(obj, "knob");
+            s.target = body_field(obj, "target");
+            s.action = body_field(obj, "action");
+            s.key_name = body_field(obj, "key");
+            bool f = false;
+            s.value = static_cast<int32_t>(body_long(obj, "value", 0, f));
+            s.x = static_cast<int32_t>(body_long(obj, "x", 0, f));
+            s.y = static_cast<int32_t>(body_long(obj, "y", 0, f));
+            s.wait_ms = static_cast<int32_t>(body_long(obj, "wait_ms", 0, f));
+            steps.push_back(s);
+            p = close + 1;
+            if (req.body.find(']', p) < req.body.find('{', p)) break;
+        }
+    }
+    if (steps.empty()) return error_response(400, "no steps in batch");
+    std::vector<BatchTraceEntry> trace = agent_run_batch(steps);
+    std::string out = "{\"trace\":[";
+    bool all_ok = true;
+    for (std::size_t i = 0; i < trace.size(); ++i) {
+        if (i) out += ",";
+        if (!trace[i].ok) all_ok = false;
+        out += "{\"index\":" + std::to_string(trace[i].index);
+        out += ",\"kind\":" + jstr(trace[i].kind);
+        out += ",\"ok\":" + std::string(trace[i].ok ? "true" : "false");
+        out += ",\"detail\":" + jstr(trace[i].detail) + "}";
+    }
+    out += "],\"completed\":" + std::to_string(trace.size());
+    out += ",\"total\":" + std::to_string(steps.size()) + "}";
+    return json_response(all_ok && trace.size() == steps.size() ? 200 : 409, out);
+}
+
+static HttpResponse route_agent_ui(const HttpRequest &) {
+    std::string out, why;
+    if (!agent_ui_state(out, why)) return error_response(409, why.c_str());
+    return json_response(200, out);
+}
+
+static HttpResponse route_agent_screenshot(const HttpRequest &) {
+    std::vector<uint8_t> png;
+    std::string why;
+    if (!agent_screenshot(png, why)) return error_response(409, why.c_str());
+    HttpResponse r;
+    r.content_type = "image/png";
+    r.body.assign(reinterpret_cast<const char *>(png.data()), png.size());
+    return r;
+}
+
+static HttpResponse route_agent_telemetry(const HttpRequest &req) {
+    if (!agent_paired()) return error_response(403, "agent control is not paired");
+    long after = query_long(req, "after", 0);
+    if (after < 0) after = 0;
+    std::vector<LogRecord> rows;
+    dash_log_source().read_since(static_cast<uint64_t>(after), 200, rows);
+    std::string out = "{\"events\":[";
+    for (std::size_t i = 0; i < rows.size(); ++i) {
+        if (i) out += ",";
+        out += record_json(rows[i]);
+    }
+    out += "],\"console\":[";
+    std::vector<std::string> lines;
+    agent_console_source().console_lines(lines);
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        if (i) out += ",";
+        out += jstr(lines[i]);
+    }
+    out += "],\"crash\":";
+    CrashSource *crash = agent_crash_source();
+    std::string summary;
+    if (crash && crash->last_crash(summary)) {
+        out += jstr(summary);
+    } else {
+        out += "null";
+    }
+    out += ",\"reset_reason\":";
+    out += crash ? jstr(crash->reset_reason())
+                 : jstr("not available on this build");
+    out += "}";
+    return json_response(200, out);
+}
+
+static HttpResponse route_agent_reset(const HttpRequest &) {
+    InputResult r = agent_reset();
+    std::string out = "{\"ok\":" + std::string(r.ok ? "true" : "false");
+    out += ",\"message\":" + jstr(r.message) + "}";
+    return json_response(r.ok ? 200 : 409, out);
+}
+
+static HttpResponse route_agent_resume(const HttpRequest &) {
+    if (!agent_paired()) return error_response(403, "agent control is not paired");
+    agent_resume();
+    return json_response(200, "{\"ok\":true,\"message\":\"Agent control resumed.\"}");
+}
+
+// ---- tuning: knobs, profiles, uploads (dash_tuning.h) -------------------
+// Every write path here returns the device's read-back state, never the
+// request echo: a knob shows as applied only when tuning_set_knob /
+// tuning_apply_profile verified it against the store (Joshua's
+// acceptance gate, Dec 24, 2026, 4:41 AM ET).
 
 static std::string report_json(const ProfileReport &rep) {
     std::string out = "{\"ok\":";
@@ -617,6 +771,18 @@ HttpResponse dash_handle_request(const HttpRequest &req) {
     if (req.method == "POST" && p == "/api/asset/run") return route_asset_run(req);
     if (req.method == "POST" && p == "/api/asset/remove")
         return route_asset_remove(req);
+    if (req.method == "POST" && p == "/api/agent/pair") return route_agent_pair(req);
+    if (req.method == "GET" && p == "/api/agent/state") return route_agent_state(req);
+    if (req.method == "POST" && p == "/api/agent/input") return route_agent_input(req);
+    if (req.method == "POST" && p == "/api/agent/batch") return route_agent_batch(req);
+    if (req.method == "GET" && p == "/api/agent/ui") return route_agent_ui(req);
+    if (req.method == "GET" && p == "/api/agent/screenshot")
+        return route_agent_screenshot(req);
+    if (req.method == "GET" && p == "/api/agent/telemetry")
+        return route_agent_telemetry(req);
+    if (req.method == "POST" && p == "/api/agent/reset") return route_agent_reset(req);
+    if (req.method == "POST" && p == "/api/agent/resume")
+        return route_agent_resume(req);
     if (req.method == "POST" && p == "/api/update/apply")
         return action_response(dash_actions().apply_update(body_field(req.body, "kind")));
     if (req.method == "POST" && p == "/api/verify")

@@ -10,6 +10,7 @@
 
 #include "features/dashboard/dash_api.h"
 #include "features/dashboard/dash_corpus.h"
+#include "features/dashboard/dash_agent.h"
 #include "features/dashboard/dash_tuning.h"
 #include "features/dashboard/dash_export.h"
 #include "features/dashboard/dash_http.h"
@@ -459,6 +460,7 @@ static void test_tuning() {
     CHECK(!tuning_set_knob(store, "nope", "alert_threshold", 1).ok);
 
     LyingStore lying;
+    lying.lie_on = "sentry/alert_threshold";
     SetResult bad = tuning_set_knob(lying, "sentry", "alert_threshold", 42);
     CHECK(!bad.ok && !bad.verified);  // the gate catches a lying device
 
@@ -508,7 +510,7 @@ static void test_tuning() {
     for (uint64_t id = 30; id < 42; ++id)
         src.append(rec(id, "wifi", RecType::kSighting, "Net", "seen"));
     HttpRequest setr = req("POST", "/api/set");
-    setr.body = "{\"feature\":\"dashboard\",\"knob\":\"live_tail_max\",\"value\":5}";
+    setr.body = "{\"feature\":\"dashboard\",\"knob\":\"live_tail_max\",\"value\":10}";
     HttpResponse setresp = dash_handle_request(setr);
     CHECK(setresp.status == 200);
     CHECK(setresp.body.find("\"verified\":true") != std::string::npos);
@@ -520,7 +522,7 @@ static void test_tuning() {
         ++hits;
         pos += 5;
     }
-    CHECK(hits == 5);  // knob at 5 -> exactly 5 records in the tail
+    CHECK(hits == 10);  // knob at 10 -> exactly 10 records in the tail
     HttpRequest setr2 = req("POST", "/api/set");
     setr2.body = "{\"feature\":\"dashboard\",\"knob\":\"live_tail_max\",\"value\":100}";
     CHECK(dash_handle_request(setr2).status == 200);
@@ -531,7 +533,7 @@ static void test_tuning() {
     CHECK(tun.body.find("Revert") == std::string::npos);  // UI-side label only
 
     // Uploads: validate -> verified-write -> listed; rejects store nothing.
-    storage_memory_set_present(true);
+    ctf::storage_memory_set_present(true);
     AssetStore &as = tuning_assets();
     auto bytes_of = [](const char *s) {
         return std::vector<uint8_t>(s, s + std::strlen(s));
@@ -566,7 +568,7 @@ static void test_tuning() {
     CHECK(as.export_bytes("scripts", "hello.js", back));
     CHECK(back == bytes_of("// @name Hello\nfunction main() { return 1; }\n"));
 
-    storage_memory_corrupt_next_read(true);
+    ctf::storage_memory_corrupt_next_read(true);
     CHECK(!as.upload("scripts", "corrupt.js", bytes_of("function c() {}")).ok);
     CHECK(as.list("scripts", items) && items.size() == 1);  // never half-loaded
 
@@ -586,6 +588,128 @@ static void test_tuning() {
     CHECK(as.remove("wifi", "ssids.txt"));
 }
 
+// Agent control: pairing gate, physical precedence, verified batch
+// steps, and the destructive-action refusal.
+struct FakeSink : InputSink {
+    int taps = 0, sems = 0, keys = 0;
+    int32_t last_x = -1, last_y = -1;
+    bool semantic(const std::string &, const std::string &t) override {
+        ++sems;
+        return t != "missing";
+    }
+    bool tap_xy(int32_t x, int32_t y) override {
+        ++taps;
+        last_x = x;
+        last_y = y;
+        return true;
+    }
+    bool key(const std::string &) override {
+        ++keys;
+        return true;
+    }
+};
+struct FakeUi : UiStateSource {
+    bool ui_state_json(std::string &out) override {
+        out = "{\"screen\":\"home\",\"elements\":[\"tile-sentry\"]}";
+        return true;
+    }
+    bool screenshot_png(std::vector<uint8_t> &out) override {
+        out = {0x89, 'P', 'N', 'G'};
+        return true;
+    }
+};
+struct FakeReset : ResetSink {
+    bool reset_device(std::string &) override { return true; }
+};
+
+static void test_agent() {
+    FakeSink sink;
+    FakeUi ui;
+    agent_set_input_sink(&sink);
+    agent_set_ui_source(&ui);
+
+    // Disabled until a token exists on the device; then token-scoped.
+    CHECK(!agent_pair("anything"));
+    CHECK(!agent_input_tap(10, 10).ok);
+    agent_set_expected_token("bench-123");
+    CHECK(!agent_pair("wrong"));
+    HttpRequest pr = req("POST", "/api/agent/pair");
+    pr.body = "{\"token\":\"wrong\"}";
+    CHECK(dash_handle_request(pr).status == 403);
+    pr.body = "{\"token\":\"bench-123\"}";
+    CHECK(dash_handle_request(pr).status == 200);
+    CHECK(agent_paired() && agent_control_active());
+
+    InputResult tap = agent_input_tap(120, 44);
+    CHECK(tap.ok && sink.taps == 1 && sink.last_x == 120 && sink.last_y == 44);
+    CHECK(agent_input_semantic("activate", "tile-sentry").ok);
+    CHECK(!agent_input_semantic("activate", "missing").ok);
+    std::string ui_out, why;
+    CHECK(agent_ui_state(ui_out, why) && ui_out.find("tile-sentry") != std::string::npos);
+    std::vector<uint8_t> png;
+    CHECK(agent_screenshot(png, why) && png.size() == 4);
+
+    // Physical touch takes precedence and pauses agent control.
+    agent_note_physical_input();
+    CHECK(agent_paused() && !agent_control_active());
+    CHECK(!agent_input_tap(1, 1).ok);
+    agent_resume();
+    CHECK(agent_control_active());
+    CHECK(agent_input_tap(1, 1).ok);
+
+    // Reset: unbound seam refuses honestly; bound seam issues.
+    CHECK(!agent_reset().ok);
+    FakeReset fr;
+    agent_set_reset_sink(&fr);
+    CHECK(agent_reset().ok);
+    agent_set_reset_sink(nullptr);
+
+    // Batch: verified knob steps + input, checkpoint trace, and the
+    // destructive step refused by name (never executed).
+    std::vector<BatchStep> steps;
+    BatchStep s1; s1.kind = "set_knob"; s1.feature = "sentry"; s1.knob = "alert_threshold"; s1.value = 33;
+    BatchStep s2; s2.kind = "assert_knob"; s2.feature = "sentry"; s2.knob = "alert_threshold"; s2.value = 33;
+    BatchStep s3; s3.kind = "tap_xy"; s3.x = 7; s3.y = 9;
+    BatchStep s4; s4.kind = "wipe";
+    steps = {s1, s2, s3, s4};
+    std::vector<BatchTraceEntry> trace = agent_run_batch(steps);
+    CHECK(trace.size() == 4);
+    CHECK(trace[0].ok && trace[1].ok && trace[2].ok);
+    CHECK(!trace[3].ok && trace[3].detail.find("not agent-scriptable") != std::string::npos);
+
+    // A failing assert stops the batch at that checkpoint.
+    BatchStep a1; a1.kind = "assert_knob"; a1.feature = "sentry"; a1.knob = "alert_threshold"; a1.value = 99;
+    BatchStep a2; a2.kind = "tap_xy"; a2.x = 1; a2.y = 1;
+    int taps_before = sink.taps;
+    std::vector<BatchTraceEntry> t2 = agent_run_batch({a1, a2});
+    CHECK(t2.size() == 1 && !t2[0].ok);
+    CHECK(sink.taps == taps_before);
+
+    // Telemetry: console ring + event stream through the router.
+    agent_console_feed("boot ok");
+    agent_console_feed("scan started");
+    HttpResponse tel = dash_handle_request(req("GET", "/api/agent/telemetry"));
+    CHECK(tel.status == 200);
+    CHECK(tel.body.find("boot ok") != std::string::npos);
+    CHECK(tel.body.find("\"crash\":null") != std::string::npos);
+    CHECK(tel.body.find("not available on this build") != std::string::npos);
+
+    // Batch through the router: one request, full trace.
+    HttpRequest br = req("POST", "/api/agent/batch");
+    br.body = "{\"steps\":[{\"kind\":\"set_knob\",\"feature\":\"ble\",\"knob\":"
+              "\"scan_window_ms\",\"value\":777},{\"kind\":\"assert_knob\","
+              "\"feature\":\"ble\",\"knob\":\"scan_window_ms\",\"value\":777}]}";
+    HttpResponse bresp = dash_handle_request(br);
+    CHECK(bresp.status == 200);
+    CHECK(bresp.body.find("\"completed\":2") != std::string::npos);
+
+    agent_unpair();
+    CHECK(!agent_input_tap(3, 3).ok);
+    agent_set_expected_token("");
+    agent_set_input_sink(nullptr);
+    agent_set_ui_source(nullptr);
+}
+
 int main() {
     test_log_source();
     test_timeline_filter();
@@ -597,6 +721,7 @@ int main() {
     test_router();
     test_corpus();
     test_tuning();
+    test_agent();
     test_http_wire();
     if (g_fail == 0) printf("dashboard_tests: all passed\n");
     else printf("dashboard_tests: %d FAILURES\n", g_fail);

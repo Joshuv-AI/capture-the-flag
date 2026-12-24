@@ -201,6 +201,7 @@
     </div>
   </div>
 
+  <div id="agent-banner" style="display:none;background:#7f1d2d;color:#fecdd3;font-weight:700;font-size:13px;letter-spacing:.5px;padding:9px 16px;text-align:center;">AGENT CONTROL ACTIVE — a paired agent is driving this device</div>
   <main>
     <div class="trio">
 
@@ -426,6 +427,12 @@ function loadState(){
     c.appendChild(n);
     c.appendChild(document.createTextNode(" records on device · " + s.detections_today + " detections today"));
     odometer(n, s.records_total);
+    var ab = $("agent-banner");
+    if (ab) {
+      ab.style.display = s.agent_control ? "block" : "none";
+      if (s.agent_paused) ab.textContent = "AGENT CONTROL PAUSED — physical input took precedence";
+      else ab.textContent = "AGENT CONTROL ACTIVE — a paired agent is driving this device";
+    }
   });
 }
 
