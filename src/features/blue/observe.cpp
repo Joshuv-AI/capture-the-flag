@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "core/feed_format.h"
 #include "features/scan/ble_scan.h"
 
 namespace {
@@ -226,6 +227,17 @@ void tdongle_state_line(char *buf, std::size_t n, uint32_t detections,
     else
         std::snprintf(buf, n, "T-Dongle: DETECT - %u seen",
                       static_cast<unsigned>(detections));
+}
+
+int tdongle_feed_row(char *buf, std::size_t n, uint32_t detections,
+                     uint32_t ms_since_last_detection,
+                     uint32_t seconds_of_day) {
+    char t[9];
+    feed_format_time12(seconds_of_day % 86400, t);
+    const bool idle = tdongle_idle(ms_since_last_detection);
+    return std::snprintf(buf, n, "T-Dongle S3\n%s - %s - %s", t,
+                         idle ? "IDLE - scanning" : "DETECT",
+                         idle ? "KNOWN" : "ALERT");
 }
 
 int gps_tag_format(char *buf, std::size_t n, bool has_fix,

@@ -107,6 +107,14 @@ constexpr uint32_t kIdleAfterMs = 10000;
 bool tdongle_idle(uint32_t ms_since_last_detection);
 void tdongle_state_line(char *buf, std::size_t n, uint32_t detections,
                         uint32_t ms_since_last_detection);
+// M557 on-feed rendering half (Lane 7, Dec 24, 2026): the same state
+// rendered as a Live Feed row in the governing FT-15 shape
+// ("<name>\n<time12> - <detail> - <BADGE>"), so the T-Dongle status
+// rides the feed instead of only its own variant screen. DETECT maps
+// to the ALERT badge, IDLE to KNOWN. Returns snprintf-style length.
+int tdongle_feed_row(char *buf, std::size_t n, uint32_t detections,
+                     uint32_t ms_since_last_detection,
+                     uint32_t seconds_of_day);
 
 // ---- M59 GPS-tagged logs ----
 // Appends the GPS tag every Blue log line carries: real coordinates
