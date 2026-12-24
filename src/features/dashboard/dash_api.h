@@ -32,6 +32,12 @@
 //   GET  /api/update              update check (verified candidates only)
 //   POST /api/update/apply        apply a verified update (kind in body)
 //   POST /api/verify              verify signed-log integrity
+//   GET  /api/export/bug-report   FA-4 Bug-Report Bundle: one ZIP
+//                                 (manifest.json, redacted logs/,
+//                                 state.json, versions.txt, screenshot
+//                                 slot named missing when unavailable)
+//   POST /api/packs/verdict/apply raw CTFPACK1 verdict pack body
+//   POST /api/packs/verdict/rollback  restore retained previous pack
 //   GET  /api/packs               definition packs + state
 //   POST /api/packs/update        update definition packs
 //   GET  /api/tuning              knob catalog + values read back from
@@ -109,6 +115,14 @@ public:
     // 1B's; the default implementation refuses honestly until the
     // primitive is bound in by device glue.
     virtual ActionResult corpus_export(std::string &out_json) = 0;
+    // FA-4 Bug-Report Bundle (dash_bugreport.h): its own Safe
+    // Export-family action. Default (dash_api.cpp) builds it from the
+    // log source + own set + device state; device glue may override.
+    virtual ActionResult bug_report(std::string &out_zip);
+    // FA-1 verdict pack apply/rollback (dash_packs.h): raw CTFPACK1
+    // bytes in; the global VerdictPackStore is the default target.
+    virtual ActionResult verdict_pack_apply(const std::string &pack_bytes);
+    virtual ActionResult verdict_pack_rollback();
     // Definition packs: name, version, state ("current"/"update").
     struct Pack {
         std::string name;

@@ -8,6 +8,8 @@
 #include "features/dashboard/dash_export.h"
 #include "features/dashboard/dash_agent.h"
 #include "features/dashboard/dash_tuning.h"
+#include "features/dashboard/dash_bugreport.h"
+#include "features/dashboard/dash_packs.h"
 
 namespace ctf {
 namespace dash {
@@ -106,6 +108,42 @@ static long query_long(const HttpRequest &req, const char *k, long dflt) {
     return end == v->c_str() ? dflt : n;
 }
 
+// ---- FA-4 / FA-1 default actions ---------------------------------------
+static void collect_all_fwd(std::vector<LogRecord> &out);
+// Screenshot slot for the bundle rides the agent/dashboard framebuffer
+// path (agent_screenshot); unbound/unpaired = honest missing, named in
+// the manifest by build_bug_report.
+namespace {
+struct AgentShotSource : ScreenshotSource {
+    bool capture_png(std::vector<uint8_t> &out, std::string &why) override {
+        return agent_screenshot(out, why);
+    }
+};
+AgentShotSource g_agent_shot;
+} // namespace
+ActionResult DashActions::bug_report(std::string &out_zip) {
+    bugreport_set_screenshot_source(&g_agent_shot);
+    std::vector<LogRecord> all; collect_all_fwd(all);
+    DashDeviceState st; dash_device_state(st);
+    BugReportState bs; bs.firmware_version = st.firmware_version; bs.board = "board";
+    bs.sd_present = st.sd_present; bs.sd_logging = st.sd_logging; bs.internal_rotating = st.internal_rotating;
+    CrashSource *crash = agent_crash_source(); if (crash) bs.last_reset_reason = crash->reset_reason();
+    for (auto &pk : packs()) bs.pack_versions.push_back({pk.name, pk.version});
+    if (verdict_pack_store().current().loaded)
+        bs.pack_versions.push_back({kVerdictPackId, std::to_string(verdict_pack_store().current().version)});
+    BugReportResult r = build_bug_report(all, own_set(), bs);
+    out_zip = r.zip; return {r.ok, r.note};
+}
+ActionResult DashActions::verdict_pack_apply(const std::string &pack_bytes) {
+    std::string why; auto res = verdict_pack_store().apply(
+        reinterpret_cast<const uint8_t *>(pack_bytes.data()), pack_bytes.size(), why);
+    return {res == VerdictApplyResult::kApplied, why.empty() ? std::string(verdict_apply_result_name(res)) : why};
+}
+ActionResult DashActions::verdict_pack_rollback() {
+    std::string why; bool ok = verdict_pack_store().rollback(why);
+    return {ok, ok ? std::string("rolled back to the retained previous verdict pack") : why};
+}
+
 // ---- default actions (stub-backed, honest) -----------------------------
 
 class DefaultActions : public DashActions {
@@ -148,6 +186,7 @@ public:
     OwnSet own_set() override { return OwnSet{}; }
 };
 
+static void collect_all_fwd(std::vector<LogRecord> &out);
 static DefaultActions g_default_actions;
 static DashActions *g_actions = &g_default_actions;
 
@@ -161,6 +200,7 @@ static void collect_all(std::vector<LogRecord> &out) {
     src.read_newest(0, src.total(), out);
 }
 
+static void collect_all_fwd(std::vector<LogRecord> &out) { collect_all(out); }
 static std::vector<LogRecord> export_records(bool safe) {
     std::vector<LogRecord> all;
     collect_all(all);
@@ -722,8 +762,18 @@ static HttpResponse route_archive(const HttpRequest &req) {
     return r;
 }
 
+static HttpResponse route_bug_report(const HttpRequest &) {
+    std::string zip; ActionResult a = dash_actions().bug_report(zip);
+    if (!a.ok) return error_response(409, a.message.c_str());
+    HttpResponse r; r.content_type = "application/zip"; r.body = zip; return r;
+}
 static HttpResponse route_packs(const HttpRequest &) {
     auto packs = dash_actions().packs();
+    if (verdict_pack_store().current().loaded)
+        packs.push_back({kVerdictPackId, std::to_string(verdict_pack_store().current().version), "current"});
+    if (verdict_pack_store().has_previous())
+        packs.push_back({std::string(kVerdictPackId) + " (previous, rollback target)",
+                         std::to_string(verdict_pack_store().previous().version), "retained"});
     std::string out = "{\"packs\":[";
     for (std::size_t i = 0; i < packs.size(); ++i) {
         if (i) out += ",";
@@ -754,6 +804,11 @@ HttpResponse dash_handle_request(const HttpRequest &req) {
     if (req.method == "GET" && p == "/api/record") return route_record(req);
     if (req.method == "GET" && p == "/api/live") return route_live(req);
     if (req.method == "GET" && p == "/api/export/corpus") return route_corpus(req);
+    if (req.method == "GET" && p == "/api/export/bug-report") return route_bug_report(req);
+    if (req.method == "POST" && p == "/api/packs/verdict/apply")
+        return action_response(dash_actions().verdict_pack_apply(req.body));
+    if (req.method == "POST" && p == "/api/packs/verdict/rollback")
+        return action_response(dash_actions().verdict_pack_rollback());
     if (req.method == "GET" && p == "/api/export") return route_export(req);
     if (req.method == "GET" && p == "/api/manifest") return route_manifest(req);
     if (req.method == "GET" && p == "/api/archive") return route_archive(req);
