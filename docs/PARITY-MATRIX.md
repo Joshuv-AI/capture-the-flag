@@ -1137,6 +1137,17 @@ Hijack Traffic Announcements, M420 Reverse TCP Tunnel. ~~M442 IMSI
 Catcher~~ — **CR-7 flag CLEARED Dec 24, 2026**: Blue pair adopted as
 M625 (Rayhunter detection model); see Part L.
 
+## Part N — Dec 24, 2026 POS detection row (Joshua, voice call 5:22 AM ET)
+
+One row, adopted as named. Joshua's boundary, verbatim in substance:
+"we're not going to do anything with cash registers but I know you can
+detect them — see what we can do about that." **Detection only** — the
+boundary is stated on the row itself so no future lane widens it.
+
+| # | Feature | Source project(s) | License / provenance | Disposition | Menu / screen home | Hardware gate | Status evidence |
+|---|---|---|---|---|---|---|---|
+| M674 | Register / POS Census (cash register & POS terminal detection) | Ours | Original | design-only | Blue → Premises & Doors (Tile, beside M54 Door Census); no design screen yet | none (Wi-Fi LAN + BLE observation) | NEW ROW Dec 24, 2026 (Joshua, 5:22 AM ET). **DETECTION ONLY — HARD BOUNDARY (Joshua): identify and log cash registers / POS terminals present on a network; NO interaction with, connection to, login to, transaction with, printing to, or any other action against a register or terminal, ever — and NO Red pair (no Threshold-Lab analogue), by boundary, not omission.** Signals (feasibility pass in POS-CENSUS.md, Confidence Rule applied — every claim sourced there): vendor OUIs from the IEEE registry via the existing OUI engine (M108/M562/M563) — Verifone (5 MA-L + 3 MA-M China blocks), Ingenico (7 MA-L, exhaustively searched), Epson (`00:00:48` + IEEE-derived list), Toshiba TEC `C8:3A:1B` grounded; receipt-printer service presence (TCP 9100 raw ESC/POS listener, ePOS-over-HTTP) as corroboration only, read from LAN census data (M35) — never a print session. NOT grounded, not claimed: modern NCR blocks (legacy `08:00:0E` only), Toshiba Global Commerce Solutions' specific blocks, any Square/Block OUI (Square hardware not claimed OUI-detectable), POS-specific hostnames/mDNS/BLE patterns. No posture grade (grading would require probing). Census snapshots ride the M54 Tier-2 logging pattern (diffed over time). Vendor set ships as an M57 definition pack built from the IEEE registry — no OUI dataset exists in the repo or the sources pool yet |
+
 ## Totals
 
 **624 features counted** = 117 original rows (M1–M117: 100 audit rows
@@ -1187,6 +1198,8 @@ row is not build-ready until the research program reports its
 coverage plan.
 
 **Dec 24, 2026 — Flipper parity merge: 671 features counted. BOOKKEEPING CORRECTION (G10, Dec 24, 2026): the Sentry lane's M672/M673 rows (BLE pairing-attempt detector; live door-sensor trigger alerts — both BUILT on `lane/sentry-layer`) bring the matrix total to **673 rows**; their full row text lands with the Sentry lane's merge, and the total of record is 673 from this correction onward.**
+
+**Dec 24, 2026 (5:22 AM ET) — POS detection row: 674 features counted.** Part N adds **1 row (M674, Register / POS Census — DETECTION ONLY, Joshua's boundary on the row itself)** on `lane/pos-detection-spec`: 673 + 1 = **674 total**. M674 counts under design-only in the bucket table below (recorded here as a delta, per this section's practice, rather than silently re-totalled).
 Part M adds **37 rows (M635–M671)**: the non-game Flipper Zero
 parity proposals F1–F36 and F49, merged from the parity study in
 `DEVICE-INSPIRATION-NOTES.md` under Joshua's Flipper parity
