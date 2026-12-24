@@ -2596,3 +2596,88 @@ Consolidation of the three areas Joshua locked in on Dec 24, 2026, extending the
 | KE2 Therm | DOCS-ONLY-FLAGGED (protocols standard; no map, no code) | NO |
 
 **Lane that can start now:** a fridge coding lane on M676's three buildable channels and M678's three Modbus families + M679's two grounded fingerprints, all without further decisions. The docs-only-flagged items are named here so they are never silently built.
+
+---
+
+# Thermostat + Garage — code-prep brief (M680 census / M681 control / M682 garage control, Dec 24, 2026)
+
+**Joshua's rule applied (Dec 24, 2026, fridge-rule form, carried to these two areas by the lane order): "some of it might just be detection only and that's fine — where we can get control we do it."** This is the code-prep fold-in for the two Home thing-tiles that had no dedicated row. **Matrix rows: M680 (thermostat census) + M681 (thermostat control) + M682 (garage door control).** Numbering: M674–M679 taken (verified against base `lane/nav-home-category` @ 120624b, all sibling branches/worktrees, and BUILD-LOG-2026-12-24.md); M680–M682 are the next free numbers. Total of record becomes 682 when all Wave 2 rows land.
+
+**Existing coverage, checked first (the lane's first job):**
+- **Thermostat: NONE.** No thermostat row existed in the matrix. BACnet appeared only as docs-only material inside the M678/M679 brief (Heatcraft intelliGen, KE2 Therm). The Thermostat thing-tile (NAVIGATION-MODEL.md Home section) was explicitly "a destination awaiting its row." M680/M681 are that row pair.
+- **Garage: detection EXISTS, control did not.** M54 Door Census already censuses garage openers (DOOR-CENSUS.md class table: Chamberlain/MyQ, sub-GHz fob systems, Wi-Fi + 315/390 MHz CC1101), DOOR-SIGNATURES.md already grades the garage class (MyQ/Aladdin Wi-Fi hub pattern; Security+ rolling vs legacy DIP static — "the single most valuable verdict in this class"), and M105/M49/M55/M56/M93 machinery surrounds it. **No garage census row is duplicated.** M682 is control-only; the Blue Garage tile stays the M54 home-context view.
+
+**Sources pulled into the pool (`~/workspace/esp32-firmware-project/sources/`, outside git), Dec 24, 2026.** HEADs and file counts recorded at clone time; clones are read as plain text only (no build/execute inside the clones).
+
+| Pool dir | Repo | HEAD | Files | License | Status |
+|---|---|---|---|---|---|
+| `venstar_colortouch` | https://github.com/hpeyerl/venstar_colortouch | `e5817c6` | 43 | MIT | **BUILDABLE** (M680 fingerprint + M681 Channel 1) |
+| `aiohomekit` | https://github.com/Jc2k/aiohomekit | `eee152f` | 167 | Apache-2.0 | **BUILDABLE** (M680 HomeKit model + M681 Channel 2) |
+| `ecobee-local` | https://github.com/addition-official/ecobee-local | `e9daf65` | 55 | MIT | **BUILDABLE** (M681 Channel 2 application proof — Ecobee over HAP) |
+| `bacnet-stack` | https://github.com/bacnet-stack/bacnet-stack | `ac7d0d1` | 1927 | GPL-2.0-or-later WITH GCC-exception-2.0 (per-file SPDX; no top-level LICENSE file in the clone) | **BUILDABLE** (M680 class 4 + M681 Channel 4, commercial/building) |
+| `zigpy` | (already pooled before this lane) | — | — | GPL-3.0 | **BUILDABLE** (M680 class 3 + M681 Channel 3 — ZCL Thermostat cluster 0x0201 verified in the existing clone, `zigpy/zcl/clusters/hvac.py`) |
+| `esphome-ratgdo` | https://github.com/ratgdo/esphome-ratgdo | `615fc44` | 381 | GPL-2.0 | **BUILDABLE** (M682 Channels 1–2) |
+| `mqtt-ratgdo` | https://github.com/ratgdo/mqtt-ratgdo | `5231b3b` | 50 | GPL-2.0 | **BUILDABLE** (M682 Channel 2 corroboration — rolling/static code) |
+| `OpenGarage-Firmware` | https://github.com/OpenGarage/OpenGarage-Firmware | `de0f3f6` | 398 | GPL-3.0 | **BUILDABLE** (M682 Channel 3) |
+
+**Attempted and NOT pooled (named, not claimed):** a Radio Thermostat (CT50-class) Python client was attempted at a guessed repository URL in this pass — the repository does not exist (clone failed), and no other verified code-level source for that class was pooled. Radio Thermostat local HTTP is therefore **not claimed** on M680/M681 until a real source is pooled and code-read.
+
+## M680 — Thermostat Census (DETECTION ONLY)
+
+Census-family row in the M31/M54/M675 format. Per-class grounding (all code-read in the pooled clones):
+1. **HomeKit thermostats** — HAP accessory on the LAN (mDNS `_hap._tcp`); Thermostat service UUID `0000004A-0000-1000-8000-0026BB765291` and its required characteristic set, as modelled in `aiohomekit/aiohomekit/model/services/data.py` (THERMOSTAT entry) + `model/characteristics/data.py`. Unpaired census = presence + service model only.
+2. **Venstar ColorTouch** — the local API surface itself is the fingerprint: `venstar_colortouch` code calls `/query/info` (model/firmware) and `/query/sensors`.
+3. **Zigbee thermostats** — ZCL Thermostat cluster **0x0201** tell (`zigpy` hvac.py `class Thermostat`, cluster_id 0x0201), rides M74/M527 machinery.
+4. **Commercial/building BACnet** — Who-Is + ReadProperty Device object via `bacnet-stack` apps (`whois`, `readprop`, `epics`); "thermostat" claimed only where the device's own object list/type says so. BACnet/IP = LAN; MS/TP = RS-485 adapter-gated.
+Records join the M54/M55 census-diff logging pattern. Home vs commercial/building are **sections of the one Thermostat screen** (Home model).
+
+## M681 — Thermostat Control (own thermostats, local first)
+
+- **Channel 1 — Venstar ColorTouch local REST (BUILDABLE).** Evidence: code-read. `venstarcolortouch.py`: `set_control()` POSTs `/control`; `set_setpoints(heattemp, cooltemp)`, `set_mode(mode)` (the code's own rule: a mode write must also carry heattemp+cooltemp), `set_fan(fan)`; reads via `/query/info`, `/query/sensors`. Posture named: the device local API is unauthenticated plaintext HTTP by default (optional PIN/digest where configured).
+- **Channel 2 — HomeKit HAP (BUILDABLE) — Ecobee-class + all HAP thermostats.** `aiohomekit` is the controller library (pairing; get/put on the Thermostat service characteristics); `ecobee-local` proves the application against Ecobee3 lite + Smart Premium: pair once (code on the thermostat), then temperature/mode/fan/hold + published comfort characteristics. Limits carried from that code: single-controller pairing (pairing here unpairs Apple Home), no scheduling over HAP except vendor-published characteristics, Smart Premium air quality NOT published over HAP (not claimed).
+- **Channel 3 — Zigbee ZCL Thermostat 0x0201 (BUILDABLE, adapter-gated).** `zigpy` attribute access flags are the evidence: occupied_cooling 0x0011 / occupied_heating 0x0012 `rws`, unoccupied 0x0013/0x0014 `rw`, limits 0x0015–0x0018 `rw`, system_mode 0x001C `rws`. Own Zigbee network/key only (M677 rule).
+- **Channel 4 — BACnet, commercial/building (BUILDABLE, own systems only).** `bacnet-stack` C stack + `apps/writeprop`/`readprop`/`whois`. No abstract object map is claimed: the writable object/property is read from the live device first (M678 data-table discipline); a property not read is not offered.
+- **Cross-channel:** bounds read from the device, never hard-coded; every write verified by read-back; own devices only.
+- **REFERENCE-ONLY:** Nest SDM API, Ecobee vendor cloud API, Honeywell/Resideo Lyric cloud API — no cloud path ships. **DOCS-ONLY-FLAGGED:** Heatcraft intelliGen, KE2 Therm (unchanged from M678/M679). **NOT POOLED:** Radio Thermostat local HTTP (above).
+
+## M682 — Garage Door Control (own opener, local first; detection = M54)
+
+- **Channel 1 — ratgdo Security+ 2.0 (BUILDABLE, wired opener adapter-gated).** Evidence: code-read. `esphome-ratgdo/components/ratgdo`: `Secplus2Door` protocol implementation (door_control / door_encoder / door_protocol headers), state+position from the signal wire, obstruction, light, lockout, motion where the wall panel provides it. The adapter wires to the opener's own wall-control terminals; CTF's surface is the local control surface that code defines — never the MyQ cloud.
+- **Channel 2 — ratgdo Security+ 1.0 + dry contact (BUILDABLE, adapter-gated).** Same component: `Secplus1Door`, `DryContactDoor` (`dry_contact.cpp`; reed/limit-switch state). Corroborated by `mqtt-ratgdo` (`src/rolling_code.cpp`, `src/static_code.cpp`). **Security+ 3.0 NOT claimed — upstream states unsupported, no pooled code implements it.**
+- **Channel 3 — OpenGarage controller (BUILDABLE, LAN).** `OpenGarage-Firmware`: door/vehicle state from ultrasonic distance (`OpenGarage.cpp read_distance()`, `main.cpp` door-status histogram logic), local web/JSON surface + relay actuation. The vendor-cloud path in that firmware's ecosystem is not used.
+- **Cross-channel:** state read from the channel's own source; a command shows done only on the resulting state change; obstruction (where exposed) is surfaced and blocks an "applied" claim for close; own opener / own premises only. **No sub-GHz opener transmission is added** — RF stays on M105/M56 under existing scopes.
+- **REFERENCE-ONLY:** MyQ cloud API, Genie Aladdin Connect cloud — no cloud path ships (their *detection* remains M54). **NOT CLAIMED:** Nexx / Tailwind / Meross-class controllers — no verified code-level local source pooled this pass.
+
+## Docs-only / reference-only — named, NOT buildable (Confidence Rule)
+
+| Item | Disposition | Code-ready? |
+|---|---|---|
+| Heatcraft intelliGen (BACnet/Modbus maps published, zero code) | DOCS-ONLY-FLAGGED (carried from M678/M679) | NO |
+| KE2 Therm (no published map, no code) | DOCS-ONLY-FLAGGED (carried from M678/M679) | NO |
+| Google Nest — SDM API | REFERENCE-ONLY (vendor cloud; no local API in open code) | NO — no cloud path ships |
+| Ecobee vendor cloud API / Honeywell Lyric cloud API | REFERENCE-ONLY (cloud-only) | NO — local HAP channel is the buildable path |
+| Radio Thermostat / CT50-class local HTTP | NOT POOLED this pass (attempted clone: repository does not exist) | NO — until a code-level source is pooled + verified |
+| Chamberlain MyQ cloud / Genie Aladdin Connect cloud | REFERENCE-ONLY | NO — detection stays M54 |
+| Nexx / Tailwind / Meross-class garage controllers | NOT CLAIMED (no verified local code pooled) | NO |
+| Security+ 3.0 openers | NOT CLAIMED (upstream: unsupported; no pooled code) | NO |
+
+## Thermostat + Garage — code-ready checklist (this fold-in)
+
+Per item: disposition and whether a coding lane can start **without further decisions**. A code lane starts on this output immediately.
+
+| Item | Disposition | Code-ready? |
+|---|---|---|
+| M680 HomeKit thermostat census (aiohomekit model, Apache-2.0, in pool) | DETECTION-ONLY | **YES** |
+| M680 Venstar fingerprint via local API surface (venstar_colortouch, MIT, in pool) | DETECTION-ONLY | **YES** |
+| M680 Zigbee thermostat via ZCL 0x0201 tell (zigpy, in pool; adapter-gated) | DETECTION-ONLY | **YES** |
+| M680 BACnet/IP Who-Is census (bacnet-stack, in pool); MS/TP adapter-gated | DETECTION-ONLY | **YES** (IP) / adapter-gated (MS/TP) |
+| M681 Venstar local REST control (setpoints/mode/fan) | **CONTROL** (own thermostat, LAN) | **YES** |
+| M681 HomeKit HAP control incl. Ecobee (aiohomekit + ecobee-local, in pool; one-time pairing with on-device code) | **CONTROL** (own thermostat, LAN) | **YES** |
+| M681 Zigbee ZCL thermostat writes (own network/key; adapter-gated) | **CONTROL** | **YES** |
+| M681 BACnet WriteProperty (target read live from device first; IP = LAN, MS/TP adapter-gated) | **CONTROL** (own building systems) | **YES** |
+| M682 ratgdo Security+ 2.0 control + state (wired opener adapter) | **CONTROL** (own opener) | **YES** — adapter-gated |
+| M682 ratgdo Security+ 1.0 + dry-contact control + state | **CONTROL** (own opener) | **YES** — adapter-gated |
+| M682 OpenGarage local control + state (own controller, LAN) | **CONTROL** | **YES** |
+| All docs-only / reference-only / not-claimed items in the table above | — | NO — named so they are never silently built |
+
+**Lane that can start now:** a thermostat/garage coding lane on M680's four grounded census classes, M681's four control channels, and M682's three control channels, with M54 as the existing garage detection layer. No further decision needed for the YES items. **CODE-READY: YES for both areas** (thermostat M680/M681, garage M682), per the dispositions above.
