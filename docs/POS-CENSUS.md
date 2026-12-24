@@ -69,7 +69,7 @@ the TM-T82 driver comparison, matthewswong.com). As with 9100: presence
 observed in LAN census data corroborates an Epson POS printer; the
 census sends it nothing.
 
-### Signal 4 — Hostnames / DHCP / mDNS / BLE presence. NOT GROUNDED for POS specifically.
+### Signal 4 — Hostnames / DHCP / mDNS / BLE presence. NOT GROUNDED for POS specifically (Square BLE name pattern excepted — Signal 5 below).
 
 See below. The census record format carries fields for these (the Door
 Census record shape already does — `docs/DOOR-SIGNATURES.md` keys on
@@ -78,7 +78,123 @@ hostname pattern, mDNS service type, or BLE advertisement/company-ID
 for any register or terminal vendor was grounded at code/data level in
 this pass, so none is claimed. These fields ship empty until a build
 lane grounds them from captures or vendor documentation that meets the
-Confidence Rule.
+Confidence Rule. **Exception added by the Square refinement below:**
+the Square Reader's advertised BLE local name is grounded (Signal 5);
+that grounds one vendor's BLE name pattern, not the class.
+
+## Square refinement (Joshua, Dec 24, 2026, 5:34–5:35 AM ET — locked in 5:35 AM)
+
+Joshua's refinement, worked out on the call: Square has no vendor
+network identity of its own when the POS is the Square app on a regular
+tablet — the tablet carries its maker's OUI, and nothing about its MAC
+says "register." Square's tells are instead **(a)** its Bluetooth card
+reader advertising nearby, and **(b)** the tablet/register talking to
+Square's servers. Joshua confirmed he wants detection to be able to
+see/tell both. Grounding pass for the two tells:
+
+### Signal 5 — Square Reader BLE advertisement (tell a). Name pattern GROUNDED; service UUID / manufacturer data NOT GROUNDED.
+
+The Square Reader (contactless + chip, 1st and 2nd generation) is a
+BLE peripheral that advertises a local name of the form
+**`Square Reader NNNN`** — "Square Reader" plus the last four digits
+of the reader's serial. Grounded at code/data level by two
+independent sources:
+
+- **Fieldwatch** (open-source BLE/Wi-Fi fingerprint catalog, MIT;
+  github.com/OffGridPete/Fieldwatch), CHANGELOG Catalog 128:
+  "Square matches Square Reader plus a space and four digits" — the
+  catalog's Square signature is exactly this advertised-name pattern.
+- **Square's own developer forum** (developer.squareup.com, Android
+  Mobile Payments SDK 2.7.0 pairing report): the Android pairing
+  notification for the reader reads "Square Reader 1182", the 1182
+  being the reader's serial ending — Square's own stack surfacing the
+  same advertised name.
+
+The census matches this name pattern in BLE advertisements the
+platform already hears (passive scan only — it never connects to,
+bonds with, or reads GATT from a reader; connection is interaction
+and the boundary forbids it). **Not grounded, named not claimed:**
+no Square Reader service UUID, manufacturer-data/company-ID payload,
+or advertisement byte layout was found in the sources pool or in
+public code-level material in this pass, so none is asserted — the
+name pattern is the whole of this signal until a build lane grounds
+more from a bench capture of a real reader.
+
+### Signal 6 — Square-server destinations on the LAN (tell b). GROUNDED (endpoints, from Square's own documentation); presence inference only.
+
+A Square POS device — dedicated hardware or the app on a tablet —
+must reach Square's servers to work, and Square publishes exactly
+what it must reach. Square's official "Set up network requirements
+for Square hardware" page (squareup.com/help, article 8348) states
+Square devices require allowlisting **all subdomains of
+`squareup.com`, `issquareup.com`, `squareup1.com`, `squareup2.com`,
+`squarecdn.com`, `cash.me`, `cash.app`, `sqaddons.com`,
+`health.afterpay.com`**, and that **all traffic to Square servers is
+HTTPS on port 443** with TLS certificate pinning. Square staff's
+community answer adds the Register app's specific endpoints:
+`squareup.com:443` and `api.squareup.com:443`. The same page also
+publishes Square server IP ranges (US `74.122.184.0/21`, APAC
+`103.31.216.0/22`, Europe `185.57.56.0/22`).
+
+What the census can passively observe of this, on a LAN the device is
+legitimately on, using machinery the platform already carries:
+
+- **DNS queries** for `*.squareup.com` / `api.squareup.com` etc. from
+  a LAN host — visible where the platform sees the LAN's DNS traffic
+  (the M35 Pocket Shodan LAN census host list is the join key: the
+  querying host's MAC/IP).
+- **TLS SNI** in the ClientHello of the host's outbound 443 flows —
+  the M370 TLS SNI capture machinery (GhostESP-derived, W5500
+  Ethernet) already extracts SNI from observed traffic; SNI names the
+  destination domain before encryption starts.
+- **Destination IPs** in Square's published ranges, from the M35 host
+  list / flow observation — weakest of the three (shared AWS/GCP
+  hosting blurs IP-only attribution; the published ranges are
+  Square's own, so a hit is corroboration, not proof).
+
+**Limits, stated plainly:** the traffic is encrypted and
+certificate-pinned — observation yields **destinations and metadata
+only, never content**. This signal is **presence inference**: a host
+resolving and connecting to Square's endpoints is *probably* running
+Square POS (a browser visiting squareup.com, or another Square
+product on the same host, can produce the same destinations), and a
+Square device on a different network segment, behind encrypted DNS
+(DoH/DoT to an outside resolver), or simply idle produces no signal
+at all. The census records it as inference beside the host's census
+record — never as a register verdict on its own, and it never
+intercepts, proxies, or touches the traffic: observation of traffic
+already visible on a network the device is legitimately on, nothing
+sent.
+
+### Signal 7 — Square OUI for dedicated Square hardware. GROUNDED (correction to the first pass).
+
+Square's network-requirements page (same article 8348) states:
+**"Square's MAC OUI: `44:59:25`"** — "this prefix is owned by Square
+and should not be used by any other device vendors" — plus three
+older partial prefixes for older hardware (`2C:D1:41:D`,
+`8C:47:6E:5`, `1C:59:74:6`; 28-bit-style partials, resolve the full
+boundary before attributing, same caution as the Verifone MA-M
+blocks). This applies to **dedicated Square hardware** (Terminal,
+Register, Handheld, Kiosk) and makes those devices OUI-detectable
+via Signal 1 like any other vendor — the first pass's "Square
+hardware not claimed OUI-detectable" is withdrawn. It does **not**
+apply to the Square app on a third-party tablet/phone, which keeps
+its maker's OUI; Signals 5–6 are the tells for that (much more
+common) case.
+
+### Confidence note for Square as a whole
+
+Square coverage is **inference, weaker than an OUI hit**. A Verifone
+OUI match names the device's maker from its factory MAC; the Square
+tells name a *peripheral's advertised name* (Signal 5 — strong for
+"a Square Reader is nearby," silent on which host it serves) and a
+*host's destinations* (Signal 6 — probabilistic, absence proves
+nothing). Only Signal 7 (dedicated hardware) reaches OUI-grade
+confidence. Census records must carry which Square signal fired and
+this confidence distinction with them; a Square record is reported
+as "Square indicated (BLE reader / Square-server traffic / Square
+OUI)," never flattened into the same certainty as an OUI-identified
+terminal.
 
 ### Not grounded in this pass (named, not hidden)
 
@@ -87,15 +203,16 @@ Confidence Rule.
 - **Toshiba Global Commerce Solutions:** the registrant exists as a
   separate IEEE entry (named on networklookup's Toshiba page), but its
   specific blocks were not retrieved in this pass — not asserted.
-- **Square / Block:** no Square/Block OUI grounded. Block's own 10-K
-  describes Square Register/Terminal as dedicated Android-class
-  hardware; any MAC on one would carry the silicon/module maker's OUI,
-  not a Block block, so OUI detection of Square hardware is **not
-  claimed feasible** on this pass's evidence. (Square's supported
+- **Square / Block:** CORRECTED by the Square refinement below
+  (Dec 24, 2026, 5:34–5:35 AM ET): this pass missed a Square OUI —
+  Square's own network-requirements documentation states one
+  (`44:59:25`, dedicated Square hardware only). Tablet-based Square
+  POS still has no Square OUI (see Signal 7 note). (Square's supported
   receipt printers — Epson TM-T88 / Star TSP100 class, per IMD's
   ESC/POS write-up — remain detectable as printers via Signals 1–3.)
 - **POS-specific hostnames, mDNS service types, BLE advertisements**
-  for registers/terminals: ungrounded (Signal 4).
+  for registers/terminals: ungrounded (Signal 4) — except the Square
+  Reader BLE name pattern, grounded by the refinement (Signal 5).
 - **Sources pool:** the in-pool `sources/` tree contains **no** nmap
   checkout and **no** OUI registry file (grep pass, Dec 24, 2026) —
   the POS vendor pack must be built from the IEEE registry at pack
