@@ -118,6 +118,8 @@ g++ -O1 -g -std=gnu++17 -Wall -Wextra -Wno-unused-parameter \
     "$REPO/src/features/blue/spectrum.cpp" \
     "$REPO/src/features/blue/sweeps.cpp" \
     "$REPO/src/features/blue/wardrive.cpp" \
+    "$REPO/src/features/home/home_nav.cpp" \
+    "$REPO/src/features/home/home_module.cpp" \
     "$REPO/src/features/scan/fingerprints.cpp" \
     "$REPO/src/features/scan/subghz_bands.cpp" \
     "$REPO/src/features/scan/scan_module.cpp" \

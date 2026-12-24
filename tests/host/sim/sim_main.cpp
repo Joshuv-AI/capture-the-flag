@@ -440,8 +440,8 @@ void phase_a() {
     lv_obj_t *live_tile = find_clickable(act, "Live Feed");
     check(live_tile != nullptr, "A05 blue Live Feed tile exists");
     lv_obj_t *grid = live_tile ? lv_obj_get_parent(live_tile) : nullptr;
-    check(grid != nullptr && lv_obj_get_child_cnt(grid) == 21,
-          "A06 blue grid has 21 tiles");
+    check(grid != nullptr && lv_obj_get_child_cnt(grid) == 23,
+          "A06 blue grid has 23 tiles (22 on this base incl. part-l Cellular Scan, stale 21 expectation corrected + Home category, lane/home-nav-code)");
 
     // Lane 2 landed its Blue module and Lane 5 removed the 11 planned
     // core tiles (same names/orders): every Blue tile is now a working
@@ -672,8 +672,8 @@ void phase_a() {
     lv_obj_t *atm_tile = find_clickable(act, "ATM Wall");
     check(atm_tile != nullptr, "A20 red ATM Wall tile exists");
     lv_obj_t *rgrid = atm_tile ? lv_obj_get_parent(atm_tile) : nullptr;
-    check(rgrid != nullptr && lv_obj_get_child_cnt(rgrid) == 19,
-          "A21 red grid has 19 tiles (13 prior + 6 Red BLE lane)");
+    check(rgrid != nullptr && lv_obj_get_child_cnt(rgrid) == 24,
+          "A21 red grid has 24 tiles (23 on this base incl. part-l/part-m tiles, stale 19 expectation corrected + Home category, lane/home-nav-code)");
 
     // Re-pointed Red tiles (wave-final debt #6, Dec 23, 2026): the
     // Overwatch (M29) and Replay Lab (M52) screens always existed —
@@ -1648,6 +1648,61 @@ void phase_a() {
         check(lv_scr_act() == feature_screen("home"), "B53 red back returns home");
     }
     // === END LANE REDBLE ===
+
+    // ---- Home category (lane/home-nav-code, Dec 24, 2026) ----
+    // Registry walk: home -> team (1) -> Home (2) -> thing (3) for
+    // all 8 things on both sides; Back unwinds thing -> Home -> team.
+    {
+        lv_scr_load(feature_screen("home")); pump(60);
+        const char *things[8] = {"Fridge","Thermostat","Lights","Garage","Locks & Doors","Cameras","Remotes","Registers"};
+        bool blue_home_ok = tap_labelled(lv_scr_act(), "BLUE TEAM") &&
+                            tap_labelled(lv_scr_act(), "Home") &&
+                            lv_scr_act() == feature_screen("home_blue");
+        check(blue_home_ok, "H01 Blue -> Home category loads in 2 taps");
+        bool walk_ok = true;
+        for (const char *tn : things) {
+            if (!tap_labelled(lv_scr_act(), tn)) { walk_ok = false; break; }
+            lv_obj_t *thing_scr = lv_scr_act();
+            if (thing_scr == feature_screen("home_blue") || thing_scr == feature_screen("blue")) { walk_ok = false; break; }
+            if (!tap_labelled(lv_scr_act(), "Back") || lv_scr_act() != feature_screen("home_blue")) { walk_ok = false; break; }
+        }
+        check(walk_ok, "H02 all 8 Blue Home things reachable at tap 3 + Back to Home");
+        check(subtree_has_label(feature_screen("home_blue_locks_doors"), "M54 Door Census", true),
+              "H03 Blue Locks & Doors carries M54/M55/M56");
+        check(subtree_has_label(feature_screen("home_blue_fridge"), "M679", true),
+              "H04 Blue Fridge carries M679 commercial section");
+        check(subtree_has_label(feature_screen("home_blue_registers"), "M674", true),
+              "H05 Blue Registers carries M674");
+        check(subtree_has_label(feature_screen("home_blue_lights"), "M675", true),
+              "H06 Blue Lights carries M675");
+        check(tap_labelled(lv_scr_act(), "Back") && lv_scr_act() == feature_screen("blue"),
+              "H07 Blue Home Back returns to Blue grid");
+        check(tap_labelled(lv_scr_act(), "Back"), "H08 blue Back tappable");
+        bool red_home_ok = tap_labelled(lv_scr_act(), "RED TEAM") &&
+                           tap_labelled(lv_scr_act(), "Home") &&
+                           lv_scr_act() == feature_screen("home_red");
+        check(red_home_ok, "H09 Red -> Home category loads in 2 taps");
+        bool rwalk_ok = true;
+        for (const char *tn : things) {
+            if (!tap_labelled(lv_scr_act(), tn)) { rwalk_ok = false; break; }
+            if (lv_scr_act() == feature_screen("home_red") || lv_scr_act() == feature_screen("red")) { rwalk_ok = false; break; }
+            if (!tap_labelled(lv_scr_act(), "Back") || lv_scr_act() != feature_screen("home_red")) { rwalk_ok = false; break; }
+        }
+        check(rwalk_ok, "H10 all 8 Red Home things reachable at tap 3 + Back to Home");
+        check(subtree_has_label(feature_screen("home_red_fridge"), "M678", true),
+              "H11 Red Fridge carries M676 + M678 commercial section");
+        check(subtree_has_label(feature_screen("home_red_lights"), "M677", true),
+              "H12 Red Lights carries M677");
+        check(tap_labelled(lv_scr_act(), "Back") && lv_scr_act() == feature_screen("red"),
+              "H13 Red Home Back returns to Red grid");
+        // Search screen carries the Home rows (name entries load the
+        // thing screens via the registry search path).
+        lv_scr_load(feature_screen("search")); pump(60);
+        check(tap_labelled(lv_scr_act(), "Blue > Home > Lights (M675"),
+              "H14 search result for M675 tappable");
+        check(lv_scr_act() == feature_screen("home_blue_lights"),
+              "H15 search M675 lands on Blue Home Lights");
+    }
 
     std::printf("PHASE A: %d checks, %d failures\n", g_checks, g_fails);
     // Per-screen visitation table for the Phase-A walk (debt #8).
