@@ -72,7 +72,7 @@ Doors are the physical-security perimeter, and smart doors announce themselves c
 - **FTM as a standalone feature** — only ranges cooperating responders, unsupported on classic ESP32; demoted to an internal mesh technique (see #12), never a marketed feature.
 - **CSI vitals / pose (heart rate, breathing, keypoints)** — host-computer-grade claims; on-device it's experimental. We ship presence/motion and stay believable.
 - **On-device ML device-classification as a committed feature** — genuinely unclaimed territory, but the labeled RF training data doesn't exist yet; promising it now would be a made-up stat with extra steps. → moved to the R&D track below, fed later by the definition-update community (#10).
-- **SatDump / SDR dreams, radar, Busy Bar companion hardware** — different physics, different products. Already recorded; stays out.
+- **SatDump / SDR dreams, radar, Busy Bar companion hardware** — different physics, different products. Already recorded; stays out. **REVERSED IN PART Dec 24, 2026 (Joshua, voice call): the radar / companion-hardware cut is LIFTED — "Fuck that. That's not cut anymore. We want all that type of stuff." Radar and companion hardware are in scope (matrix M79 re-scoped as adopted; LiDAR row M628); per the Adapter Assumed Rule (SPEC-LOCKED.md, Dec 24, 2026) companion hardware is an add-on case. True wideband SDR on the bare ESP32 remains a physics fact, not a cut — it enters via companion hardware like everything else in this class.**
 
 ## PARKED — not cut, not committed; one decision unblocks each
 - **ESP32-C5 / 5 GHz + Thread/Zigbee detection** — real and valuable (first dual-band chip; nobody classifies Thread/Zigbee devices in UI), but it lives or dies with the board list. Unblocks when we pick the ~10 boards.

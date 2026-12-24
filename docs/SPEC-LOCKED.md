@@ -10,6 +10,29 @@ Blue Team and Red Team are equals. **Every NEW feature added from this point for
 ## Adapter-First Rule (Joshua, Dec 23, 2026 — standing)
 Never scope a feature to the bare board alone; users plug in adapters. Every feature is specced with its adapter expansions in the same pass (matrix: `docs/ADAPTERS.md` in the repo). LoRa (SX1276/1262) = neighborhood-scale mesh, Meshtastic compatibility, off-grid Sentry relay. Zigbee/Thread (802.15.4, native on ESP32-C6/H2) = smart-home census + network mapping + a runnable home for Minino. First application: FPV Watch built as-if the $12 RX5808 module is fitted.
 
+## Adapter Assumed Rule (Joshua, Dec 24, 2026 — standing)
+Adapters and add-on components for the ESP boards are **assumed acceptable**. The design must fit any and all cases and be ready for any user. If a feature needs an extra component under ~$20 (a module, dongle, adapter board, sensor), assume the user will get it — a hardware add-on need is **never** a blocker, a cut reason, or a limitation in any brief, matrix note, or fit assessment. Where an add-on is needed, the brief simply names the component and its approximate price as part of the build ("needs X add-on (~$Y)"). No limitation thinking on hardware fit anywhere in this project. This extends the Adapter-First Rule: adapters are not just specced alongside features, their purchase is assumed.
+
+**Amendment (Joshua, Dec 24, 2026, 2:52 AM ET): there is NO price limit on adapters/add-ons.** The ~$20 figure in the original rule was an assumption of cheapness, never a cap — add-ons cost what they cost. A component priced above ~$20 is recorded by its price in the brief like any other; it is never flagged as above-band, never treated as a blocker, and never a reason to cut or defer a feature.
+
+## Adapter Detection & Gray-Out Rule (Joshua, Dec 24, 2026, 3:29 AM ET — standing, platform-wide)
+Applies to **every feature and every user of the device**. Wherever a capability depends on an adapter or sensor:
+1. **Auto-detect:** the device senses whether the adapter/sensor a capability needs is actually attached, and gates on that sensed state.
+2. **Gray out, never hide:** any part of a feature that needs a missing adapter stays visible in place, shown **grayed out**, at **sub-feature granularity** — parts of a feature gray individually while the rest of the feature stays live. Nothing disappears for lack of hardware.
+3. **General labels only:** a grayed part carries a plain label naming the **type** of thing needed in general words — "needs a sub-GHz sensor", "needs this type of detector" — **never** a specific model, part number, or brand. (Specific part names live in build docs and briefs under Adapter-First speccing, not on the device screen.)
+4. **Baseline keeps working:** whatever the feature can do without the adapter works normally; only the adapter-dependent parts gray out.
+
+This rule extends the Weight Rule's "hardware-gated shown not hidden" element from mere visibility into a full interaction rule: detection + gray-out + general labeling. **Worked example:** KARR (M93) — BLE verdicts work on the base device; the sub-GHz channel shows grayed with a "needs a sub-GHz sensor" label until the CC1101 adapter is attached, then goes live.
+
+## Clean-Room Build Rule (Joshua, Dec 24, 2026, 2:52 AM ET — REVISES the old "proprietary = inspiration only" rule)
+Joshua's order: for any source whose code is visible or available but sits under proprietary or commercial-restricted terms so it can't be used as open source, **still go through it, analyze it, and reverse-engineer it so CTF gets a proper build of that capability.** The old rule (proprietary = inspiration only, never code/design) is superseded by this one wherever the two conflict.
+
+How it works — the analysis is **behavioral and functional only**: what the feature does end-to-end, its inputs and outputs, the protocols and data formats it speaks, its observable behavior, and its public documentation and interfaces. The deliverable of that analysis is an **original functional spec**, and CTF's build is written from that spec — our own code, our own design. **Never copied into this project or its documents:** proprietary source code (no verbatim excerpts from restricted sources in any brief or file), assets, UI text, or design files. Clean-room means the build is ours; the behavior is the reference. First applications: the Pineapple Pager capabilities with no open implementation (clean-room briefs in `ADOPTION-BRIEFS-2026-12-24.md`, Dec 24 clean-room section) and the OpenStick node (CTF's own equivalent node behavior, no OpenStick images or code).
+
+**Amendment — the Confidence Rule (Joshua, Dec 24, 2026, 3:08 AM ET):** clean-room reproduction requires **code-level source material** — visible source read at implementation level, or open code that can be pulled and analyzed. A **docs-only basis is NOT enough confidence to reproduce a feature**: if there is no source-code-level material to pull and analyze — no visible code, nothing code-like to work from — the item is **cut from reproduction**, with the reason recorded on its matrix row. Joshua's words: "we're not here to make too much original shit." The project's spine is adopt-don't-invent; a brief written from documentation alone is invention wearing a spec's clothes. **First application: CR-5 / M629 (Pager payload scripting system) is CUT** — docs-only basis, no source exists to read. Judgment calls recorded with the rule: **CR-1 / M630 SURVIVES** (hardware integration on Espressif silicon via Espressif's own open ESP-IDF SDK code plus open Linux mac80211 drivers; the Espressif datasheet supplies a hardware fact, not behavior to reproduce — reasoning in brief CR-1); **CR-6 SURVIVES AS A SUBSTITUTION NOTE, not a build brief** (it reproduces nothing — it records where each Linux-base capability lives instead: CTF's own shell/module system and the code-grounded M626 node). Code-read briefs CR-2, CR-3, CR-4, CR-7 and open-source CR-8 are unaffected. Borderline docs-only items found in the sweep are flagged for Joshua, not silently cut or kept (list in the Dec 24, 2026 Confidence Rule pass over `PARITY-MATRIX.md` / `ADOPTION-BRIEFS-2026-12-24.md`).
+
+**Borderline decisions (Joshua, Dec 24, 2026, 3:20 AM ET, voice call):** the four docs-only borderline groups flagged by the Confidence Rule sweep are **ALL KEPT, none cut** — M94 VALHALLA posture gate (effort rating 9/10), M622–M624 Wardriver rev3 rows (8/10), the M107 Flocku offline-database upgrade element (+ M141 consumption side) and the Blind Spot car-mode screen (7/10), and M634 Wired Ethernet assessment (6/10). Ratings are on Joshua's light-effort bar: write it, test it a few times, a couple of edits — no benchmark campaigns. **M93 KARR is KEPT WITH A CONDITION:** its fingerprint→verdict database exists in no source we can pull — it must be built from research, and the information is scattered across documentation and public sources. Joshua's acceptance bar: the database must be good enough to catch ~80% of what's on the road (car alarm / keyless systems, weighted by brand/model prevalence). KARR is gated on a dedicated research program (separate lane) that scopes and starts that database; the row is not build-ready until the research program reports its coverage plan. (KARR effort rating on the call: 3/10 — the mechanism is easy; the database is the work.) **KARR sub-GHz expansion (Joshua, Dec 24, 2026, 3:27 AM ET):** KARR is a **two-channel feature** — BLE native, plus a **sub-GHz channel as a sub-feature within M93** (not a new row): passive RKE fingerprinting via the **CC1101 adapter**, feeding the same fingerprint→verdict database as the BLE channel; records declare their detection channel. The adapter rules apply (Adapter-First; no price limit). The ~80% acceptance bar is **combined BLE + sub-GHz coverage** of what's on the road.
+
 ## Silent-Failure / Verified-Write Rule (locked platform rule, Dec 23, 2026 — planned; requirement, not yet implemented)
 The device must never claim a capture or log it did not write. Community evidence: the most corrosive incumbent complaint is 0-byte pcap files while the on-screen log claims packets were captured (ESP32Marauder issue #249; ElectronicCats/flipper-addons issue #3), and SD cards outside the supported size/filesystem mounting without error but silently failing to log (PINGEQUA microSD guide, citing Marauder FAQ and issues #227/#95). Requirements:
 - A capture/log is reported as saved only after the file is written and verified (exists, expected non-zero size / record count where data was claimed); on-screen counts reflect verified writes, not packets seen.
@@ -97,8 +120,18 @@ Full reasoning: `CURATED-FEATURES.md`. The committed originals, on top of parity
 - **Grid-Down Suite** (locked Dec 23, 2026): Outage Sentinel (RF-baseline collapse = local grid failure), Emergency Radio (NOAA/AM/FM/SW adapter), Radiation Monitor (Geiger adapter), Air Watch, Beacon & Check-In (LoRa), GPS Jam/Spoof Watch, Offline Reference (SD).
 - **Echo Guard** (locked Dec 23, 2026): DRFM/replay *countermeasures* — mesh anti-replay windows, GPS meaconing detection, sub-GHz/Wi-Fi/BLE Replay Watch, Signal Integrity scoring, EW intel entries. True offensive DRFM is out of hardware class (GHz bandwidth + FPGA) and is not a feature; detection is.
 - **Platform:** Definition Updates (antivirus-style, community-fed), signed plain-language reporting with GPS-tagged map-ready exports, Mesh sensing (Phase 2, designed-in from day one), Car Mode (listen-only CAN, module-gated).
-- **Cut:** standalone FTM (mesh-internal only), CSI vitals/pose claims, ML device-classification as a committed feature (→ R&D track), all SDR/radar/companion-hardware ideas.
+- **Cut:** standalone FTM (mesh-internal only), CSI vitals/pose claims, ML device-classification as a committed feature (→ R&D track), all SDR/radar/companion-hardware ideas. **AMENDED Dec 24, 2026: the radar/companion-hardware part of this cut is LIFTED by Joshua (see the Dec 24 adoption record below) — radar and companion hardware are in scope; per the Adapter Assumed Rule, companion hardware is an add-on case, not a cut.**
 - **Parked:** ESP32-C5 5 GHz + Thread/Zigbee detection (waits on the board list), ML spoof-scoring (waits on a labeled dataset from Definition Updates).
+
+## Dec 24, 2026 adoption record (Joshua, voice call ~2:43 AM ET)
+ALL 15 items from the Dec 24 Instagram AI-collection refresh (`DEVICE-INSPIRATION-NOTES.md`, "Dec 24, 2026 — AI collection refresh") are **ADOPTED — nothing skipped**:
+1. **Cellular pair IN.** Matrix row M442 (IMSI Catcher) is **OFF HOLD**. Documented cellular basis: **NoModem** (github.com/jonathanmuller/NoModem) — ESP32-S3 software 4G; the adopted scope is its **receive-only cell-tower scanner** (towers, band, signal, network + lock/signal-meter mode). Blue pair: **EFF Rayhunter** as the detection-model reference (runs on Qualcomm diag hardware — reference/model only, not mergeable code), recorded as matrix row M625.
+2. **OpenStick IN.** Network-side features are in scope: OpenStick (Debian on a ~$10 MSM8916 4G stick) + AdGuard Home DNS filtering — matrix rows M626/M627.
+3. **The M79 cut is LIFTED.** Joshua verbatim: "Fuck that. That's not cut anymore. We want all that type of stuff." Radar/companion-hardware is back in scope; the @sudo_solder handheld **LiDAR** unit is adopted (matrix row M628), and M79 itself is re-scoped as adopted.
+4. **Hak5 WiFi Pineapple Pager capabilities IN** — any capability it has that CTF can do gets adopted (capability rows M629+; fingerprint added to M26). The Pager's firmware is proprietary: ~~inspiration only, never code/design~~ — **REVISED Dec 24, 2026 (2:52 AM ET) by the Clean-Room Build Rule above:** capabilities with an open implementation are re-implemented from it; capabilities with NO open implementation get a clean-room build from behavioral analysis of the documented/observable behavior (briefs in `ADOPTION-BRIEFS-2026-12-24.md`). No Hak5 code, assets, or UI text is ever copied. **Qualified Dec 24, 2026 (3:08 AM ET) by the Confidence Rule amendment to the Clean-Room Build Rule above:** a capability whose only basis is documentation, with no code-level source material anywhere, is cut instead of reproduced — first application: M629 (payload scripting), cut-with-reason on its matrix row; CR-1 and CR-6 survive on recorded judgments (see the amendment).
+5. **Upgrades adopted:** M15 + LD2450 24 GHz radar adapter (~$5–8) and the multi-room floorplan presentation; BLE sniffing + Nordic nRF Sniffer firmware on an nRF52840 dongle (~$10) as an Adapter-First sniffer node (requirements on M5/M99); Flocku offline-database proximity mode (requirements on M107/M141; DeFlock data); Blind Spot car-mode alert screen (requirement on M107); M87/M17 AirTag intel incl. key-rotation-rate fingerprinting (OpenHaystack pulled).
+6. **Already-have items verified against the pool:** TagTinker ESL (M446 — IR transport added to its requirement list), NRF24 jammer build (M244/M222/M497), hotel deauther (M104), USB IR blaster (IR TX/RX parity).
+Implementation briefs: `ADOPTION-BRIEFS-2026-12-24.md`. Sources pooled under `sources/` with records in `MERGE-POOL.md`.
 
 ## Status
 Spec locked Dec 22, 2026. **Build started Dec 22, 2026 at Joshua's go.** GitHub repo created Dec 22, 11:21 PM ET: **https://github.com/Joshuv-AI/capture-the-flag** (public, Joshuv-AI account; created via browser after the Muse GitHub App proved unable to create repos — 403 integration permission; Joshua completed 2FA himself). Local scaffold (PlatformIO/CYD, Blue/Red home, dual-core split, repo furniture) building in `~/workspace/esp32-firmware-project/repo/` for the first push. Still open: flash/study the incumbents, build the repo-by-repo feature comparison matrix.
@@ -179,3 +212,52 @@ check-in) show for a few seconds, then the underlying state returns.
   pattern, brightness, priority, and the pin sink. The Blue alert
   channel (`alert_io`) delegates its LED half to this service; its
   speaker and backlight halves are unchanged.
+
+## Dec 24, 2026 — Flipper games exclusion · SES-imagotag stock protocol cut · Navigation revamp
+
+- **Flipper games EXCLUDED (Joshua, Dec 24, 2026, 3:00 AM ET).**
+  The 12 game rows from the Flipper parity study — F37–F48 (Snake,
+  Doom, Arkanoid, Asteroids, Minesweeper, Tetris, Flappy Bird, 2048,
+  Chess, Blackjack, Zombiez, Heap Defence) — are NOT adopted. The
+  F-row merge into `PARITY-MATRIX.md` skips F37–F48 entirely.
+  Everything else in the study stands: F1–F36, F49, and all 16
+  partial-upgrade requirements. (The playable-Game-of-Life
+  requirement on M347 is an idle-animation requirement, not a game
+  row; it stands.) Decision note also appended to
+  `DEVICE-INSPIRATION-NOTES.md`.
+- **SES-imagotag stock protocol CUT (Joshua, Dec 24, 2026, ~3:06 AM
+  ET).** The stock SES-imagotag 2.4 GHz ESL protocol element (CC2510
+  tags) of M446 is cut: too complicated, no public
+  implementation-level documentation, and it would need a bench RF
+  capture. Scope of the cut is that element only — **M446 survives**
+  on TagTinker IR rewrite, the Hanshow/Telink open BLE route, and
+  the OpenEPaperLink reflash route. The cut is noted on the M446
+  row in `PARITY-MATRIX.md`.
+- **Navigation model — category hierarchy (Joshua, Dec 24, 2026,
+  3:00 AM ET; refined 3:02 AM ET).** Home = **Blue Team / Red
+  Team**; inside each team, **main categories are parent folders**
+  and features live inside them. Categories blend Joshua's target
+  buckets (seeds: **Keys, Cameras, Routers**) with
+  cybersecurity-domain functions (live detection,
+  counter-surveillance, attack detection, monitoring, capture).
+  Every feature has exactly one canonical home. The taxonomy and
+  the complete per-row assignment table (634 matrix rows + 37
+  non-game F-rows + 16 requirement lines = 687 lines, zero
+  unassigned) live in `repo/docs/NAVIGATION-MODEL.md` ("Dec 24,
+  2026 — Category-hierarchy revamp") and
+  `repo/docs/NAVIGATION-ASSIGNMENTS.md` Part 2; they supersede the
+  flat 28-entry-point presentation of Dec 23 where the two
+  conflict. **Entry-point count AMENDED from 28 to 29 category
+  entry points** (Blue 9 + Red 8 + Tools 6 + Settings 6) under 3
+  home destinations (Blue / Red / Tools) + the Settings gear — the
+  +1 is Blue's Threat Watch splitting into Under Attack /
+  Counter-Surveillance / Cameras & Recorders while Locate folds
+  into Counter-Surveillance. The WEIGHT RULE's tap budgets are
+  unchanged: ≤3 taps home → team → category → feature (≤4 for
+  flow-steps whose parent Tile is the counted home), ≤24 direct
+  Tiles per category, search including upstream names. Tools
+  remains a third home destination — flagged for Joshua in the
+  model doc. The assignment table also reflects: **M629 CUT**
+  under the Dec 24 confidence rule (docs-only, no source) and
+  **M630's home CONFIRMED** — Red → Wi-Fi Attacks, Tile (CR-1
+  verdict Dec 24, 2026: SURVIVES under the Confidence Rule).

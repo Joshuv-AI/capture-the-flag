@@ -464,3 +464,276 @@ reconciliation only.
 - Visual design of the category grids beyond the screens already drawn;
   screens for Tools and Settings categories do not exist yet and are owed
   (M57's gap: no Settings screen has ever been designed).
+
+---
+
+## Dec 24, 2026 — Category-hierarchy revamp (Joshua's decision, 3:00 AM ET call)
+
+**The decision.** The home screen shows **Blue Team / Red Team**.
+Inside each team, **main categories act as parent folders** and
+features live inside them. Joshua's reason, in substance: with 630+
+features, a flat swipe-through list buries everything — "there's
+probably now going to be a lot of screens they've got to swipe
+through… it might end up being really hard for them to remember what
+features are probably available or what they can do." Categories are
+organized so a user can guess where a feature lives.
+
+**What this supersedes.** This section supersedes the §4–§6 flat
+category presentation (B1–B8 / R1–R8 / T1–T6 as peer grids) wherever
+the two conflict. Everything else stands: the §2 home types, the §3
+assignment rules, the §7 convergent classes, the §8 presentation
+rules, the §10 first-run flow, the §11 anti-patterns, and the §9
+budgets **as amended below**. The complete per-row assignment table
+for this taxonomy is `NAVIGATION-ASSIGNMENTS.md` **Part 2**, which
+supersedes Part 1's category column; Part 1 remains the record of
+the Dec 23 model and of the reasoning that produced the live-row set.
+
+**Design principles (Joshua, refined 3:02 AM ET).** Categories blend
+two organizing ideas: **(a) target buckets** — what the user is
+pointing the device at (his seed examples: **Keys, Cameras,
+Routers**) — and **(b) cybersecurity-domain functions** — how red /
+blue practitioners actually organize the work (live detection,
+counter-surveillance, attack detection, monitoring, capture,
+reference/hardening). Where a feature could sit under either, it got
+ONE home and the call is flagged in the judgment list at the end of
+this section. Every feature keeps exactly one canonical home;
+search (including upstream names, per the standing rule) and pair
+cross-links handle every other path. Hardware-gated features are
+still shown with their requirement note, never hidden.
+
+### The taxonomy
+
+Counts are assignment-table lines homed in the category (live rows +
+deduped rows inheriting their winner's home + F-rows + requirement
+lines) / direct Tiles. Full table: NAVIGATION-ASSIGNMENTS.md Part 2.
+
+**BLUE TEAM — 9 categories, 132 lines**
+
+1. **Airwaves** (49 / 7) — Live detection & passive recon: what is
+   transmitting around you right now. Live Feed, Spectrum, the
+   Observe scans, BLE Observe, passive decoders (TPMS, weather,
+   Zigbee), CSI Room Sense, and the Cellular Scan (M442).
+2. **Counter-Surveillance** (22 / 5) — Trackers, followers & hostile
+   watchers: is something watching, following, skimming, or flying
+   over you. Watchlist + follower detection, AirTag sniff,
+   pentest-hardware detection, skimmer / RAVEN detection, drone
+   watch, and Locate homing (folded in — see judgment calls).
+3. **Cameras & Recorders** (6 / 1) — Cameras pointed at you: Flock /
+   ALPR detection and wardriving, the recorder hunt ("what in here
+   is recording?"), wearable-camera detection, and your own camera
+   as a motion watchdog (M374).
+4. **Under Attack** (9 / 1) — Attack-against-you detection: deauth
+   floods, evil twins, BLE spam, jam detection, PineAP and WPS
+   attack detection, all anchored on M20.
+5. **Signal Integrity (Echo Guard)** (7 / 1) — Replay & spoof
+   defense: the locked Echo Guard suite (anti-replay, meaconing
+   guard, replay watch, integrity score, Replay Lab).
+6. **Premises & Doors** (6 / 2) — Checkups for places: guided
+   scenario sweeps (hotel, new home, car) and the Door Census /
+   Door Posture / Threshold Lab suite.
+7. **Sentry & Missions** (15 / 5) — Monitoring over time: Baseline
+   Learning, Sentry Mode, mesh sensing, the wardriving rigs, recon
+   missions, Subdriving.
+8. **Grid-Down** (8 / 1) — The locked Grid-Down resilience suite.
+9. **Logs & Reports** (10 / 3) — Evidence out: on-device logging,
+   export, signed plain-language reports, GPS-tagged logs, session
+   dumps.
+
+**RED TEAM — 8 categories, 298 lines** (+ M29 Overwatch, a detail
+element on the Red home itself)
+
+1. **Wi-Fi Attacks** (63 / 8) — Wireless network attacks: evil twin
+   / karma, deauth, beacon spam, the More Attacks set, WPS/EAP
+   attacks, SkyJack, Tri-Band Recon (M630), unicast
+   Beacon Response, Evil Enterprise.
+2. **Capture & Harvest** (10 / 3) — Capture first: PCAP packet
+   monitor, handshake / PMKID capture, BLE capture, Wireshark-over-
+   serial, hashcat exports.
+3. **Bluetooth** (46 / 6) — BLE attacks: spam floods, the GATT
+   Attacks flow, Spoof & Clone, BLE Suite, BLE Jammer, BLE HID.
+4. **Routers & Networks** (64 / 11) — Joshua's "Routers": LAN recon,
+   the hijack chain, Responder & poisoners, tunnels & clients,
+   Pocket Shodan, wired Ethernet assessment (M634), and the ATM
+   Malware Wall (Joshua's Dec 23 exception stands).
+5. **Keys & Locks** (49 / 6) — Joshua's "Keys": the NFC/RFID toolkit
+   (read, clone, write, emulate, dictionary, hardnested, magic
+   cards, iCLASS), the LF RFID flow, the iButton flow, Chameleon
+   Ultra, BLE smart locks, and the Sentry Safe driver.
+6. **Cameras** (6 / 2) — Camera offense: the Camera Census suite
+   (ONVIF census, posture check, blind spot test, NVR/DVR audit)
+   and the LiDAR space mapper (M628).
+7. **Sub-GHz & RF** (42 / 6) — The RF toolkit: sub-GHz capture &
+   replay with the decoder library, ESB & MouseJack, FM broadcast,
+   the jammer family, FPV Watch, TagTinker ESL (M446).
+8. **IR & Remotes** (18 / 2) — Infrared: Universal Remote, TV-B-Gone,
+   IR learn, IR dazzler.
+
+**TOOLS — 6 categories, 137 lines** (third home destination — see
+the flagged choice below)
+
+1. **Bus & Bench** (20 / 5) — Wired bench: bus tools (UART/I2C/SPI/
+   JTAG), BadUSB / HID family, Car Mode, USB vetting, Signal
+   Generator.
+2. **Files & Data** (32 / 13) — Files, transfer & host-side: SD File
+   Browser, WebUI, Serial CLI, companions, web flasher, PC sim.
+3. **Intel Library** (8 / 6) — Reference & hardening intel:
+   definition packs, SATCOM Tracker, NTLMv2 cracker, WiFi Dead
+   Drop, the OUI database browser.
+4. **Comms & Mesh** (20 / 8) — Talking off-grid: Meshtastic,
+   MeshCore, ESP-NOW, LoRa chat, the OpenStick node (M626/M627),
+   the SIM800 GSM companion.
+5. **Apps & Utilities** (49 / 16) — On-device apps: JavaScript
+   interpreter + app store, your own authenticators (U2F / FIDO2 /
+   TOTP), the utilities bundle, media players, Ghostchi.
+6. **GPS & Maps** (8 / 2) — Position: GPS Data, NMEA, POIs,
+   geofences, offline map caching.
+
+**SETTINGS — 6 groups, unchanged** (44 lines in groups + 9 lines on
+the M178 root surface, inheritances included): Updates · Identity &
+Privacy · Display & Sound · Radios & Power · Storage & Backup ·
+About & Board. **PLATFORM / SHELL:** 33 cross-cutting platform lines
+and 23 shell-surface lines (M1–M4 and their inheritances) — no
+tiles, by design.
+
+**Adapter Detection & Gray-Out (platform rule, Dec 24, 2026):**
+adapter-dependent tiles and sub-features are never hidden — the
+device auto-detects attached adapters; any part needing a missing
+one renders grayed in place, at sub-feature granularity, with a
+general label ("needs a sub-GHz sensor" — never a model, part
+number, or brand), and the rest of the feature stays live.
+Canonical text: SPEC-LOCKED.md, "Adapter Detection & Gray-Out
+Rule".
+
+### Depth accounting (tap budget)
+
+- **Direct Tile:** mode-pick home → team (tap 1) → category (tap 2)
+  → feature (tap 3). **≤3 taps. ✓**
+- **Flow-step:** the parent Tile is the counted home at tap 3;
+  picking the step inside the flow is tap 4 — the standing WEIGHT
+  RULE flow-step allowance (≤4 where the parent is the counted
+  home). Unchanged from Dec 23.
+- **Detail element:** renders inside its parent surface; no
+  navigation level of its own.
+- **Sub-flows are not a navigation level.** Inside genuinely huge
+  categories, anchor Tiles sit directly in the category grid —
+  Keys & Locks shows six anchors (M318 NFC Toolkit, F49 LF RFID,
+  M256 iButton, M326 Chameleon Ultra, M463 Smart Locks, F28 Sentry
+  Safe). No category inserts a menu level between category and
+  feature, so the budget above holds everywhere.
+- **Tools:** home → Tools (1) → category (2) → feature (3).
+  **Settings:** home → gear (1) → group (2) → entry (3). Search and
+  favorites remain a ≤2-tap bypass and are never a home.
+
+### The 28-entry-point rule — amended, with the math
+
+- Dec 23 model: 8 Blue + 8 Red + 6 Tools + 6 Settings = **28
+  category entry points**.
+- Dec 24 revamp: **Blue 9 + Red 8 + Tools 6 + Settings 6 = 29
+  category entry points**, under **3 home destinations** (Blue /
+  Red / Tools) + the Settings gear.
+- The +1 is Blue's: the old Threat Watch category split into three
+  domain doors (Under Attack, Counter-Surveillance, Cameras &
+  Recorders, +2) while Locate folded into Counter-Surveillance (−1)
+  — net 8 → 9. Red stays 8: NFC & RFID → Keys & Locks (expanded),
+  LAN & Network → Routers & Networks, Capture → Capture & Harvest,
+  Bluetooth Attacks → Bluetooth. The old per-side cap (≤8) is
+  superseded by Joshua's Dec 24 bound (~10 per team, scannable in
+  one screen or one short swipe): Blue 9, Red 8 — both inside it.
+- The WEIGHT RULE's protective budgets are unchanged: ≤3 taps to a
+  feature (≤4 flow-steps), ≤24 direct Tiles per category (largest
+  actual: Apps & Utilities, 16), ≤12 tiles per grid screen before a
+  short swipe, search including upstream names.
+
+### What moved vs the Dec 23 model (summary)
+
+Blue Live → Airwaves · Guard → Sentry & Missions (minus M17) ·
+Threat Watch → split three ways (above) · Locate → folded into
+Counter-Surveillance · Checkups → Premises & Doors (minus M374 →
+Cameras & Recorders) · Echo Guard → Signal Integrity (Echo Guard)
+(name only) · Grid-Down, Logs & Reports keep their names. Red:
+Capture → Capture & Harvest · LAN & Network → Routers & Networks ·
+NFC & RFID → Keys & Locks (absorbs M256 iButton ex-Tools, M463
+Lockpicker ex-Bluetooth, and F4–F11 / F21 / F28 / F49) · Bluetooth
+Attacks → Bluetooth · Wi-Fi Attacks absorbs M519 CatDoS
+ex-Bluetooth (beacon flooding is Wi-Fi) plus M630 / M632 / M633 ·
+RF Toolkit → Sub-GHz & RF. Tools: Bus & Wired → Bus & Bench · Mesh
+& Comms → Comms & Mesh · Scripts & Apps → Apps & Utilities ·
+M559 → Blue Logs & Reports · M572 / M573 → Blue Counter-Surveillance
+· M575 → Blue Logs & Reports. New placements: M442 + M625 (Blue
+Airwaves) · M626 / M627 (Tools Comms & Mesh) · M628 (Red Cameras) ·
+M630 (Red Wi-Fi Attacks — CONFIRMED: CR-1 verdict Dec 24, 2026: SURVIVES under the Confidence Rule) ·
+M631 (Platform) · M632 / M633 (Red Wi-Fi Attacks flow-steps) ·
+M634 (Red Routers & Networks) · M79 (Platform scope line — adopted
+umbrella, discharged by its restored-scope rows). **M629 is CUT**
+(Dec 24 confidence rule: docs-only, no source-code-level material —
+no home). **M446 keeps its Sub-GHz & RF home**; its stock
+SES-imagotag 2.4 GHz protocol element is CUT (Joshua, Dec 24, ~3:06
+AM ET) and the row survives on TagTinker IR, the Hanshow/Telink
+open BLE route, and the OpenEPaperLink reflash route. The Dec 24
+adoption upgrades recorded on existing matrix rows (M5/M99 nRF
+Sniffer node, M15 LD2450 + floorplan, M17 rotation-rate
+fingerprint, M26 Pager fingerprint, M87 OpenHaystack provenance,
+M107 Flocku offline DB + Blind Spot car screen, M141, M446 IR
+transport) ride their rows' homes.
+
+### Reconciliation (summary — full check in the appendix)
+
+Inventory: **634 matrix rows + 37 non-game F-rows + 16
+partial-upgrade requirement lines = 687 lines**, each named in
+NAVIGATION-ASSIGNMENTS.md Part 2. Of the 634: **381 live rows
+homed, 243 deduped rows inheriting their winner's home, 10
+dispositioned with reasons** (cut-with-reason M13, M77, M78, M115,
+M116, M117 · M629 cut under the Dec 24 confidence rule · M53
+hardware-track · M80 meta · M254 held). F-rows: 37/37 homed
+(F37–F48 excluded by Joshua — not in the inventory). Requirements:
+16/16 ride their parent rows. **Unassigned: none.** Every inventory
+line has a home or a named disposition.
+
+### Judgment calls — flagged for Joshua
+
+1. **Tools placement (the big one):** Tools stays a **third
+   home-screen destination** (Blue / Red / Tools + Settings gear),
+   carried from the Dec 23 model — not a Tools category duplicated
+   inside both teams. The home screen is therefore not purely
+   two-way; say the word and it becomes a folder inside each team
+   instead (same categories, one extra tap avoided nowhere — the
+   tap math is identical either way).
+2. **28 → 29 entry points** (Blue +1, math above).
+3. **Locate folded into Counter-Surveillance** — no standalone
+   Locate category; homing lives with the tracker work it serves.
+4. **M17 Watchlist** moved from monitoring (Guard) to
+   Counter-Surveillance: follower detection is counter-surveillance
+   work, not generic sentry duty.
+5. **Keys & Locks absorbs across old borders:** M256 iButton (ex-
+   Tools), M463 Lockpicker (ex-Bluetooth GATT flow), F28 Sentry
+   Safe — the target (a lock / a key) is how the user thinks.
+6. **M519 CatDoS** moved Bluetooth → Wi-Fi Attacks (its matrix
+   description is wireless DoS / beacon flooding).
+7. **F15 / F16** (Sub-GHz Remote / Playlist) placed on **Red**
+   though the Flipper study tagged them Tools: in this product the
+   sub-GHz transmit toolkit homes on Red (standing rule 5). **F17**
+   Sub-GHz Chat went the other way — Tools → Comms & Mesh (chat is
+   comms, beside Meshtastic / MeshCore).
+8. **F1 / F2 / F3** (your own U2F / FIDO2 / TOTP authenticators) →
+   Tools → Apps & Utilities. The study tagged F1/F2 "Platform"
+   (meaning: not Red/Blue); they are user-facing tools, so they
+   got tiles, not the platform layer.
+9. **M628 LiDAR mapper → Red → Cameras** (a camera-class sensor
+   you aim at a space), not Blue → Airwaves.
+10. **M442 / M625 pair both homed in Blue → Airwaves** — the
+    detector (M625) is a detail element inside the sensor's (M442)
+    scan view rather than a separate Under Attack row; its alerts
+    still surface via M20.
+11. **M572 / M573** (pilot location / recurrence label) moved from
+    Tools → GPS & Maps to Blue → Counter-Surveillance (they are
+    drone-watch and follower evidence); **M575** → Blue → Logs &
+    Reports; **M559** (session dump) → Blue → Logs & Reports.
+12. **M626 / M627 OpenStick node → Tools → Comms & Mesh** (the node
+    is a comms peer the device manages), not Platform.
+13. **M630's home is confirmed** — Red → Wi-Fi Attacks, Tile
+    (CR-1 verdict Dec 24, 2026: SURVIVES under the Confidence Rule).
+14. **M374 re-parented** from the Door Census hub to Cameras &
+    Recorders (camera work homes with cameras).
+15. **M64 LoRaWAN operator ID** homes in Counter-Surveillance
+    (attribution) while its old flow parent M25 now homes in
+    Cameras & Recorders — a cross-link, no tap cost.
