@@ -649,12 +649,15 @@ itself.
 | M51 | EW intel entries (definition packs) | Tools | Intel Library | Detail element | content inside the Intel Library (definition-pack entries; model §6) |
 | M52 | Replay Lab (Red pair to Echo Guard) | Blue | Signal Integrity (Echo Guard) | Flow-step | M46 Echo Guard hub (button lives on M49 Replay Watch detail; model §3 rule 8) |
 | M53 | ESM Daughterboard (receive-only FPGA front end) | — | — | — (dispositioned) | No software home — hardware-track (board design; tracked in the board-support matrix / ADAPTERS.md) |
-| M54 | Door Census | Blue | Premises & Doors | Tile | — |
-| M55 | Door Posture | Blue | Premises & Doors | Flow-step | M54 Door Census |
-| M56 | Threshold Lab (Red pair to Door Census) | Blue | Premises & Doors | Flow-step | M54 Door Census (buttons live on M55 Door Posture screens; model §3 rule 8) |
-| M674 | Register / POS Census (cash register & POS terminal detection) | Blue | Premises & Doors | Tile | — (DETECTION ONLY — Joshua, Dec 24, 2026, 5:22 AM ET: identify + log registers/POS terminals only; NO interaction, NO Red pair; beside the M54 Door Census in the Blue census family — see docs/POS-CENSUS.md) |
-| M675 | Lighting Census | Blue | Premises & Doors | Tile | — (census-family tile alongside M54 Door Census; Wave 2 addition, Dec 24, 2026 — detection only; 802.15.4 sub-channel adapter-gated/grayed per the Adapter Detection & Gray-Out Rule) |
-| M677 | Lighting Control | Blue | Premises & Doors | Flow-step | M675 Lighting Census (control screens live on the census device detail, the M54→M55 Door Census→Door Posture pattern; Wave 2 follow-on, decided by Joshua Dec 24, 2026, 5:31 AM ET — own lights / own networks only. NOT placed beside M236 in Red → IR & Remotes: M236/M464 is offensive broadcast control of arbitrary devices, while M677 is credentialed control of the user's own lights, a Blue premises function in the census family. Zigbee sub-channel adapter-gated/grayed per the Adapter Detection & Gray-Out Rule) |
+| M54 | Door Census | Blue | Home | Tile | — (the **Locks & Doors** thing-tile of Blue → Home. RE-HOMED Dec 24, 2026, 5:40 AM ET (Joshua's Home-category decision): supersedes Blue → Premises & Doors, where this row sat as a census-family tile; the residential door/lock census is a home thing, and its detection surface is the top half of the Locks & Doors screen — see NAVIGATION-MODEL.md, "Dec 24, 2026 — HOME category") |
+| M55 | Door Posture | Blue | Home | Flow-step | M54 Door Census (follows its parent, re-homed with it Dec 24, 2026, 5:40 AM ET: Blue → Premises & Doors → Blue → Home, Locks & Doors screen) |
+| M56 | Threshold Lab (Red pair to Door Census) | Blue | Home | Flow-step | M54 Door Census (buttons live on M55 Door Posture screens; model §3 rule 8; follows its parent, re-homed with it Dec 24, 2026, 5:40 AM ET: Blue → Premises & Doors → Blue → Home) |
+| M674 | Register / POS Census (cash register & POS terminal detection) | Blue | Home | Tile | — (the **Registers** thing-tile of Blue → Home. RE-HOMED Dec 24, 2026, 5:42 AM ET (Joshua's correction: commercial/industrial rows home by THING too — nothing is left out of Home): supersedes Blue → Premises & Doors, its placement on lane/pos-detection-spec @ f55c66f — the merges lane drops that branch's M674 line in favour of this one. DETECTION ONLY (Joshua, Dec 24, 2026, 5:22 AM ET): identify + log registers/POS terminals only; NO interaction, NO Red pair — see docs/POS-CENSUS.md) |
+| M675 | Lighting Census | Blue | Home | Tile | — (the **Lights** thing-tile of Blue → Home. RE-HOMED Dec 24, 2026, 5:40 AM ET (Joshua's Home-category decision): supersedes Blue → Premises & Doors, its placement on lane/lighting-detection-spec @ ca1cb01; Wave 2 addition, Dec 24, 2026 — detection only; the detection half of the Lights screen, with M677's control below it on the Red → Home Lights screen; 802.15.4 sub-channel adapter-gated/grayed per the Adapter Detection & Gray-Out Rule) |
+| M676 | Refrigerator Control | Red | Home | Tile | — (the **Fridge** thing-tile of Red → Home: control of the user's own smart fridges, local channels first. FIRST nav assignment Dec 24, 2026, 5:40 AM ET (Joshua's Home-category decision): supersedes the provisional "Tools → Appliance Control (Tile — final nav assignment at merge)" recorded on the M676 matrix row by lane/fridge-control-spec @ 162d111; the Blue → Home Fridge tile is the same thing's detection view, fed by the shared census engine — a view, not a second home for this row) |
+| M677 | Lighting Control | Red | Home | Tile | — (the **Lights** thing-tile of Red → Home: credentialed control of the user's own lights, the control half below M675's detection on the Lights thing. RE-HOMED Dec 24, 2026, 5:40 AM ET (Joshua's Home-category decision): supersedes Blue → Premises & Doors, Flow-step of M675, its placement on lane/lighting-control-spec @ 590e35f — the merges lane drops that branch's M677 line in favour of this one; own lights / own networks only, per Joshua's Dec 24, 2026, 5:31 AM ET decision) |
+| M678 | Commercial Refrigeration Control | Red | Home | Flow-step | M676 Refrigerator Control (the **commercial section** of the Red → Home Fridge screen: case / cold-room / rack controllers under the residential section, per Joshua's Dec 24, 2026, 5:42 AM ET correction — the thing decides the home, not the setting. FIRST nav assignment: supersedes the provisional "Tools → Appliance Control (Tile — alongside M676; final nav assignment at merge)" recorded on the M678 matrix row by lane/fridge-commercial-codeprep @ ac0d360. Modbus RTU over RS-485, adapter-gated/grayed per the Adapter Detection & Gray-Out Rule) |
+| M679 | Commercial Refrigeration Supervisor Census | Blue | Home | Tile | — (the **Fridge** thing-tile of Blue → Home, commercial-supervisor section: AK-SM / XWEB-class supervisor fingerprinting on the detection half of the Fridge screen, above M678's control section on the Red side. FIRST nav assignment Dec 24, 2026, 5:42 AM ET (Joshua's correction: commercial rows home by thing too): supersedes the provisional "Tools → Appliance Control (Flow-step of M678; final nav assignment at merge)" recorded on the M679 matrix row by lane/fridge-commercial-codeprep @ ac0d360 — the row is no longer a flow-step of M678; detection and control of the same thing sit on the same thing's screen, one per team side. DETECTION ONLY — boundary on the row. The residential detection view on the same Fridge screen is fed by the shared census engine — a view, not a second home) |
 | M57 | Definition Updates | Settings | Updates | Settings entry | — |
 | M58 | Signed plain-language reporting (Ed25519 logs) | Blue | Logs & Reports | Tile | — |
 | M59 | GPS-tagged logs | Blue | Logs & Reports | Detail element | element of the M58/M8 reports surface (design screen 16) |
@@ -1337,13 +1340,81 @@ their homes carry over unchanged at that merge, skipping F37–F48.
 
 ---
 
-## Addendum — Dec 24, 2026 (5:22 AM ET), POS detection row
+## Addendum — HOME category (Dec 24, 2026, 5:40 AM ET; corrected 5:42 AM ET)
 
-**M674 Register / POS Census** added above (Part 2, after M56):
-Blue → Premises & Doors, Tile, beside the M54 Door Census — the Blue
-census family home (the Camera Census's Red → Cameras home is the
-offensive mirror; M674 has no Red pair by Joshua's detection-only
-boundary). Count deltas against the reconciliation above, recorded as
-deltas until the next full reconciliation run: Blue 132 → **133**
-lines · Premises & Doors 6 lines / 2 Tiles → **7 / 3** · total lines
-687 → **688**. No existing line moved.
+Joshua's Home-category decision (5:40 AM ET) adds a **Home**
+category to BOTH teams — Blue → Home is the home's
+detection/posture side, Red → Home is control of the user's own
+home devices — with **one tile per thing**: Fridge · Thermostat ·
+Lights · Garage · Locks & Doors · Cameras · Remotes · Registers.
+His **correction at 5:42 AM ET supersedes the 5:40 design's
+commercial exclusion**: commercial/industrial rows home by THING
+too — nothing is left out of Home; inside a thing's screen, home
+vs commercial/building variants are sections of that screen
+(detection up top, control below where control exists). Only a
+row with genuinely no thing (pure network / platform / tooling)
+keeps a professional-category home. Full design:
+NAVIGATION-MODEL.md, "Dec 24, 2026 — HOME category".
+
+**Re-homes (each row exactly once; old home → new home):**
+
+| Row | Old home | New home |
+|---|---|---|
+| M54 Door Census | Blue → Premises & Doors, Tile | Blue → Home, Tile (Locks & Doors) |
+| M55 Door Posture | Blue → Premises & Doors, Flow-step of M54 | Blue → Home, Flow-step of M54 |
+| M56 Threshold Lab | Blue → Premises & Doors, Flow-step of M54 | Blue → Home, Flow-step of M54 |
+| M674 Register / POS Census | Blue → Premises & Doors, Tile (lane/pos-detection-spec @ f55c66f) | Blue → Home, Tile (Registers) |
+| M675 Lighting Census | Blue → Premises & Doors, Tile (lane/lighting-detection-spec @ ca1cb01) | Blue → Home, Tile (Lights) |
+| M676 Refrigerator Control | provisional Tools → Appliance Control, Tile (matrix row text, lane/fridge-control-spec @ 162d111) | Red → Home, Tile (Fridge) |
+| M677 Lighting Control | Blue → Premises & Doors, Flow-step of M675 (lane/lighting-control-spec @ 590e35f) | Red → Home, Tile (Lights) |
+| M678 Commercial Refrigeration Control | provisional Tools → Appliance Control, Tile (matrix row text, lane/fridge-commercial-codeprep @ ac0d360) | Red → Home, Flow-step of M676 (Fridge, commercial section) |
+| M679 Commercial Refrigeration Supervisor Census | provisional Tools → Appliance Control, Flow-step of M678 (matrix row text, same lane) | Blue → Home, Tile (Fridge, commercial section) |
+
+M674/M677 lines exist on their sibling branches with the old
+homes; the merges lane drops those lines in favour of the ones
+above. M676/M678/M679 had no Part 2 lines before this addendum —
+the lines above are their first assignments, and the matrix row
+texts are updated to match in the same pass.
+
+**Re-verified counts (this table, counted Dec 24, 2026, after
+this addendum):** 693 lines total (688 before + M674, M676, M677,
+M678, M679 first/replacement lines net +5). Blue 135 · Red 302 ·
+Tools 137 · Settings 53 · Shell 23 · Platform 33 · dispositioned
+10. **Blue → Home: 5 lines** (M54, M55, M56, M675, M679) ·
+**Red → Home: 3 lines** (M676, M677, M678). **Blue → Premises &
+Doors: 7 → 3 lines** (M22, M23, M443), direct Tiles 3 → 1 (M22).
+Home grid size: **8 thing-tiles per team** — inside the ≤12
+visible-without-scrolling budget and the ≤24 direct-Tile cap
+(§9). Direct row-Tiles homed in Home: Blue 3 (M54, M675, M679) ·
+Red 2 (M676, M677). The remaining thing-tiles (Thermostat,
+Garage, Cameras, Remotes on both sides; Registers control side;
+Locks & Doors control side) are thing destinations whose views
+are fed by the shared census/control engines — views, not second
+homes; their rows keep the single homes this table already gives
+them. **Entry points: 29 → 31** (Blue 9 → 10, Red 8 → 9, Tools 6,
+Settings 6) — inside Joshua's Dec 24 per-team bound (~10). Depth
+unchanged: home → team (1) → Home (2) → thing (3) = **≤3 taps**;
+flow-steps under a thing-tile (M55, M56, M678) at tap 4 under the
+standing flow-step allowance. No row appears twice, none is left
+homeless, no category exceeds its caps.
+
+**Flagged, not re-homed (no-thing / ambiguous, with reasoning):**
+(a) **No thermostat row exists** in the matrix — BACnet appears
+only as docs-only material inside the M678/M679 commercial
+refrigeration brief (Heatcraft intelliGen, KE2 Therm); the
+Thermostat tile is a destination awaiting its row, and any
+thermostat row specced later homes here by this rule. (b) **M31
+Camera Census** stays Red → Cameras and **M25 Recorder
+Detection** stays Blue → Cameras & Recorders: both are locked
+suites whose job is any premises, not a home thing; the Home →
+Cameras tile is the home-context view over the same shared
+census engine, not a second home for either row. (c) **M315 /
+M236 IR family** stays Red → IR & Remotes and **F15/F19/F20
+sub-GHz remote family** stays Red → Sub-GHz & RF: general
+transmit toolkits, not own-home control rows; Home → Remotes /
+Garage are the own-home destinations over those engines.
+(d) **M463 Lockpicker** stays Red → Keys & Locks: it works on
+locks generally (offense), not the user's own home locks.
+(e) **M22/M23 Guided Scenario Sweeps / Privacy Checkup** stay in
+Premises & Doors: place-checkups (hotel, car, new home alike),
+not a single thing.
