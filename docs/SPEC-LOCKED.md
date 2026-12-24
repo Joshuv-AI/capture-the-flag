@@ -173,6 +173,13 @@ Implementation briefs: `ADOPTION-BRIEFS-2026-12-24.md`. Sources pooled under `so
 5. **Relocation re-baseline:** the same settling runs again when the device arrives somewhere new (wholesale environment change), instead of flooding alerts.
 6. **Saved per-place baselines:** known places settle fast from their saved baseline; a brand-new place gets the full window.
 
+**Stationary & mobile postures (Joshua, Dec 24, 2026 — approved 3:41 AM ET, "This all sounds great"):** The always-on Sentry layer runs in one of two postures and **selects between them itself** — there is no user toggle to reach for.
+1. **Two postures:** *Stationary* — anchored at a place, full detection coverage judged against that place's baseline. *Mobile* — in motion, judging by persistence instead of appearance.
+2. **How it knows:** the anchor is the boot point / last settled place (**M14**'s per-place baselines). With a GPS adapter fitted: distance from the anchor. Without GPS: the RF environment is the motion sensor — wholesale turnover of visible networks/devices means moving; an environment that no longer resembles the anchor means away. Posture changes require **sustained** change (hysteresis) — no flapping at the boundary.
+3. **Mobile alert logic:** appearance-class alerts (a new network or device seen) are **suppressed** while mobile — that is scenery, not signal. What stays live while mobile: **persistence signals** — a device that stays with the user across changing scenery (**M17** follower detection, which mobility makes *more* reliable, not less), watchlist hits, Bluetooth pairing attempts against the user, and active attacks (jamming, deauth flood, evil-twin of a known network).
+4. **Re-settling:** when the user stops somewhere new and the environment stabilizes, Sentry runs the boot baseline window (see *Boot & baseline behavior* above) and returns to Stationary posture for that place.
+5. **Posture indicator:** one small on-screen indicator shows the current posture, so the user always knows how Sentry is judging. The coverage-honesty rule above applies in both postures: degraded coverage is stated, never hidden.
+
 ## Status
 Spec locked Dec 22, 2026. **Build started Dec 22, 2026 at Joshua's go.** GitHub repo created Dec 22, 11:21 PM ET: **https://github.com/Joshuv-AI/capture-the-flag** (public, Joshuv-AI account; created via browser after the Muse GitHub App proved unable to create repos — 403 integration permission; Joshua completed 2FA himself). Local scaffold (PlatformIO/CYD, Blue/Red home, dual-core split, repo furniture) building in `~/workspace/esp32-firmware-project/repo/` for the first push. Still open: flash/study the incumbents, build the repo-by-repo feature comparison matrix.
 
