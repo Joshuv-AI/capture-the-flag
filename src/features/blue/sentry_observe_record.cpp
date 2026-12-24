@@ -4,8 +4,8 @@
 #include <cstring>
 
 namespace {
-constexpr std::size_t kRingCap = 48;  // DRAM budget: trimmed from 64 (link overflow)
-constexpr std::size_t kUnknownCap = 24;  // DRAM budget: trimmed from 32
+constexpr std::size_t kRingCap = 20;  // DRAM budget: trimmed from 64 (link overflow)
+constexpr std::size_t kUnknownCap = 12;  // DRAM budget: trimmed from 32
 
 ObsRecord g_ring[kRingCap];
 std::size_t g_head = 0, g_count = 0;
@@ -17,7 +17,7 @@ bool g_card = false;
 bool g_credential_flow = false;
 uint32_t g_dropped_full = 0;
 uint32_t g_suppressed_credential = 0;
-uint32_t g_labels[6] = {};
+uint32_t g_labels[10] = {};  // indexed by ObsOutcome (0..9)
 uint32_t g_nm_kept = 0, g_nm_dropped = 0;
 uint32_t g_nm_day = 0, g_nm_day_count = 0, g_nm_seen = 0;
 
@@ -68,20 +68,65 @@ void obsrec_emit(const ObsRecord &rec) {
     }
     emit_full(rec);
     ring_push(rec);
-    if (rec.outcome < 6 && rec.outcome != OUT_UNLABELED) ++g_labels[rec.outcome];
+    if (rec.outcome < 10 && rec.outcome != OUT_UNLABELED) ++g_labels[rec.outcome];
 }
 
 bool obsrec_label(const char *peer_id, uint8_t outcome) {
     ObsRecord *r = latest_for(peer_id);
     if (r == nullptr) return false;
-    if (r->outcome < 6 && r->outcome != OUT_UNLABELED) --g_labels[r->outcome];
+    if (r->outcome < 10 && r->outcome != OUT_UNLABELED) --g_labels[r->outcome];
     r->outcome = outcome;
-    if (outcome < 6 && outcome != OUT_UNLABELED) ++g_labels[outcome];
+    if (outcome < 10 && outcome != OUT_UNLABELED) ++g_labels[outcome];
     return true;
 }
 
 uint32_t obsrec_label_count(uint8_t outcome) {
-    return outcome < 6 ? g_labels[outcome] : 0;
+    return outcome < 10 ? g_labels[outcome] : 0;
+}
+
+// ---- agent-run bench labels ----
+constexpr std::size_t kAgentCap = 16;  // DRAM budget
+AgentLabel g_agent[kAgentCap];
+std::size_t g_agent_head = 0, g_agent_count = 0;
+uint32_t g_agent_total = 0;
+
+void obsrec_label_agent_run(const char *peer_id, uint8_t det_class, uint8_t agr_outcome,
+                            uint32_t seq, const char *checkpoint, uint32_t now_s) {
+    if (g_credential_flow) {
+        ++g_suppressed_credential;
+        return;
+    }
+    if (agr_outcome < OUT_AGENT_PASS || agr_outcome > OUT_AGENT_ASSERT_FAIL) return;
+    // Deliberate labels: NO sampling, NO near-miss cap — every run
+    // label is counted and lands in the corpus + the record slot.
+    AgentLabel a{};
+    a.now_s = now_s;
+    a.seq = seq;
+    std::snprintf(a.checkpoint, sizeof(a.checkpoint), "%s", checkpoint ? checkpoint : "");
+    std::snprintf(a.peer_id, sizeof(a.peer_id), "%s", peer_id ? peer_id : "");
+    a.det_class = det_class;
+    a.agr_outcome = agr_outcome;
+    g_agent[(g_agent_head + g_agent_count) % kAgentCap] = a;
+    if (g_agent_count < kAgentCap) ++g_agent_count;
+    else g_agent_head = (g_agent_head + 1) % kAgentCap;
+    ++g_agent_total;
+
+    ObsRecord r{};
+    r.now_s = now_s;
+    std::snprintf(r.peer_id, sizeof(r.peer_id), "%s", a.peer_id);
+    r.det_class = det_class;
+    r.outcome = agr_outcome;  // the SAME outcome/label slot
+    r.label_source = LBL_AGENT_RUN;
+    obsrec_emit(r);
+}
+
+uint32_t obsrec_agent_label_count() { return g_agent_total; }
+std::size_t obsrec_agent_label_stored() { return g_agent_count; }
+
+bool obsrec_agent_label_at(std::size_t i, AgentLabel &out) {
+    if (i >= g_agent_count) return false;
+    out = g_agent[(g_agent_head + i) % kAgentCap];
+    return true;
 }
 
 void obsrec_near_miss(const ObsRecord &rec) {
@@ -201,6 +246,8 @@ bool obsrec_ring_at(std::size_t i, ObsRecord &out) {
 void obsrec_reset() {
     g_head = g_count = 0;
     g_u_head = g_u_count = 0;
+    g_agent_head = g_agent_count = 0;
+    g_agent_total = 0;
     g_link_count = 0;
     g_dropped_full = 0;
     g_suppressed_credential = 0;

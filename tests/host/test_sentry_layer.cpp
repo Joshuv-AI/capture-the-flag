@@ -440,6 +440,41 @@ int main() {
     }
     CHECK(saw_unlabeled, "layer: detections land as unlabeled observation records");
 
+    // ---------- agent-run bench labels (locked addition) ----------
+    reset_all();
+    obsrec_label_agent_run("FF:BENCH1", SDET_EVIL_TWIN, OUT_AGENT_PASS, 41, "cp-twin-3", 1000);
+    obsrec_label_agent_run("FF:BENCH1", SDET_JAM, OUT_AGENT_ASSERT_FAIL, 42, "cp-jam-1", 1001);
+    obsrec_label_agent_run("FF:BENCH2", SDET_PAIRING, OUT_AGENT_CRASH, 43, "cp-pair-7", 1002);
+    CHECK(obsrec_agent_label_count() == 3, "agent: run labels accepted and counted");
+    AgentLabel al{};
+    CHECK(obsrec_agent_label_at(0, al) && al.seq == 41 && al.agr_outcome == OUT_AGENT_PASS &&
+              std::strcmp(al.checkpoint, "cp-twin-3") == 0,
+          "agent: corpus keeps sequence + checkpoint references");
+    CHECK(obsrec_label_count(OUT_AGENT_ASSERT_FAIL) == 1 &&
+              obsrec_label_count(OUT_AGENT_CRASH) == 1,
+          "agent: labels land in the SAME outcome slot (no format fork)");
+    bool saw_src = false;
+    for (std::size_t i = 0; i < obsrec_ring_count(); ++i) {
+        ObsRecord r{};
+        if (obsrec_ring_at(i, r) && r.label_source == LBL_AGENT_RUN) saw_src = true;
+    }
+    CHECK(saw_src, "agent: records carry the agent-run label source");
+    // Deliberate labels are NOT subject to the near-miss cap: fill
+    // the daily near-miss cap, then confirm agent labels still land.
+    ObsRecord nmf{};
+    nmf.det_class = SDET_LINGERING;
+    for (int i = 0; i < 1000; ++i) {
+        nmf.now_s = 5000 + i;
+        std::snprintf(nmf.peer_id, sizeof(nmf.peer_id), "FF:F%d", i % 50);
+        obsrec_near_miss(nmf);
+    }
+    CHECK(obsrec_near_miss_kept() == 200, "agent: near-miss cap reached for the test");
+    obsrec_label_agent_run("FF:BENCH3", SDET_TRACKER, OUT_AGENT_FAIL, 99, "cp-trk-2", 9000);
+    CHECK(obsrec_agent_label_count() == 4 && obsrec_label_count(OUT_AGENT_FAIL) == 1,
+          "agent: deliberate labels bypass the ambient near-miss cap");
+    obsrec_label_agent_run("FF:X", SDET_JAM, OUT_TRUE_ALERT, 100, "cp-bad", 9001);
+    CHECK(obsrec_agent_label_count() == 4, "agent: non-agent outcome values rejected");
+
     // ---------- M21 noise-floor history (Tier 2) ----------
     reset_all();
     NoiseSample ns{};

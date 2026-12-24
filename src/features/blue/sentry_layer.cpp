@@ -12,7 +12,7 @@
 #include "sentry_packs.h"
 
 namespace {
-constexpr std::size_t kSetCap = 48;
+constexpr std::size_t kSetCap = 36;  // DRAM budget: trimmed from 48
 constexpr std::size_t kPlacesCap = 4;
 
 struct IdSet {
@@ -51,7 +51,7 @@ struct Track {
     bool gone = false;  // baseline device absent past kTamperAbsentS
 };
 
-constexpr std::size_t kTrackCap = 40;  // DRAM budget: trimmed from 48
+constexpr std::size_t kTrackCap = 28;  // DRAM budget: trimmed from 48
 Track g_tracks[kTrackCap];
 std::size_t g_track_count = 0;
 

@@ -40,6 +40,21 @@ enum ObsOutcome : uint8_t {
     OUT_BENIGN_KNOWN,  // labeled: known/expected device or behaviour
     OUT_NEAR_MISS,     // sampled near-miss record (below threshold)
     OUT_UNKNOWN_SIG,   // unknown signature, captured for pack pipeline
+    // Agent-run bench labels (locked addition, Joshua Dec 24, 2026,
+    // 5:01 AM ET): appended values in the SAME outcome slot — the
+    // format is not forked. The spec/briefs lane owns the final
+    // label taxonomy; these are the producer-side values it maps.
+    OUT_AGENT_PASS = 6,
+    OUT_AGENT_FAIL = 7,
+    OUT_AGENT_CRASH = 8,
+    OUT_AGENT_ASSERT_FAIL = 9,
+};
+
+// Who produced a record's label. Absorbed into ObsRecord's padding:
+// the record's size does not change.
+enum ObsLabelSource : uint8_t {
+    LBL_USER = 0,      // user / professional label (or unlabeled)
+    LBL_AGENT_RUN = 1, // deliberate label from an agent-control bench run
 };
 
 enum ObsClass : uint8_t {
@@ -60,6 +75,7 @@ struct ObsRecord {
     uint8_t score;       // corroboration score at record time
     uint8_t outcome;     // ObsOutcome — the label field
     uint8_t obs_class;   // ObsClass — unknown is kept, not dropped
+    uint8_t label_source;  // ObsLabelSource (padding-absorbed)
     // Per-identity linkage inference: a GUESS with its confidence
     // (0-100), stored only here. 0 = no inference recorded.
     char inference[24];
@@ -124,6 +140,30 @@ void obsrec_link_inference(const char *peer_id, const char *inference,
 // Read back a stored inference. False when none exists for the peer.
 bool obsrec_link_for(const char *peer_id, char *inference_out, std::size_t n,
                      uint8_t &confidence_pct_out);
+
+// ---- Agent-run bench labels (locked addition, Dec 24, 2026) ----
+// Agent-control bench runs feed Sentry outcome labels AUTOMATICALLY:
+// pass / fail / crash / assert-fail, each with its run sequence
+// number and checkpoint reference. These are DELIBERATE labels —
+// they are NOT subject to the near-miss sampling or the ~200/day
+// near-miss cap (that cap is for ambient near-misses only). They
+// land in the SAME outcome/label slot of the SAME record format
+// (outcome = OUT_AGENT_*, label_source = LBL_AGENT_RUN); the
+// sequence + checkpoint references live in the SentryLabel corpus
+// below, which is part of this record system — no format fork.
+struct AgentLabel {
+    uint32_t now_s;
+    uint32_t seq;          // agent-run sequence number
+    char checkpoint[13];   // checkpoint reference (truncated, stated)
+    char peer_id[18];      // subject the run exercised
+    uint8_t det_class;     // SentryDetClass under test
+    uint8_t agr_outcome;   // OUT_AGENT_* value
+};
+void obsrec_label_agent_run(const char *peer_id, uint8_t det_class, uint8_t agr_outcome,
+                            uint32_t seq, const char *checkpoint, uint32_t now_s);
+uint32_t obsrec_agent_label_count();  // cumulative, never capped/sampled
+std::size_t obsrec_agent_label_stored();
+bool obsrec_agent_label_at(std::size_t i, AgentLabel &out);  // oldest first
 
 // Internal ring (summaries + labels only).
 std::size_t obsrec_ring_count();
