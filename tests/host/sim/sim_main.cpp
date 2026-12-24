@@ -1830,6 +1830,36 @@ void phase_a() {
               "H15 search M675 lands on Blue Home Lights");
     }
 
+    // ------------------------------------------ Testing lane (Dec 24): registry completeness
+    // The scripted walk above never loaded these registered screens
+    // (visitation: 131 of 154). Load each directly (the A49 pattern),
+    // pump it under ASan/UBSan, and require it to become active with
+    // at least one rendered label — a screen that cannot even render
+    // standalone is a dead end no suite would have caught.
+    {
+        const char *unvisited[] = {"cellular",   "dash_connect", "fr_agent",  "fr_dash",
+                                   "fr_pack",    "fr_sd",        "fr_sentry", "fridge",
+                                   "fridge_census", "garage",    "lidar",     "lights",
+                                   "node",       "partm_apps",   "partm_files", "partm_keys",
+                                   "partm_lf",   "partm_nfc",    "partm_sub", "pos_census",
+                                   "thermostat", "triband",      "upg_status", "wired_eth"};
+        for (const char *id : unvisited) {
+            lv_obj_t *scr = feature_screen(id);
+            char msg[128];
+            std::snprintf(msg, sizeof(msg), "T01 %s registered + loads + renders a label", id);
+            if (scr == nullptr) { check(false, msg); continue; }
+            lv_scr_load(scr);
+            pump(120);
+            bool any_label = false;
+            for (lv_obj_t *x : tree(lv_scr_act()))
+                if (!label_text(x).empty()) { any_label = true; break; }
+            check(lv_scr_act() == scr && any_label, msg);
+        }
+        lv_scr_load(feature_screen("home"));
+        pump(60);
+        check(lv_scr_act() == feature_screen("home"), "T02 completeness sweep ends home");
+    }
+
     std::printf("PHASE A: %d checks, %d failures\n", g_checks, g_fails);
     // Per-screen visitation table for the Phase-A walk (debt #8).
     std::printf("VISITATION-BEGIN\n");

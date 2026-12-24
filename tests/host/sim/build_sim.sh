@@ -75,6 +75,11 @@ else:
     print("LVGL library up to date")
 PYEOF
 
+# Testing lane (Dec 24, 2026): the source list below includes the
+# dashboard module + connect-screen chain (dashboard_module.cpp,
+# dash_connect_screen.cpp and its deps). Without them screen
+# "dash_connect" never registered in the sim and the FA-T16 connect
+# screen (QR + printed URL) had no UI coverage at all.
 echo "building ui_sim..."
 CONFDIR_FLAGS=()
 [ -n "${SIM_CONF_DIR:-}" ] && CONFDIR_FLAGS=(-I"$SIM_CONF_DIR")
@@ -135,6 +140,22 @@ g++ -O1 -g -std=gnu++17 -Wall -Wextra -Wno-unused-parameter \
     "$REPO/src/app/first_run_screens.cpp" \
     "$REPO/src/features/dashboard/dash_update.cpp" \
     "$REPO/src/features/dashboard/dash_logic.cpp" \
+    "$REPO/src/features/dashboard/dashboard_module.cpp" \
+    "$REPO/src/features/dashboard/dash_connect_screen.cpp" \
+    "$REPO/src/features/dashboard/dash_qr.cpp" \
+    "$REPO/src/features/dashboard/dash_transport.cpp" \
+    "$REPO/src/features/dashboard/dash_server.cpp" \
+    "$REPO/src/features/dashboard/dash_http.cpp" \
+    "$REPO/src/features/dashboard/dash_api.cpp" \
+    "$REPO/src/features/dashboard/dash_agent.cpp" \
+    "$REPO/src/features/dashboard/dash_tuning.cpp" \
+    "$REPO/src/features/dashboard/dash_redact.cpp" \
+    "$REPO/src/features/dashboard/dash_corpus.cpp" \
+    "$REPO/src/features/dashboard/dash_packs.cpp" \
+    "$REPO/src/features/dashboard/dash_agent_labels.cpp" \
+    "$REPO/src/features/dashboard/dash_bugreport.cpp" \
+    "$REPO/src/features/dashboard/dash_firstrun.cpp" \
+    "$REPO/src/features/dashboard/dash_clock.cpp" \
     "$REPO/src/features/lighting/lighting_census.cpp" \
     "$REPO/src/features/lighting/lighting_control.cpp" \
     "$REPO/src/features/lighting/lighting_module.cpp" \
