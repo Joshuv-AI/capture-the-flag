@@ -348,7 +348,20 @@ Disclosure changes **order and emphasis, never availability**. Nothing is
 ever unlocked, purchased, or settings-gated into visibility.
 
 - **First run:** setup wizard (Wi-Fi, calibration — SNEAK, M95, is the
-  calibration game woven into it) → mode-pick home. Blue home leads with
+  calibration game woven into it) → mode-pick home. **EXTENDED
+  (Decisions Closeout DC-5 / G8, Dec 24, 2026, 5:50 AM ET — ADOPTED):**
+  the wizard continues into a five-step first-run checklist for the
+  Dec 24 systems, in this order — (1) SD card insert + card-prep
+  (device format, press-and-hold confirm) when the card needs it;
+  (2) first definition pack, completing only on a verified load;
+  (3) the Sentry learning-window explanation (always-on, learning
+  this place, no toggle exists); (4) first dashboard connect (QR +
+  URL; also syncs the clock silently); (5) optional agent pairing,
+  explicitly optional. Each step carries persisted
+  completed/skipped state shared identically with the dashboard
+  checklist; skipped steps stay honestly visible (an uninserted
+  card keeps the not-logging state showing) and never block or
+  re-nag. Full scope: SPEC-LOCKED Decisions Closeout DC-5. Blue home leads with
   **Guided Scenario Sweeps** (B5) as the front door — "Hotel room,"
   "New home," "Am I being followed" — because a new user has a *situation*,
   not a feature name. Red home shows its categories with a one-time,
@@ -536,23 +549,28 @@ lines) / direct Tiles. Full table: NAVIGATION-ASSIGNMENTS.md Part 2.
    the HOME section at the end of this document); this category
    keeps the place-checkups (M22/M23 + M443 inheritance) — 3
    lines / 1 Tile after the amendment.
-7. **Sentry & Missions** (15 / 5) — Monitoring over time: Baseline
-   Learning, Sentry Mode, mesh sensing, the wardriving rigs, recon
-   missions, Subdriving.
-   **ANNOTATION (Dec 24, 2026, 3:37 AM ET): the Sentry half of this
-   category is SUPERSEDED AS A DESTINATION by Joshua's always-on
-   decision** — Sentry is a platform layer running from boot in every
-   context, not a place the user navigates to; its detections (the
-   nine required classes in SPEC-LOCKED.md's Sentry block) fire as
-   overlay pop-up alerts over any screen. The category is NOT
-   restructured here: what becomes of the existing Sentry tiles
-   (candidate: alert status / log surfaces, e.g. under Logs &
-   Reports) is Joshua's open call, recorded in the spec block;
-   **Missions stays a destination** either way.
+7. **Missions** (13 / 3) — Monitoring the user starts: mesh
+   sensing, the wardriving rigs, recon missions, Subdriving.
+   **DECIDED (Decisions Closeout, Dec 24, 2026, 5:50 AM ET — full
+   decision authority grant; SPEC-LOCKED Decisions Closeout DC-1):**
+   this category was "Sentry & Missions" (15 / 5) until this
+   closeout. The candidate on record is ADOPTED: **M16 Sentry Mode
+   is removed as a Tile and becomes a Platform line** (Sentry is an
+   always-on layer from boot, not a destination — the Dec 24,
+   3:37 AM annotation is now executed, not pending), and **M14
+   Baseline Learning's surface moves to Logs & Reports as the
+   "Sentry Status" Tile** (see category 9). What remains here —
+   M60, the M86 wardriving family, the M169/M170 recon missions —
+   is missions the user starts, so the category is renamed
+   **Missions**. No tile anywhere enters or enables Sentry.
 8. **Grid-Down** (8 / 1) — The locked Grid-Down resilience suite.
-9. **Logs & Reports** (10 / 3) — Evidence out: on-device logging,
+9. **Logs & Reports** (11 / 4) — Evidence out: on-device logging,
    export, signed plain-language reports, GPS-tagged logs, session
-   dumps.
+   dumps — **and, per DC-1, the Sentry Status Tile (M14's
+   surface)**: posture + coverage honesty, per-place baseline
+   summary, per-class alert counts, and the Sentry-filtered recent
+   alert log with its outcome-label path. Tapping a Sentry pop-up
+   lands here, on that Tile.
 
 **RED TEAM — 8 categories, 298 lines** (+ M29 Overwatch, a detail
 element on the Red home itself)
@@ -713,7 +731,14 @@ hardware-track · M80 meta · M254 held). F-rows: 37/37 homed
 16/16 ride their parent rows. **Unassigned: none.** Every inventory
 line has a home or a named disposition.
 
-### Judgment calls — flagged for Joshua
+### Judgment calls — ALL DECIDED (Decisions Closeout, Dec 24, 2026, 5:50 AM ET)
+
+Closed under Joshua's full decision authority grant (Dec 24, 2026,
+5:50 AM ET — nothing left for his review). Every call below stands
+as designed unless its disposition names a supersession; the
+one-line disposition for each call is in the **Decided
+dispositions** list immediately after item 15. None of the 15
+remains flagged.
 
 1. **Tools placement (the big one):** Tools stays a **third
    home-screen destination** (Blue / Red / Tools + Settings gear),
@@ -761,6 +786,25 @@ line has a home or a named disposition.
 15. **M64 LoRaWAN operator ID** homes in Counter-Surveillance
     (attribution) while its old flow parent M25 now homes in
     Cameras & Recorders — a cross-link, no tap cost.
+
+**Decided dispositions (one line per call — Decisions Closeout,
+Dec 24, 2026, 5:50 AM ET):**
+
+1. Tools as third home destination — **DECIDED: stands** (the Home amendment builds on the same Blue / Red / Tools + gear structure and does not disturb it).
+2. 28 → 29 entry points — **DECIDED: superseded in count by the Home amendment (29 → 31, Blue 10 / Red 9 / Tools 6 / Settings 6); the underlying Blue +1 split stands.**
+3. Locate folded into Counter-Surveillance — **DECIDED: stands.**
+4. M17 Watchlist in Counter-Surveillance, not monitoring — **DECIDED: stands** (reinforced by DC-1: Watchlist is user-driven tracker work, not the always-on Sentry layer).
+5. Keys & Locks absorbs M256 / M463 / F28 across old borders — **DECIDED: stands.**
+6. M519 CatDoS in Wi-Fi Attacks, not Bluetooth — **DECIDED: stands.**
+7. F15 / F16 on Red, F17 in Tools → Comms & Mesh — **DECIDED: stands.**
+8. F1 / F2 / F3 as Tiles in Tools → Apps & Utilities, not Platform — **DECIDED: stands.**
+9. M628 LiDAR mapper in Red → Cameras, not Blue → Airwaves — **DECIDED: stands.**
+10. M442 / M625 pair in Blue → Airwaves, M625 as detail element — **DECIDED: stands.**
+11. M572 / M573 to Blue → Counter-Surveillance; M575 and M559 to Blue → Logs & Reports — **DECIDED: stands.**
+12. M626 / M627 OpenStick node in Tools → Comms & Mesh, not Platform — **DECIDED: stands.**
+13. M630 home Red → Wi-Fi Attacks — **DECIDED: stands, confirmed** (CR-1 Confidence Rule verdict already on record).
+14. M374 re-parented to Cameras & Recorders — **DECIDED: stands** (the Home amendment's Cameras thing-tile is a view over the shared engines and does not change M374's canonical home).
+15. M64 LoRaWAN operator ID in Counter-Surveillance, cross-linked from M25 — **DECIDED: stands.**
 
 ---
 

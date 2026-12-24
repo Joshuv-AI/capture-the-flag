@@ -262,7 +262,7 @@ void ring_cb(lv_event_t *) { blue_alert_play(TONE_LOCATE_BEEP); }
 
 void build_baseline() { build_screen(g_baseline, "Baseline"); }
 void build_csi() { build_screen(g_csi, "CSI Room Sense"); }
-void build_sentry() { build_screen(g_sentry, "Sentry"); }
+void build_sentry() { build_screen(g_sentry, "Sentry Status"); }
 void build_watchlist() { build_screen(g_watchlist, "Watchlist"); }
 void build_locate() {
     build_screen(g_locate, "Locate");
@@ -362,7 +362,11 @@ void blue_poll_cb(lv_timer_t *) {
 const FeatureTile kTiles[] = {
     {"Baseline", "working", go_baseline_cb, false, FEATURE_GRID_BLUE, 20},
     {"CSI Room Sense", "working", go_csi_cb, false, FEATURE_GRID_BLUE, 30},
-    {"Sentry", "working", go_sentry_cb, false, FEATURE_GRID_BLUE, 40},
+    // DECIDED (Closeout DC-1, Dec 24, 2026): this tile is the Sentry
+    // STATUS surface (posture/coverage + sighting log summary), not a
+    // Sentry mode entry — Sentry itself is an always-on platform layer
+    // with no on/off entry point. Screen id "sentry" is unchanged.
+    {"Sentry Status", "working", go_sentry_cb, false, FEATURE_GRID_BLUE, 40},
     {"Locate", "working", go_locate_cb, false, FEATURE_GRID_BLUE, 50},
     {"Spectrum", "working", go_spectrum_cb, false, FEATURE_GRID_BLUE, 60},
     {"Watchlist", "working", go_watchlist_cb, false, FEATURE_GRID_BLUE, 70},

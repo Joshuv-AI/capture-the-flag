@@ -5,6 +5,10 @@
 
 // Sentry Mode (M16) + Watchlist & follower detection (M17) — Blue
 // originals per docs/CURATED-FEATURES.md Blue #3; no upstream winner.
+// DECIDED (Closeout DC-1, Dec 24, 2026): M16 has no tile — Sentry is
+// an always-on platform layer; this engine's user surface is the
+// "Sentry Status" screen (screen id "sentry") under Logs & Reports,
+// a status/log surface, not a mode entry or toggle.
 //
 // Spec: FT-51/FT-52/FT-53/FT-54 with the Lane 6 DECIDED block
 // (gap #8): Sentry wakes every 2 minutes and scans for 10 s (full
