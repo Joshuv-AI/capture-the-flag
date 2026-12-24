@@ -588,8 +588,10 @@ static void test_tuning() {
     CHECK(as.remove("wifi", "ssids.txt"));
 }
 
-// Agent control: pairing gate, physical precedence, verified batch
-// steps, and the destructive-action refusal.
+// Agent control (FINAL LOCK, Dec 24, 2026, 4:56 AM ET): versioned
+// pairing negotiation, capability declaration, co-equal readback
+// senses, pushed event stream, on-device assertions, NO touch-stop,
+// verified batch steps, and the destructive-action refusal.
 struct FakeSink : InputSink {
     int taps = 0, sems = 0, keys = 0;
     int32_t last_x = -1, last_y = -1;
@@ -609,12 +611,21 @@ struct FakeSink : InputSink {
     }
 };
 struct FakeUi : UiStateSource {
+    int state_reads = 0;
+    bool delta = false;
     bool ui_state_json(std::string &out) override {
+        ++state_reads;
         out = "{\"screen\":\"home\",\"elements\":[\"tile-sentry\"]}";
         return true;
     }
     bool screenshot_png(std::vector<uint8_t> &out) override {
         out = {0x89, 'P', 'N', 'G'};
+        return true;
+    }
+    bool supports_screenshot_delta() override { return delta; }
+    bool screenshot_delta_json(std::string &out) override {
+        if (!delta) return false;
+        out = "{\"regions\":[{\"x\":0,\"y\":0,\"w\":10,\"h\":8}]}";
         return true;
     }
 };
@@ -634,10 +645,28 @@ static void test_agent() {
     agent_set_expected_token("bench-123");
     CHECK(!agent_pair("wrong"));
     HttpRequest pr = req("POST", "/api/agent/pair");
-    pr.body = "{\"token\":\"wrong\"}";
+    pr.body = "{\"token\":\"wrong\",\"contract_major\":1,\"contract_minor\":0}";
     CHECK(dash_handle_request(pr).status == 403);
-    pr.body = "{\"token\":\"bench-123\"}";
-    CHECK(dash_handle_request(pr).status == 200);
+
+    // Versioned contract: pairing negotiates the version, and a major
+    // mismatch is reported plainly (both versions named), never
+    // silently interpreted.
+    PairResult mm = agent_pair_negotiate("bench-123", 99, 0);
+    CHECK(mm.status == PairStatus::kVersionMismatch);
+    CHECK(mm.message.find("99.0") != std::string::npos &&
+          mm.message.find("contract 1.0") != std::string::npos);
+    CHECK(!agent_paired());
+    pr.body = "{\"token\":\"bench-123\",\"contract_major\":99,\"contract_minor\":0}";
+    HttpResponse mmr = dash_handle_request(pr);
+    CHECK(mmr.status == 409);
+    CHECK(mmr.body.find("Contract version mismatch") != std::string::npos);
+    pr.body = "{\"token\":\"bench-123\"}";  // no version declared at all
+    CHECK(dash_handle_request(pr).status == 409);
+    pr.body = "{\"token\":\"bench-123\",\"contract_major\":1,\"contract_minor\":0}";
+    HttpResponse pok = dash_handle_request(pr);
+    CHECK(pok.status == 200);
+    CHECK(pok.body.find("\"negotiated_version\":\"1.0\"") != std::string::npos);
+    CHECK(pok.body.find("\"capabilities\"") != std::string::npos);
     CHECK(agent_paired() && agent_control_active());
 
     InputResult tap = agent_input_tap(120, 44);
@@ -649,13 +678,56 @@ static void test_agent() {
     std::vector<uint8_t> png;
     CHECK(agent_screenshot(png, why) && png.size() == 4);
 
-    // Physical touch takes precedence and pauses agent control.
-    agent_note_physical_input();
-    CHECK(agent_paused() && !agent_control_active());
-    CHECK(!agent_input_tap(1, 1).ok);
-    agent_resume();
+    // NO touch-stop (locked spec 7c): there is no pause state, no
+    // paused field, and no resume route — agent control stays active
+    // and a full sequence runs to completion end to end. (The removed
+    // physical-touch-precedence case pinned the opposite; this case
+    // replaces it, per the locked test list.)
+    HttpResponse ast = dash_handle_request(req("GET", "/api/agent/state"));
+    CHECK(ast.status == 200);
+    CHECK(ast.body.find("paused") == std::string::npos);
+    CHECK(ast.body.find("\"contract_version\":\"1.0\"") != std::string::npos);
+    CHECK(dash_handle_request(req("POST", "/api/agent/resume")).status == 404);
     CHECK(agent_control_active());
     CHECK(agent_input_tap(1, 1).ok);
+
+    // Capability declaration: machine-readable, and accurate against
+    // the bound seams — this UI source has no delta support, so the
+    // declaration says so and a delta request fails against the
+    // declaration (not by trial).
+    AgentCapabilities caps = agent_capabilities();
+    CHECK(caps.input_semantic && caps.sense_event_stream &&
+          caps.sense_screenshot_full && caps.assertions_on_device);
+    CHECK(!caps.sense_screenshot_delta && !caps.crash_retrieval && !caps.reset);
+    CHECK(caps.panel_w == 240 && caps.panel_h == 320 && caps.frame_bytes == 153600);
+    HttpResponse capr = dash_handle_request(req("GET", "/api/agent/capabilities"));
+    CHECK(capr.status == 200);
+    CHECK(capr.body.find("\"screenshot_delta\":false") != std::string::npos);
+    CHECK(capr.body.find("\"frame_bytes\":153600") != std::string::npos);
+    std::string dout;
+    CHECK(!agent_screenshot_delta(dout, why));
+    CHECK(why.find("capability declaration") != std::string::npos);
+    // Bind delta support: the declaration flips and the sense works.
+    ui.delta = true;
+    CHECK(agent_capabilities().sense_screenshot_delta);
+    CHECK(agent_screenshot_delta(dout, why) && dout.find("regions") != std::string::npos);
+    CHECK(dash_handle_request(req("GET", "/api/agent/screenshot/delta")).status == 200);
+    ui.delta = false;
+
+    // Event stream: state changes are PUSHED as they happen and read
+    // back by sequence number — reading the stream does not poll the
+    // UI source.
+    int reads_before = ui.state_reads;
+    agent_state_event_push("{\"type\":\"screen\",\"screen\":\"home\"}");
+    agent_state_event_push("{\"type\":\"popup\",\"tier\":\"sentry\"}");
+    std::vector<StateEvent> ev = agent_state_events(0);
+    CHECK(ev.size() == 2 && ev[0].seq == 1 && ev[1].seq == 2);
+    CHECK(agent_state_events(1).size() == 1);
+    HttpRequest evq = req("GET", "/api/agent/events");
+    evq.query = {{"after", "1"}};
+    HttpResponse evr = dash_handle_request(evq);
+    CHECK(evr.status == 200 && evr.body.find("popup") != std::string::npos);
+    CHECK(ui.state_reads == reads_before);
 
     // Reset: unbound seam refuses honestly; bound seam issues.
     CHECK(!agent_reset().ok);
@@ -684,6 +756,53 @@ static void test_agent() {
     std::vector<BatchTraceEntry> t2 = agent_run_batch({a1, a2});
     CHECK(t2.size() == 1 && !t2[0].ok);
     CHECK(sink.taps == taps_before);
+
+    // On-device assertions: expect_state checks are evaluated on the
+    // device, mid-sequence. A pass carries the state; a failure is
+    // reported with the failed check AND the actual state, and the
+    // header policy governs what happens next.
+    BatchStep x1; x1.kind = "expect_state"; x1.expect_screen = "home";
+    x1.expect_present = "tile-sentry"; x1.expect_absent = "tile-nope";
+    BatchStep x2; x2.kind = "checkpoint";
+    std::vector<BatchTraceEntry> xt = agent_run_batch({x1, x2});
+    CHECK(xt.size() == 2 && xt[0].ok && xt[1].ok);
+    CHECK(xt[0].state_json.find("\"screen\":\"home\"") != std::string::npos);
+    // Checkpoint carries BOTH senses: state snapshot + full frame.
+    CHECK(!xt[1].state_json.empty() && xt[1].screenshot_bytes == 4);
+
+    BatchStep y1; y1.kind = "expect_state"; y1.expect_screen = "settings";
+    BatchStep y2; y2.kind = "tap_xy"; y2.x = 5; y2.y = 5;
+    taps_before = sink.taps;
+    std::vector<BatchTraceEntry> yt = agent_run_batch({y1, y2});  // stop policy
+    CHECK(yt.size() == 1 && !yt[0].ok);
+    CHECK(yt[0].detail.find("assertion FAILED") != std::string::npos);
+    CHECK(yt[0].detail.find("expected screen 'settings'") != std::string::npos);
+    CHECK(yt[0].detail.find("\"screen\":\"home\"") != std::string::npos);
+    CHECK(sink.taps == taps_before);
+    std::vector<BatchTraceEntry> yc = agent_run_batch({y1, y2}, false);  // continue
+    CHECK(yc.size() == 2 && !yc[0].ok && yc[1].ok);
+    CHECK(sink.taps == taps_before + 1);
+
+    // A step naming a capability the declaration marks unsupported
+    // fails against the declaration, inside a batch too.
+    BatchStep d1; d1.kind = "screenshot_delta";
+    std::vector<BatchTraceEntry> dt = agent_run_batch({d1});
+    CHECK(dt.size() == 1 && !dt[0].ok);
+    CHECK(dt[0].detail.find("capability declaration") != std::string::npos);
+
+    // expect_state through the router, one request, trace carries state.
+    HttpRequest xr = req("POST", "/api/agent/batch");
+    xr.body = "{\"steps\":[{\"kind\":\"expect_state\",\"expect_screen\":\"home\","
+              "\"expect_present\":\"tile-sentry\"},{\"kind\":\"checkpoint\"}]}";
+    HttpResponse xresp = dash_handle_request(xr);
+    CHECK(xresp.status == 200);
+    CHECK(xresp.body.find("\"screenshot_bytes\":4") != std::string::npos);
+    // Continue policy through the router header field.
+    HttpRequest cr = req("POST", "/api/agent/batch");
+    cr.body = "{\"on_failure\":\"continue\",\"steps\":[{\"kind\":\"expect_state\","
+              "\"expect_screen\":\"nope\"},{\"kind\":\"tap_xy\",\"x\":2,\"y\":2}]}";
+    HttpResponse cresp = dash_handle_request(cr);
+    CHECK(cresp.body.find("\"completed\":2") != std::string::npos);
 
     // Telemetry: console ring + event stream through the router.
     agent_console_feed("boot ok");

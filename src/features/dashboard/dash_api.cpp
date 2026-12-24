@@ -190,7 +190,7 @@ static HttpResponse route_state(const HttpRequest &) {
     out += ",\"records_today\":" + std::to_string(st.records_today);
     out += ",\"detections_today\":" + std::to_string(st.detections_today);
     out += ",\"agent_control\":" + std::string(agent_control_active() ? "true" : "false");
-    out += ",\"agent_paused\":" + std::string(agent_paused() ? "true" : "false");
+    out += ",\"agent_contract_version\":" + jstr(agent_contract_version());
     out += "}";
     return json_response(200, out);
 }
@@ -385,15 +385,38 @@ static long body_long(const std::string &body, const char *key, long dflt,
 
 // ---- agent control / bench automation (dash_agent.h) --------------------
 // All routes except pair require an active pairing (the handlers gate
-// on it); destructive actions have no agent route at all.
+// on it); destructive actions have no agent route at all. There is
+// NO resume route and no paused field: touch does not pause agent
+// control (locked spec 7c, Dec 24, 2026, 4:54 AM ET).
 
 static HttpResponse route_agent_pair(const HttpRequest &req) {
     std::string token = body_field(req.body, "token");
-    if (!agent_pair(token))
-        return error_response(403, "pairing refused: agent control is disabled "
-                                   "or the token does not match");
-    return json_response(200, "{\"ok\":true,\"message\":\"Paired. Agent control "
-                              "is active and shown on the device.\"}");
+    bool fm = false, fn = false;
+    long major = body_long(req.body, "contract_major", -1, fm);
+    long minor = body_long(req.body, "contract_minor", 0, fn);
+    if (!fm) {
+        // No version declared: report the device's version plainly
+        // instead of guessing at the client's contract.
+        std::string msg = "contract version not declared: this device speaks "
+                          "contract " +
+                          agent_contract_version() +
+                          "; declare contract_major/contract_minor at pairing";
+        return error_response(409, msg.c_str());
+    }
+    PairResult r = agent_pair_negotiate(token, static_cast<int>(major),
+                                        static_cast<int>(minor));
+    if (r.status == PairStatus::kVersionMismatch)
+        return error_response(409, r.message.c_str());
+    if (r.status != PairStatus::kPaired)
+        return error_response(403, r.message.c_str());
+    std::string out = "{\"ok\":true,\"contract_version\":";
+    out += jstr(agent_contract_version());
+    out += ",\"negotiated_version\":\"" +
+           std::to_string(r.negotiated_major) + "." +
+           std::to_string(r.negotiated_minor) + "\"";
+    out += ",\"message\":" + jstr(r.message);
+    out += ",\"capabilities\":" + agent_capabilities_json() + "}";
+    return json_response(200, out);
 }
 
 static HttpResponse route_agent_state(const HttpRequest &) {
@@ -401,9 +424,35 @@ static HttpResponse route_agent_state(const HttpRequest &) {
     out += agent_paired() ? "true" : "false";
     out += ",\"active\":";
     out += agent_control_active() ? "true" : "false";
-    out += ",\"paused\":";
-    out += agent_paused() ? "true" : "false";
+    out += ",\"contract_version\":" + jstr(agent_contract_version());
     out += "}";
+    return json_response(200, out);
+}
+
+static HttpResponse route_agent_capabilities(const HttpRequest &) {
+    if (!agent_paired()) return error_response(403, "agent control is not paired");
+    return json_response(200, agent_capabilities_json());
+}
+
+static HttpResponse route_agent_events(const HttpRequest &req) {
+    if (!agent_paired()) return error_response(403, "agent control is not paired");
+    long after = query_long(req, "after", 0);
+    if (after < 0) after = 0;
+    std::vector<StateEvent> events =
+        agent_state_events(static_cast<uint64_t>(after));
+    std::string out = "{\"events\":[";
+    for (std::size_t i = 0; i < events.size(); ++i) {
+        if (i) out += ",";
+        out += "{\"seq\":" + std::to_string(events[i].seq);
+        out += ",\"event\":" + events[i].json + "}";
+    }
+    out += "]}";
+    return json_response(200, out);
+}
+
+static HttpResponse route_agent_screenshot_delta(const HttpRequest &) {
+    std::string out, why;
+    if (!agent_screenshot_delta(out, why)) return error_response(409, why.c_str());
     return json_response(200, out);
 }
 
@@ -445,6 +494,9 @@ static HttpResponse route_agent_batch(const HttpRequest &req) {
             s.target = body_field(obj, "target");
             s.action = body_field(obj, "action");
             s.key_name = body_field(obj, "key");
+            s.expect_screen = body_field(obj, "expect_screen");
+            s.expect_present = body_field(obj, "expect_present");
+            s.expect_absent = body_field(obj, "expect_absent");
             bool f = false;
             s.value = static_cast<int32_t>(body_long(obj, "value", 0, f));
             s.x = static_cast<int32_t>(body_long(obj, "x", 0, f));
@@ -456,8 +508,12 @@ static HttpResponse route_agent_batch(const HttpRequest &req) {
         }
     }
     if (steps.empty()) return error_response(400, "no steps in batch");
-    std::vector<BatchTraceEntry> trace = agent_run_batch(steps);
-    std::string out = "{\"trace\":[";
+    // Sequence header policy: "on_failure":"continue" runs past a
+    // failed step/assertion; anything else is the stop policy.
+    bool stop_on_failure = body_field(req.body, "on_failure") != "continue";
+    std::vector<BatchTraceEntry> trace = agent_run_batch(steps, stop_on_failure);
+    std::string out = "{\"contract_version\":" + jstr(agent_contract_version());
+    out += ",\"trace\":[";
     bool all_ok = true;
     for (std::size_t i = 0; i < trace.size(); ++i) {
         if (i) out += ",";
@@ -465,7 +521,13 @@ static HttpResponse route_agent_batch(const HttpRequest &req) {
         out += "{\"index\":" + std::to_string(trace[i].index);
         out += ",\"kind\":" + jstr(trace[i].kind);
         out += ",\"ok\":" + std::string(trace[i].ok ? "true" : "false");
-        out += ",\"detail\":" + jstr(trace[i].detail) + "}";
+        out += ",\"detail\":" + jstr(trace[i].detail);
+        if (!trace[i].state_json.empty())
+            out += ",\"state\":" + trace[i].state_json;
+        if (trace[i].screenshot_bytes)
+            out += ",\"screenshot_bytes\":" +
+                   std::to_string(trace[i].screenshot_bytes);
+        out += "}";
     }
     out += "],\"completed\":" + std::to_string(trace.size());
     out += ",\"total\":" + std::to_string(steps.size()) + "}";
@@ -526,12 +588,6 @@ static HttpResponse route_agent_reset(const HttpRequest &) {
     std::string out = "{\"ok\":" + std::string(r.ok ? "true" : "false");
     out += ",\"message\":" + jstr(r.message) + "}";
     return json_response(r.ok ? 200 : 409, out);
-}
-
-static HttpResponse route_agent_resume(const HttpRequest &) {
-    if (!agent_paired()) return error_response(403, "agent control is not paired");
-    agent_resume();
-    return json_response(200, "{\"ok\":true,\"message\":\"Agent control resumed.\"}");
 }
 
 // ---- tuning: knobs, profiles, uploads (dash_tuning.h) -------------------
@@ -781,8 +837,12 @@ HttpResponse dash_handle_request(const HttpRequest &req) {
     if (req.method == "GET" && p == "/api/agent/telemetry")
         return route_agent_telemetry(req);
     if (req.method == "POST" && p == "/api/agent/reset") return route_agent_reset(req);
-    if (req.method == "POST" && p == "/api/agent/resume")
-        return route_agent_resume(req);
+    if (req.method == "GET" && p == "/api/agent/capabilities")
+        return route_agent_capabilities(req);
+    if (req.method == "GET" && p == "/api/agent/events")
+        return route_agent_events(req);
+    if (req.method == "GET" && p == "/api/agent/screenshot/delta")
+        return route_agent_screenshot_delta(req);
     if (req.method == "POST" && p == "/api/update/apply")
         return action_response(dash_actions().apply_update(body_field(req.body, "kind")));
     if (req.method == "POST" && p == "/api/verify")
