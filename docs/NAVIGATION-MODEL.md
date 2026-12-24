@@ -530,7 +530,12 @@ lines) / direct Tiles. Full table: NAVIGATION-ASSIGNMENTS.md Part 2.
    guard, replay watch, integrity score, Replay Lab).
 6. **Premises & Doors** (6 / 2) — Checkups for places: guided
    scenario sweeps (hotel, new home, car) and the Door Census /
-   Door Posture / Threshold Lab suite.
+   Door Posture / Threshold Lab suite. **AMENDED Dec 24, 2026,
+   5:40–5:42 AM ET:** the Door Census suite (M54/M55/M56) and the
+   later-added M675 re-homed to the new **Home** category (see
+   the HOME section at the end of this document); this category
+   keeps the place-checkups (M22/M23 + M443 inheritance) — 3
+   lines / 1 Tile after the amendment.
 7. **Sentry & Missions** (15 / 5) — Monitoring over time: Baseline
    Learning, Sentry Mode, mesh sensing, the wardriving rigs, recon
    missions, Subdriving.
@@ -756,3 +761,105 @@ line has a home or a named disposition.
 15. **M64 LoRaWAN operator ID** homes in Counter-Surveillance
     (attribution) while its old flow parent M25 now homes in
     Cameras & Recorders — a cross-link, no tap cost.
+
+---
+
+## Dec 24, 2026 — HOME category (Joshua's decision, 5:40 AM ET; corrected 5:42 AM ET)
+
+**The decision.** Both teams gain a **Home** category (house
+icon). **Blue → Home** is the home's detection/posture side;
+**Red → Home** is control of the user's own home devices.
+Inside Home: **one tile per thing** — **Fridge · Thermostat ·
+Lights · Garage · Locks & Doors · Cameras · Remotes ·
+Registers** — never one giant combined "detect" blob. Joshua's
+reason: someone looking for only remotes must land straight on
+remotes. Detection and control for the same thing live on that
+thing's own screen: on the Blue side the thing's screen is its
+detection/posture view; on the Red side the same thing's screen
+carries its control, below the detection summary where the row
+structure puts both on one screen.
+
+**The correction (Joshua, Dec 24, 2026, 5:42 AM ET) — this
+supersedes the 5:40 AM design's commercial exclusion.**
+Commercial/industrial rows home by THING too. **Nothing is left
+out of Home.** The organizing principle is the thing, not the
+setting: a fridge is under Fridge whether it is a home fridge
+(M676) or a commercial case controller (M678) with its
+supervisor census (M679); registers are under Registers (M674);
+building thermostats are under Thermostat. Inside a thing's
+screen, home vs commercial/building variants are **sections of
+that screen** (detection up top, control below where control
+exists, per variant section as the row structure dictates).
+His reason: a user should always know exactly where to look for
+a thing, and nothing should be excluded from that. Only a row
+that genuinely has no thing — pure network, platform, or
+tooling rows — keeps a professional-category home.
+
+**Tiles are destinations, not scanners.** The detection engines
+stay shared underneath: one census engine (the M5/M135 scan
+machinery, M149/M282 LAN discovery, M35 census, M74/M527
+802.15.4 machinery, the DOOR-SIGNATURES fingerprint method)
+feeds every Home tile. A Home tile is a view over that engine
+filtered to its thing — opening Fridge does not start a
+fridge-only scan, and no engine is duplicated per tile. The
+same holds on the control side: thing screens drive the shared
+control channels their rows specify. **Search keeps finding
+everything by name and upstream name** (§8.2, unchanged): a
+thing's rows are findable by their own names, their upstream
+names, and the thing name, wherever the user starts.
+
+**What re-homed** (exactly once each; full lines and
+supersession notes in NAVIGATION-ASSIGNMENTS.md Part 2 +
+its Home addendum):
+
+- **Blue → Home:** M54 Door Census (Tile, Locks & Doors) with
+  M55 Door Posture and M56 Threshold Lab following as
+  flow-steps · M675 Lighting Census (Tile, Lights) · M674
+  Register / POS Census (Tile, Registers) · M679 Commercial
+  Refrigeration Supervisor Census (Tile, Fridge — commercial
+  section).
+- **Red → Home:** M676 Refrigerator Control (Tile, Fridge —
+  residential section) · M678 Commercial Refrigeration Control
+  (flow-step of M676 — Fridge, commercial section) · M677
+  Lighting Control (Tile, Lights).
+- **Superseded placements:** Blue → Premises & Doors for
+  M54/M55/M56 (Dec 24 revamp), M675 (lane/lighting-detection-
+  spec @ ca1cb01) and M674 (lane/pos-detection-spec @ f55c66f);
+  Blue → Premises & Doors flow-step of M675 for M677
+  (lane/lighting-control-spec @ 590e35f) — M677 also changes
+  side, Blue → Red, because Red → Home is where own-device
+  control lives under this decision; the provisional
+  Tools → Appliance Control placements recorded on the
+  M676/M678/M679 matrix rows (fridge lanes @ 162d111 /
+  ac0d360). Blue → Premises & Doors keeps the place-checkups:
+  M22 Guided Scenario Sweeps, M23 Privacy Checkup, M443
+  inheritance (3 lines / 1 Tile).
+
+**Budgets, re-verified.** Home grid = **8 thing-tiles per
+team**: inside ≤12 visible without scrolling and the ≤24
+direct-Tile cap (§9). Direct row-Tiles homed in Home: Blue 3
+(M54, M675, M679), Red 2 (M676, M677). Depth: mode-pick home →
+team (1) → Home (2) → thing (3) = **≤3 taps ✓**; flow-steps
+under a thing tile (M55, M56, M678) land at tap 4 under the
+standing flow-step allowance. **Entry points: 29 → 31** (Blue
+9 → 10, Red 8 → 9, Tools 6, Settings 6) — Blue sits exactly at
+Joshua's Dec 24 per-team bound (~10), Red inside it. Category
+line counts after this change: Blue → Home 5 lines, Red → Home
+3 lines, Blue → Premises & Doors 3 lines; side totals Blue 135,
+Red 302, table total 693 lines — full recount in the
+assignments addendum.
+
+**Thing-tiles without a dedicated row (flagged, not
+invented).** Thermostat, Garage, Cameras, and Remotes tiles
+exist on both teams as destinations from day one; their views
+are fed by the shared engines above. No thermostat row exists
+in the matrix yet (BACnet appears only as docs-only material
+inside the M678/M679 brief) — when one is specced, it homes
+under Thermostat by this section's rule. The camera and remote
+rows that do exist (M31/M25 censuses, M315/M236 IR family,
+F15/F19/F20 sub-GHz family, M463 Lockpicker) keep their
+professional homes: they are premises-general suites and
+general transmit toolkits, not own-home rows — the reasoning is
+recorded per row in the assignments addendum. That is the
+§3-rule-11 pattern applied honestly: the tile is the user's
+destination; the row's one canonical home is unchanged.

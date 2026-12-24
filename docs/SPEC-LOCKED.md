@@ -485,3 +485,34 @@ check-in) show for a few seconds, then the underlying state returns.
   under the Dec 24 confidence rule (docs-only, no source) and
   **M630's home CONFIRMED** — Red → Wi-Fi Attacks, Tile (CR-1
   verdict Dec 24, 2026: SURVIVES under the Confidence Rule).
+- **HOME category (Joshua, Dec 24, 2026, 5:40 AM ET; corrected
+  5:42 AM ET).** Both teams gain a **Home** category (house
+  icon): Blue → Home is the home's detection/posture side,
+  Red → Home is control of the user's own home devices. Inside
+  Home, **one tile per thing** — Fridge · Thermostat · Lights ·
+  Garage · Locks & Doors · Cameras · Remotes · Registers — never
+  one combined detect blob; detection and control for the same
+  thing live on that thing's own screen. **The 5:42 AM
+  correction supersedes the 5:40 design's commercial
+  exclusion:** commercial/industrial rows home by THING too —
+  nothing is left out of Home (M674 Registers, M678/M679
+  commercial refrigeration under Fridge, building thermostats
+  under Thermostat); inside a thing's screen, home vs
+  commercial variants are sections. Only a row with genuinely
+  no thing keeps a professional-category home. The detection
+  engines stay shared underneath — tiles are destinations/views
+  over one census engine, not separate scanners — and search
+  keeps finding everything by feature name and upstream name.
+  Re-homed exactly once each: M54/M55/M56 (Blue → Home, Locks &
+  Doors), M675 (Blue → Home, Lights), M674 (Blue → Home,
+  Registers), M679 (Blue → Home, Fridge), M676 (Red → Home,
+  Fridge), M677 (Red → Home, Lights), M678 (Red → Home, Fridge
+  flow-step) — superseding their Blue → Premises & Doors and
+  provisional Tools → Appliance Control placements, recorded on
+  their lines in `repo/docs/NAVIGATION-ASSIGNMENTS.md` Part 2 +
+  Home addendum and in `repo/docs/NAVIGATION-MODEL.md` ("Dec
+  24, 2026 — HOME category"). **Entry-point count AMENDED from
+  29 to 31** (Blue 10 + Red 9 + Tools 6 + Settings 6); tap
+  budgets unchanged (home → team → Home → thing = ≤3 taps;
+  Home grid = 8 thing-tiles, inside the ≤12-visible and ≤24-cap
+  budgets).
