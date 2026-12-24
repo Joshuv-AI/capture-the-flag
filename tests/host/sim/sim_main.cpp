@@ -448,7 +448,7 @@ void phase_a() {
     // Lane 2 landed its Blue module and Lane 5 removed the 11 planned
     // core tiles (same names/orders): every Blue tile is now a working
     // tile that navigates to its own screen, and Back returns to Blue.
-    const char *blue_working[] = {"Baseline",   "CSI Room Sense", "Sentry",
+    const char *blue_working[] = {"Baseline",   "CSI Room Sense", "Sentry Status",
                                   "Locate",     "Spectrum",       "Watchlist",
                                   "Attack-Against-You", "Guided Sweeps",
                                   "Echo Guard", "Door Census",    "Grid-Down",
@@ -895,7 +895,7 @@ void phase_a() {
     // removal list is in Lane 2's report); A06/A07 above predate the
     // landing and are expected to flag the duplication until then.
     const struct { const char *id; const char *title; } blue_screens[] = {
-        {"baseline", "Baseline"}, {"csi", "CSI Room Sense"}, {"sentry", "Sentry"},
+        {"baseline", "Baseline"}, {"csi", "CSI Room Sense"}, {"sentry", "Sentry Status"},
         {"watchlist", "Watchlist"}, {"locate", "Locate"}, {"attack", "Attack-Against-You"},
         {"sweeps", "Guided Sweeps"}, {"spectrum", "Spectrum"}, {"echo_guard", "Echo Guard"},
         {"door_census", "Door Census"}, {"grid_down", "Grid-Down"},

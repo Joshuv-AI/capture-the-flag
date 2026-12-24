@@ -39,7 +39,7 @@ Tracker, EW intel, NTLMv2 cracker stay in Tools → Intel Library).
 | M13 | "Focused niche excellence" framing (improvement #11) | — | — | — (cut-with-reason) | no home by decision: the matrix cut this feature; assigning one would contradict its disposition |
 | M14 | Baseline Learning — "Know Your Normal" | Blue | Guard | Tile | — |
 | M15 | CSI Room Sense | Blue | Live | Tile | — |
-| M16 | Sentry Mode | Blue | Guard | Tile | — | — ANNOTATION (Dec 24, 2026, G10 repair): Sentry Mode is an ALWAYS-ON platform layer from boot (SPEC-LOCKED Sentry block; NAVIGATION-MODEL annotation), not a plain destination tile; what becomes of the Sentry tiles is Joshua's open call, recorded in both docs.
+| M16 | Sentry Mode | Blue | Guard | Tile | — | — ANNOTATION (Dec 24, 2026, G10 repair): Sentry Mode is an ALWAYS-ON platform layer from boot (SPEC-LOCKED Sentry block; NAVIGATION-MODEL annotation), not a plain destination tile; the Sentry tiles are DECIDED in the Closeout addendum at the end of this document (DC-1: M16 tile removed → Platform; M14 surface → Logs & Reports "Sentry Status").
 | M17 | Watchlist + follower detection | Blue | Guard | Tile | — |
 | M18 | Locate Mode (RSSI homing) | Blue | Locate | Tile | — |
 | M19 | RING IT (command found tracker to play its sound) | Blue | Locate | Detail element | inside M18 Locate target view (model §2) |
@@ -612,9 +612,9 @@ itself.
 | M11 | False-positive filtering | Platform | Cross-cutting (platform — no tile) | Platform | filtering behavior across all detectors |
 | M12 | Dual-core split (scan core 0 / UI core 1) | Platform | Cross-cutting (platform — no tile) | Platform | dual-core split (named Platform in model §2) |
 | M13 | "Focused niche excellence" framing (improvement #11) | — | — | — (dispositioned) | No home — cut-with-reason (matrix disposition stands) |
-| M14 | Baseline Learning — "Know Your Normal" | Blue | Sentry & Missions | Tile | — |
+| M14 | Baseline Learning — "Know Your Normal" | Blue | Logs & Reports | Tile | — | DECIDED (Closeout DC-1, Dec 24, 2026): the surface is the **"Sentry Status"** Tile under Logs & Reports — posture/coverage, baseline summary, per-class alert counts, Sentry alert log; the M14 engine stays platform machinery. |
 | M15 | CSI Room Sense | Blue | Airwaves | Tile | — |
-| M16 | Sentry Mode | Blue | Sentry & Missions | Tile | — | — ANNOTATION (Dec 24, 2026, G10 repair): Sentry Mode is an ALWAYS-ON platform layer from boot (SPEC-LOCKED Sentry block; NAVIGATION-MODEL annotation), not a plain destination tile; what becomes of the Sentry tiles is Joshua's open call, recorded in both docs.
+| M16 | Sentry Mode | Platform | Cross-cutting (platform — no tile) | Platform | — | DECIDED (Closeout DC-1, Dec 24, 2026): tile REMOVED — Sentry is an ALWAYS-ON platform layer from boot, no destination, no on/off entry point; its status/log surface is M14's "Sentry Status" Tile under Blue → Logs & Reports. |
 | M17 | Watchlist + follower detection | Blue | Counter-Surveillance | Tile | — |
 | M18 | Locate Mode (RSSI homing) | Blue | Counter-Surveillance | Tile | — |
 | M19 | RING IT (command found tracker to play its sound) | Blue | Counter-Surveillance | Detail element | inside M18 Locate target view (model §2) |
@@ -664,7 +664,7 @@ itself.
 | M57 | Definition Updates | Settings | Updates | Settings entry | — |
 | M58 | Signed plain-language reporting (Ed25519 logs) | Blue | Logs & Reports | Tile | — |
 | M59 | GPS-tagged logs | Blue | Logs & Reports | Detail element | element of the M58/M8 reports surface (design screen 16) |
-| M60 | Mesh sensing (Phase 2) | Blue | Sentry & Missions | Tile | — |
+| M60 | Mesh sensing (Phase 2) | Blue | Missions | Tile | — |
 | M61 | Car Mode (listen-only CAN) | Tools | Bus & Bench | Tile | — |
 | M62 | Duress PIN | Settings | Identity & Privacy | Settings entry | — |
 | M63 | UPDATE SQUAD (fleet-propagated OTA) | Settings | Updates | Settings entry | — |
@@ -690,18 +690,18 @@ itself.
 | M83 | SMB explorer | Red | Routers & Networks | Tile | — |
 | M84 | WEP / WPA3 attack set | Red | Wi-Fi Attacks | Tile | — |
 | M85 | CSI Radar + CSI-Beacon | Blue | Airwaves | Inherits winner | → M15 (deduped into M15; home is the winner's) |
-| M86 | Wardriving master/slave rig + offline-map wardriving | Blue | Sentry & Missions | Tile | — |
+| M86 | Wardriving master/slave rig + offline-map wardriving | Blue | Missions | Tile | — |
 | M87 | FindMy advertiser | Red | Bluetooth | Flow-step | M495 Spoof & Clone flow |
 | M88 | EvilChatMesh LoRa chat | Tools | Comms & Mesh | Tile | — |
 | M89 | NRF24 128-channel spectrum | Red | Sub-GHz & RF | Flow-step | M500 ESB & MouseJack flow |
 | M90 | PCAP-to-SD packet monitor | Red | Capture & Harvest | Tile | — |
 | M91 | PMKID / handshake capture components | Red | Capture & Harvest | Tile | — |
-| M92 | Node/Core clustering (multi-node wardriving aggregation) | Blue | Sentry & Missions | Inherits winner | → M60 (deduped into M60; home is the winner's) |
+| M92 | Node/Core clustering (multi-node wardriving aggregation) | Blue | Missions | Inherits winner | → M60 (deduped into M60; home is the winner's) |
 | M93 | KARR passive car-alarm verdict (as a named feature) | Tools | Bus & Bench | Detail element | inside M61 Car Mode detail view (and the device detail view; model §6) |
 | M94 | VALHALLA posture gate | Platform | Cross-cutting (platform — no tile) | Platform | VALHALLA posture-gate pattern behind hold-to-confirm (model §2) |
 | M95 | SNEAK calibration game | Settings | About & Board | Settings entry | — |
 | M96 | NEWSROOM mode + retro-OS alert skins | Settings | Display & Sound | Settings entry | — |
-| M97 | SquachMesh | Blue | Sentry & Missions | Inherits winner | → M60 (deduped into M60; home is the winner's) |
+| M97 | SquachMesh | Blue | Missions | Inherits winner | → M60 (deduped into M60; home is the winner's) |
 | M98 | Printer discovery + raw print jobs | Tools | Intel Library | Tile | — |
 | M99 | Wireshark-over-serial live capture | Red | Capture & Harvest | Tile | — |
 | M100 | Pwngrid peer detection | Blue | Counter-Surveillance | Flow-step | M26 Pentest-hardware detection |
@@ -717,8 +717,8 @@ itself.
 | M110 | RL-learned channel picker (gotchi mode) | Platform | Cross-cutting (platform — no tile) | Platform | parked R&D; channel-picking behavior inside scan/capture engines |
 | M111 | Silent-Failure / Verified-Write Rule | Platform | Cross-cutting (platform — no tile) | Platform | Verified-Write Rule; surfaces on dashboard status + every capture result (model §2) |
 | M112 | Format interop requirements (WigleWifi-1.6 CSV · pcap → hashcat 22000 · Flipper `.sub`) | Platform | Cross-cutting (platform — no tile) | Platform | format interop; surfaces at export (B8) and .sub import (R6) (model §2) |
-| M113 | Dedicated dual-ESP32 wardriving rig | Blue | Sentry & Missions | Flow-step | M86 Wardriving rig |
-| M114 | Dual-band wardriving via C5 slave nodes (5 GHz) | Blue | Sentry & Missions | Flow-step | M86 Wardriving rig |
+| M113 | Dedicated dual-ESP32 wardriving rig | Blue | Missions | Flow-step | M86 Wardriving rig |
+| M114 | Dual-band wardriving via C5 slave nodes (5 GHz) | Blue | Missions | Flow-step | M86 Wardriving rig |
 | M115 | EMP "detection" | — | — | — (dispositioned) | No home — cut-with-reason (matrix disposition stands) |
 | M116 | Internet-fed attack warnings | — | — | — (dispositioned) | No home — cut-with-reason (matrix disposition stands) |
 | M117 | Prediction claims (any feature) | — | — | — (dispositioned) | No home — cut-with-reason (matrix disposition stands) |
@@ -740,7 +740,7 @@ itself.
 | M133 | Quiet Time attack | Red | Wi-Fi Attacks | Flow-step | M132 More Attacks flow |
 | M134 | Bluetooth Analyzer | Blue | Airwaves | Flow-step | M135 BLE Observe flow |
 | M135 | Bluetooth Sniffer | Blue | Airwaves | Tile | — (anchor tile of the BLE Observe flow) |
-| M136 | Bluetooth Wardrive | Blue | Sentry & Missions | Flow-step | M86 Wardriving rig |
+| M136 | Bluetooth Wardrive | Blue | Missions | Flow-step | M86 Wardriving rig |
 | M137 | AirTag Sniff | Blue | Counter-Surveillance | Tile | — |
 | M138 | AirTag Monitor | Blue | Counter-Surveillance | Inherits winner | → M137 (deduped into M137; home is the winner's) |
 | M139 | iBeacon Sniff and Info | Blue | Airwaves | Flow-step | M135 BLE Observe flow |
@@ -773,8 +773,8 @@ itself.
 | M166 | Select Evil Portal HTML | Red | Wi-Fi Attacks | Inherits winner | → M101 (deduped into M101; home is the winner's) |
 | M167 | Join WiFi | Settings | Radios & Power | Settings entry | — |
 | M168 | Saved Wi-Fi profiles (multiple) | Settings | Radios & Power | Settings entry | — |
-| M169 | Recon — Start WiFi | Blue | Sentry & Missions | Tile | — (anchor tile of the Recon missions flow) |
-| M170 | Recon — Start BLE | Blue | Sentry & Missions | Flow-step | M169 Recon missions |
+| M169 | Recon — Start WiFi | Blue | Missions | Tile | — (anchor tile of the Recon missions flow) |
+| M170 | Recon — Start BLE | Blue | Missions | Flow-step | M169 Recon missions |
 | M171 | Recon Desktop Tool | Tools | Files & Data | Tile | host-side (model §3 rule 9) |
 | M172 | Direct Upload | Tools | Files & Data | Tile | — |
 | M173 | GPS Data | Tools | GPS & Maps | Tile | — |
@@ -1170,7 +1170,7 @@ itself.
 | M563 | OUI Database browsable vendor cards with "add all signatures" | Tools | Intel Library | Tile | — |
 | M564 | Config lock / burn-in, BOOT-hold clears lock, NVS survives reflash | Settings | Identity & Privacy | Settings entry | — |
 | M565 | MAC randomisation on every boot | Settings | Identity & Privacy | Inherits winner | → M165 (deduped into M165; home is the winner's) |
-| M566 | Remote node fleet key, fingerprint-only display, lock-to-mesh on power-up | Blue | Sentry & Missions | Inherits winner | → M60 (deduped into M60; home is the winner's) |
+| M566 | Remote node fleet key, fingerprint-only display, lock-to-mesh on power-up | Blue | Missions | Inherits winner | → M60 (deduped into M60; home is the winner's) |
 | M567 | Over-mesh firmware update of remote nodes | Settings | Updates | Inherits winner | → M63 (deduped into M63; home is the winner's) |
 | M568 | AXEOFF buzzer-only UX (boot arpeggio, proximity lub-dub, lost tone) | Platform | Cross-cutting (platform — no tile) | Platform | headless buzzer-only UX variant of the B3 detector surface (enumeration: UX variant of M26/M18, not new sensing) |
 | M569 | PCAP/BLE-Sniff per-frame CSV snapshot from dashboard | Blue | Logs & Reports | Inherits winner | → M8 (deduped into M8; home is the winner's) |
@@ -1216,11 +1216,11 @@ itself.
 | M609 | TV-B-Gone / Samsung Smart Remote / IR Clone | Red | IR & Remotes | Inherits winner | → M236 (deduped into M236; home is the winner's) |
 | M610 | IR LED Test | Settings | About & Board | Settings entry | — |
 | M611 | Argus mood sprite / gotchi hunt modes | Tools | Apps & Utilities | Inherits winner | → M365 (deduped into M365; home is the winner's) |
-| M612 | PigSync ESP-NOW presence beacon | Blue | Sentry & Missions | Inherits winner | → M60 (deduped into M60; home is the winner's) |
+| M612 | PigSync ESP-NOW presence beacon | Blue | Missions | Inherits winner | → M60 (deduped into M60; home is the winner's) |
 | M613 | Tools bundle: Flashlight, Stopwatch, Dice/Coin/8-Ball, Morse, Calculator, Screen Test, SD Format | Tools | Apps & Utilities | Tile | — |
 | M614 | MAC Randomizer (tool) | Settings | Identity & Privacy | Inherits winner | → M165 (deduped into M165; home is the winner's) |
 | M615 | Keyboard-first letter-mnemonic menus + typed parameters | Shell | Home surfaces | Inherits winner | → M3 (deduped into M3; home is the winner's) |
-| M616 | TRIDENT remote 5 GHz deauth / dual-band scan via satellite | Blue | Sentry & Missions | Inherits winner | → M114 (deduped into M114; home is the winner's) |
+| M616 | TRIDENT remote 5 GHz deauth / dual-band scan via satellite | Blue | Missions | Inherits winner | → M114 (deduped into M114; home is the winner's) |
 | M617 | Bus Pirate-style bytecode scripting | Tools | Bus & Bench | Inherits winner | → M102 (deduped into M102; home is the winner's) |
 | M618 | Python scripting over serial | Tools | Bus & Bench | Inherits winner | → M102 (deduped into M102; home is the winner's) |
 | M619 | Web flasher install | Tools | Files & Data | Inherits winner | → M488 (deduped into M488; home is the winner's) |
@@ -1256,7 +1256,7 @@ itself.
 | F15 | Sub-GHz Remote (5-slot saved-signal remote) | Red | Sub-GHz & RF | Tile | — |
 | F16 | Sub-GHz Playlist (timed .sub sequences) | Red | Sub-GHz & RF | Flow-step | M105 Sub-GHz Capture & Replay |
 | F17 | Sub-GHz Chat (CC1101 text chat) | Tools | Comms & Mesh | Tile | — |
-| F18 | Subdriving (GPS-tagged sub-GHz wardriving) | Blue | Sentry & Missions | Flow-step | M86 Wardriving rig |
+| F18 | Subdriving (GPS-tagged sub-GHz wardriving) | Blue | Missions | Flow-step | M86 Wardriving rig |
 | F19 | Rolling-code counter control (FAAC / BFT / AN-Motors / Alutech) | Red | Sub-GHz & RF | Flow-step | M105 Sub-GHz Capture & Replay |
 | F20 | Rolling-code lab trio (Nice O-Code recovery, Security+ PIN finder, Seed Capturer) | Red | Sub-GHz & RF | Flow-step | M105 Sub-GHz Capture & Replay |
 | F21 | iButton Fuzzer | Red | Keys & Locks | Flow-step | M256 iButton flow |

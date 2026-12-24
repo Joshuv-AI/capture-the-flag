@@ -348,7 +348,20 @@ Disclosure changes **order and emphasis, never availability**. Nothing is
 ever unlocked, purchased, or settings-gated into visibility.
 
 - **First run:** setup wizard (Wi-Fi, calibration — SNEAK, M95, is the
-  calibration game woven into it) → mode-pick home. Blue home leads with
+  calibration game woven into it) → mode-pick home. **EXTENDED
+  (Decisions Closeout DC-5 / G8, Dec 24, 2026, 5:50 AM ET — ADOPTED):**
+  the wizard continues into a five-step first-run checklist for the
+  Dec 24 systems, in this order — (1) SD card insert + card-prep
+  (device format, press-and-hold confirm) when the card needs it;
+  (2) first definition pack, completing only on a verified load;
+  (3) the Sentry learning-window explanation (always-on, learning
+  this place, no toggle exists); (4) first dashboard connect (QR +
+  URL; also syncs the clock silently); (5) optional agent pairing,
+  explicitly optional. Each step carries persisted
+  completed/skipped state shared identically with the dashboard
+  checklist; skipped steps stay honestly visible (an uninserted
+  card keeps the not-logging state showing) and never block or
+  re-nag. Full scope: SPEC-LOCKED Decisions Closeout DC-5. Blue home leads with
   **Guided Scenario Sweeps** (B5) as the front door — "Hotel room,"
   "New home," "Am I being followed" — because a new user has a *situation*,
   not a feature name. Red home shows its categories with a one-time,
@@ -536,23 +549,28 @@ lines) / direct Tiles. Full table: NAVIGATION-ASSIGNMENTS.md Part 2.
    the HOME section at the end of this document); this category
    keeps the place-checkups (M22/M23 + M443 inheritance) — 3
    lines / 1 Tile after the amendment.
-7. **Sentry & Missions** (15 / 5) — Monitoring over time: Baseline
-   Learning, Sentry Mode, mesh sensing, the wardriving rigs, recon
-   missions, Subdriving.
-   **ANNOTATION (Dec 24, 2026, 3:37 AM ET): the Sentry half of this
-   category is SUPERSEDED AS A DESTINATION by Joshua's always-on
-   decision** — Sentry is a platform layer running from boot in every
-   context, not a place the user navigates to; its detections (the
-   nine required classes in SPEC-LOCKED.md's Sentry block) fire as
-   overlay pop-up alerts over any screen. The category is NOT
-   restructured here: what becomes of the existing Sentry tiles
-   (candidate: alert status / log surfaces, e.g. under Logs &
-   Reports) is Joshua's open call, recorded in the spec block;
-   **Missions stays a destination** either way.
+7. **Missions** (13 / 3) — Monitoring the user starts: mesh
+   sensing, the wardriving rigs, recon missions, Subdriving.
+   **DECIDED (Decisions Closeout, Dec 24, 2026, 5:50 AM ET — full
+   decision authority grant; SPEC-LOCKED Decisions Closeout DC-1):**
+   this category was "Sentry & Missions" (15 / 5) until this
+   closeout. The candidate on record is ADOPTED: **M16 Sentry Mode
+   is removed as a Tile and becomes a Platform line** (Sentry is an
+   always-on layer from boot, not a destination — the Dec 24,
+   3:37 AM annotation is now executed, not pending), and **M14
+   Baseline Learning's surface moves to Logs & Reports as the
+   "Sentry Status" Tile** (see category 9). What remains here —
+   M60, the M86 wardriving family, the M169/M170 recon missions —
+   is missions the user starts, so the category is renamed
+   **Missions**. No tile anywhere enters or enables Sentry.
 8. **Grid-Down** (8 / 1) — The locked Grid-Down resilience suite.
-9. **Logs & Reports** (10 / 3) — Evidence out: on-device logging,
+9. **Logs & Reports** (11 / 4) — Evidence out: on-device logging,
    export, signed plain-language reports, GPS-tagged logs, session
-   dumps.
+   dumps — **and, per DC-1, the Sentry Status Tile (M14's
+   surface)**: posture + coverage honesty, per-place baseline
+   summary, per-class alert counts, and the Sentry-filtered recent
+   alert log with its outcome-label path. Tapping a Sentry pop-up
+   lands here, on that Tile.
 
 **RED TEAM — 8 categories, 298 lines** (+ M29 Overwatch, a detail
 element on the Red home itself)
@@ -713,7 +731,14 @@ hardware-track · M80 meta · M254 held). F-rows: 37/37 homed
 16/16 ride their parent rows. **Unassigned: none.** Every inventory
 line has a home or a named disposition.
 
-### Judgment calls — flagged for Joshua
+### Judgment calls — ALL DECIDED (Decisions Closeout, Dec 24, 2026, 5:50 AM ET)
+
+Closed under Joshua's full decision authority grant (Dec 24, 2026,
+5:50 AM ET — nothing left for his review). Every call below stands
+as designed unless its disposition names a supersession; the
+one-line disposition for each call is in the **Decided
+dispositions** list immediately after item 15. None of the 15
+remains flagged.
 
 1. **Tools placement (the big one):** Tools stays a **third
    home-screen destination** (Blue / Red / Tools + Settings gear),
@@ -762,107 +787,7 @@ line has a home or a named disposition.
     (attribution) while its old flow parent M25 now homes in
     Cameras & Recorders — a cross-link, no tap cost.
 
----
-
-## Dec 24, 2026 — HOME category (Joshua's decision, 5:40 AM ET; corrected 5:42 AM ET)
-
-**The decision.** Both teams gain a **Home** category (house
-icon). **Blue → Home** is the home's detection/posture side;
-**Red → Home** is control of the user's own home devices.
-Inside Home: **one tile per thing** — **Fridge · Thermostat ·
-Lights · Garage · Locks & Doors · Cameras · Remotes ·
-Registers** — never one giant combined "detect" blob. Joshua's
-reason: someone looking for only remotes must land straight on
-remotes. Detection and control for the same thing live on that
-thing's own screen: on the Blue side the thing's screen is its
-detection/posture view; on the Red side the same thing's screen
-carries its control, below the detection summary where the row
-structure puts both on one screen.
-
-**The correction (Joshua, Dec 24, 2026, 5:42 AM ET) — this
-supersedes the 5:40 AM design's commercial exclusion.**
-Commercial/industrial rows home by THING too. **Nothing is left
-out of Home.** The organizing principle is the thing, not the
-setting: a fridge is under Fridge whether it is a home fridge
-(M676) or a commercial case controller (M678) with its
-supervisor census (M679); registers are under Registers (M674);
-building thermostats are under Thermostat. Inside a thing's
-screen, home vs commercial/building variants are **sections of
-that screen** (detection up top, control below where control
-exists, per variant section as the row structure dictates).
-His reason: a user should always know exactly where to look for
-a thing, and nothing should be excluded from that. Only a row
-that genuinely has no thing — pure network, platform, or
-tooling rows — keeps a professional-category home.
-
-**Tiles are destinations, not scanners.** The detection engines
-stay shared underneath: one census engine (the M5/M135 scan
-machinery, M149/M282 LAN discovery, M35 census, M74/M527
-802.15.4 machinery, the DOOR-SIGNATURES fingerprint method)
-feeds every Home tile. A Home tile is a view over that engine
-filtered to its thing — opening Fridge does not start a
-fridge-only scan, and no engine is duplicated per tile. The
-same holds on the control side: thing screens drive the shared
-control channels their rows specify. **Search keeps finding
-everything by name and upstream name** (§8.2, unchanged): a
-thing's rows are findable by their own names, their upstream
-names, and the thing name, wherever the user starts.
-
-**What re-homed** (exactly once each; full lines and
-supersession notes in NAVIGATION-ASSIGNMENTS.md Part 2 +
-its Home addendum):
-
-- **Blue → Home:** M54 Door Census (Tile, Locks & Doors) with
-  M55 Door Posture and M56 Threshold Lab following as
-  flow-steps · M675 Lighting Census (Tile, Lights) · M674
-  Register / POS Census (Tile, Registers) · M679 Commercial
-  Refrigeration Supervisor Census (Tile, Fridge — commercial
-  section).
-- **Red → Home:** M676 Refrigerator Control (Tile, Fridge —
-  residential section) · M678 Commercial Refrigeration Control
-  (flow-step of M676 — Fridge, commercial section) · M677
-  Lighting Control (Tile, Lights).
-- **Superseded placements:** Blue → Premises & Doors for
-  M54/M55/M56 (Dec 24 revamp), M675 (lane/lighting-detection-
-  spec @ ca1cb01) and M674 (lane/pos-detection-spec @ f55c66f);
-  Blue → Premises & Doors flow-step of M675 for M677
-  (lane/lighting-control-spec @ 590e35f) — M677 also changes
-  side, Blue → Red, because Red → Home is where own-device
-  control lives under this decision; the provisional
-  Tools → Appliance Control placements recorded on the
-  M676/M678/M679 matrix rows (fridge lanes @ 162d111 /
-  ac0d360). Blue → Premises & Doors keeps the place-checkups:
-  M22 Guided Scenario Sweeps, M23 Privacy Checkup, M443
-  inheritance (3 lines / 1 Tile).
-
-**Budgets, re-verified.** Home grid = **8 thing-tiles per
-team**: inside ≤12 visible without scrolling and the ≤24
-direct-Tile cap (§9). Direct row-Tiles homed in Home: Blue 3
-(M54, M675, M679), Red 2 (M676, M677). Depth: mode-pick home →
-team (1) → Home (2) → thing (3) = **≤3 taps ✓**; flow-steps
-under a thing tile (M55, M56, M678) land at tap 4 under the
-standing flow-step allowance. **Entry points: 29 → 31** (Blue
-9 → 10, Red 8 → 9, Tools 6, Settings 6) — Blue sits exactly at
-Joshua's Dec 24 per-team bound (~10), Red inside it. Category
-line counts after this change: Blue → Home 5 lines, Red → Home
-3 lines, Blue → Premises & Doors 3 lines; side totals Blue 135,
-Red 302, table total 693 lines — full recount in the
-assignments addendum.
-
-**Thing-tiles without a dedicated row (flagged, not
-invented).** Thermostat, Garage, Cameras, and Remotes tiles
-exist on both teams as destinations from day one; their views
-are fed by the shared engines above. No thermostat row exists
-in the matrix yet (BACnet appears only as docs-only material
-inside the M678/M679 brief) — when one is specced, it homes
-under Thermostat by this section's rule. **UPDATE (Dec 24,
-2026, lane/thermostat-garage-prep): that row is now specced —
-M680 Thermostat Census (Blue → Home, Thermostat) + M681
-Thermostat Control (Red → Home, Thermostat), and M682 Garage
-Door Control (Red → Home, Garage; garage detection remains
-M54, not duplicated) — see NAVIGATION-ASSIGNMENTS.md
-Thermostat + Garage addendum. Cameras and Remotes remain the
-flagged tiles below.** The camera and remote
+under Thermostat by this section's rule. The camera and remote
 rows that do exist (M31/M25 censuses, M315/M236 IR family,
 F15/F19/F20 sub-GHz family, M463 Lockpicker) keep their
 professional homes: they are premises-general suites and
