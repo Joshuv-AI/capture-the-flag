@@ -42,6 +42,20 @@ int main() {
         CHECK(std::strcmp(g.label, "needs an LF RFID sensor") == 0);
         GateView g2 = partm_gate(AdapterKind::kSubGhz);
         CHECK(g2.live && g2.label == nullptr);
+        // M638-M642 gate kind + M652 dual-gate kinds (Sub-GHz + GPS):
+        // each kind gates independently with a general-words label.
+        GateView gn = partm_gate(AdapterKind::kNfc);
+        CHECK(gn.visible && !gn.live);
+        CHECK(std::strcmp(gn.label, "needs an NFC sensor") == 0);
+        GateView gg = partm_gate(AdapterKind::kGps);
+        CHECK(gg.visible && !gg.live);
+        CHECK(std::strcmp(gg.label, "needs a GPS sensor") == 0);
+        AdapterState both;
+        both.present[(int)AdapterKind::kSubGhz] = true;
+        both.present[(int)AdapterKind::kGps] = true;
+        partm_adapters_set(both);
+        CHECK(partm_gate(AdapterKind::kSubGhz).live &&
+              partm_gate(AdapterKind::kGps).live);
         partm_adapters_set(AdapterState{});
     }
     // ------------------------------------------------------------ M671 LF
@@ -176,6 +190,13 @@ int main() {
         s.on_ntag_pwd(0xA1B2C3D4);
         CHECK(s.mfkey_ready_count() == 2);
         CHECK(s.ntag_pwd_captured && s.ntag_password == 0xA1B2C3D4);
+        // Partial reveal (reader aborted before nr/ar) is recorded
+        // but is NOT mfkey-ready and yields no solver job.
+        DetectReaderSession partial;
+        partial.on_auth(1, false, 0x11111111, 0, 0);
+        CHECK(partial.attempts.size() == 1 && partial.mfkey_ready_count() == 0);
+        std::vector<MfkeyJob> nojobs;
+        CHECK(!mfkey_job_prepare(partial, 0xDEADBEEF, nojobs));
         std::string log = detect_reader_log_write(s, 0xDEADBEEF);
         DetectReaderSession s2;
         uint32_t uid = 0;
@@ -239,6 +260,22 @@ int main() {
         CHECK(ss.on_response(std::vector<uint8_t>(app, app + 8), err));
         CHECK(ss.done() && ss.have_credential);
         CHECK(ss.credential.facility == 99);
+        // A completed session rejects further responses.
+        CHECK(!ss.on_response(std::vector<uint8_t>(app, app + 8), err));
+        // Corrupted Wiegand parity must not decode as a credential.
+        uint8_t bad[8];
+        std::memcpy(bad, app, 8);
+        bad[7] ^= 0x04; // flip a card bit, parity now stale
+        IclassCredential bd;
+        CHECK(!iclass_decode_wiegand(bad, 8, bd));
+        // Encode refuses credentials that do not fit the 26-bit layout.
+        IclassCredential wide;
+        wide.wiegand_bits = 35;
+        uint8_t tmp[8];
+        CHECK(!iclass_encode_wiegand(wide, tmp));
+        IclassCredential big;
+        big.card = 0x1FFFF;
+        CHECK(!iclass_encode_wiegand(big, tmp));
     }
     // ------------------------------------------------------------ M646
     {
@@ -288,6 +325,15 @@ int main() {
         WeatherReading bad = weather_decode("Acurite", std::vector<uint8_t>(56, 0));
         CHECK(!bad.valid);
         CHECK(weather_protocol_count() == 10);
+        // Honest limit (M648): only Nexus-TH / Oregon / Acurite have
+        // real decoders; the other 7 registry protocols must report
+        // invalid on any frame, never invented readings.
+        for (int i = 0; i < weather_protocol_count(); ++i) {
+            std::string name = weather_protocol_at(i);
+            if (name == "Nexus-TH" || name == "Oregon" || name == "Acurite") continue;
+            WeatherReading w = weather_decode(name, std::vector<uint8_t>(96, 1));
+            CHECK(!w.valid);
+        }
     }
     // ------------------------------------------------------------ M649/M650
     {
@@ -324,11 +370,31 @@ int main() {
         ChatAssembler a;
         std::string complete;
         ChatPacket p2;
+        p2.seq = 4; // next fragment after p.seq == 3
         p2.text = "world";
         p2.more = false;
         CHECK(!a.feed(p, complete));
         CHECK(a.feed(p2, complete));
         CHECK(complete == "hello world");
+        // A sequence gap drops the partial instead of delivering
+        // silently corrupted text; the next fragment starts fresh.
+        ChatAssembler a2;
+        ChatPacket g1;
+        g1.seq = 10;
+        g1.more = true;
+        g1.text = "abc ";
+        ChatPacket g2;
+        g2.seq = 12; // 11 was lost
+        g2.more = false;
+        g2.text = "def";
+        CHECK(!a2.feed(g1, complete));
+        CHECK(!a2.feed(g2, complete));
+        ChatPacket g3;
+        g3.seq = 12;
+        g3.more = false;
+        g3.text = "def";
+        CHECK(a2.feed(g3, complete));
+        CHECK(complete == "def");
     }
     // ------------------------------------------------------------ M652
     {
@@ -357,6 +423,13 @@ int main() {
         CHECK(sub.key_hex == "0000000000001006");
         CHECK(counter_edit_apply(sub, 0x1000, rep, err));
         CHECK(rep.would_desync);
+        // Non-counter protocols are refused, not silently rewritten.
+        SubFile came;
+        came.protocol = "CAME";
+        came.bit = 12;
+        came.key_hex = "ABC";
+        CHECK(!counter_edit_apply(came, 5, rep, err));
+        CHECK(came.key_hex == "ABC");
         SecurityPinFinder pin;
         uint32_t v;
         CHECK(pin.next(v) && v == 0);
@@ -370,6 +443,16 @@ int main() {
         CHECK(!nr.found);
         nice_ocode_feed(0x11223344ULL, 2, nr);
         CHECK(nr.found);
+        // Replay of the same counter does not confirm, and a fresh
+        // session object inherits nothing from another session.
+        NiceOcodeResult replay;
+        nice_ocode_feed(0x11223344ULL, 7, replay);
+        CHECK(!replay.found);
+        nice_ocode_feed(0x11223344ULL, 7, replay);
+        CHECK(!replay.found);
+        NiceOcodeResult other;
+        nice_ocode_feed(0x11223344ULL, 8, other);
+        CHECK(!other.found);
     }
     // ------------------------------------------------------------ M655/M656
     {
