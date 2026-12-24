@@ -216,3 +216,76 @@ over real Wi-Fi (M253); GPS fix source (M59/M86/M570 family).
 
 - **Matrix total is 673, not 671.** Lane 2 (Sentry) added rows **M672** (BLE pairing-attempt detector) and **M673** (live door-sensor trigger alerts), both BUILT on `lane/sentry-layer`; their full matrix row text lands with that lane's merge. Every Dec 24 statement of "671 rows" (including the Lane 9 scoreboard in `BUILD-LOG-2026-12-24.md`, corrected in the same pass) is superseded: **673 rows** is the total of record. The Dec 23 accounting in this doc (370 testable rows of the older scheme; 275/370) is a different denominator and is unchanged.
 - **NAVIGATION-ASSIGNMENTS M16** now carries the same always-on-layer annotation as NAVIGATION-MODEL (G10b, same pass).
+
+---
+
+# Final-consolidation addendum — the 682-row accounting (Cleanup lane B, Dec 24, 2026)
+
+**Supersedes the G10 correction above (673) and every earlier total-of-record
+statement.** Consolidated tree: `lane/merge-staging @ 87ae705` (pio link
+**RAM 37.8% / Flash 75.4%**; LVGL sim walk **645 checks, 0 failures**; every
+host suite green — blue 148/0 · sentry 120/0 · partl 88/0 · partl_obs 51/0 ·
+partm 738/0 · dashboard all passed · observation 48/0 · logstore 26/0 ·
+tools 187/0 · led 79/0 · wifi_frames 21 OK · wifi_attacks_logic 61 OK ·
+lan_attacks_logic 79 OK · ir_keys 64/0 · home_nav 157/0 · pos_census 38/0 ·
+lighting 49/0 · fridge 45/0 · thermostat 110/0 · garage 94/0 ·
+firstrun 108/0 · pack_signing 19/0 · four_connections 39/0). Counts below
+are from readback of that tree + the consolidation suite evidence in
+`BUILD-LOG-2026-12-24.md`, not from lane self-reports. **No blended
+percentage is stated anywhere: each fraction names its own denominator.**
+
+## Reconciliation of the 682 (auditable, sums exactly)
+
+682 = **370** testable rows (Dec 23 scheme) + **243** deduped-into-winner
+rows (no separate build; they inherit their winner's home and code) +
+**11** dispositioned rows of the Dec 23 scheme (381-row denominator =
+370 + 11, per WAVE-FINAL-COVERAGE) + **58** Dec 24 additions (M625–M682).
+
+## The 370-row scheme, updated
+
+| State | Count | Notes |
+|---|---|---|
+| Sim-exercised | **346 / 370** | 275 (Dec 23 final, above) + the **71 Red Wi-Fi/LAN rows** named not-built above, closed Dec 24 (`src/features/red/wifi_attacks.*`, `lan_attacks.*`, `redwifi_module.cpp`, `redlan_module.cpp` in tree; wifi_attacks_logic 61 OK, lan_attacks_logic 79 OK, wifi_frames 21 OK at consolidation) |
+| Built-unverified | **7 / 370** | As recorded Dec 23: M103 (dry-run-only on CYD), M246 (JS runtime not installed — integration point only), M12 (sim proxy), M427/M533/M335/M560 (logic behind hardware gates) |
+| Not-built | **13 / 370** | M60 parked + M366 decided-not-built + M489 + the 10 Tools/Platform board rows recorded Dec 23 (see design-only line below) |
+| Blocked | **4 / 370** | M75, M76, M36, M110 — blockers below |
+
+346 + 7 + 13 + 4 = 370. ✓
+
+## The 58 Dec 24 additions (M625–M682)
+
+| State | Count | Rows |
+|---|---|---|
+| Built + sim-exercised | **57 / 58** | M625–M628, M630–M634 (9, partl suites) · M635–M671 (37, partm 738/0) · M672–M673 (2, sentry 120/0) · **M674–M682 (9, code-built — each verified against the consolidated tree in this cleanup pass: M674 `src/features/blue/pos_census.*`, M675/M677 `src/features/lighting/`, M676/M678/M679 `src/features/fridge/`, M680/M681 `src/features/thermostat/`, M682 `src/features/garage/`, all wired through `src/features/home/` + shell search)** |
+| Cut | **1 / 58** | M629 (below) |
+
+Named sub-pieces honestly not built inside otherwise-built rows:
+M639's crapto1 solver core (`kNeedsSolverCore` reported, not faked) and
+M641's Loclass DES core (owed verbatim port, reported plainly) — see
+`docs/PROVENANCE.md`. The rows' pipelines around those cores are built
+and host-tested.
+
+## Remaining categories (each row counted once, in exactly one list above)
+
+- **Design-only / spec rows (not built): 11** — M489 (PC emulator/sim,
+  planned, unchanged) + the 10 Tools/Platform board rows recorded as
+  not-built in the Dec 23 accounting. No other whole matrix row is
+  design-only after consolidation; M674–M682 left this category when
+  they were code-built (their PARITY-MATRIX disposition cells are
+  corrected in this pass).
+- **Decided-not-built: 8 distinct rows** — the cut-with-reason set of 7
+  (M13, M77, M78, M115, M116, M117, **M629** — Confidence Rule cut,
+  docs-only basis) + **M366** (Joshua, Dec 24, 2026, 4:31 AM ET; its
+  cartridge load layer stays as built). M629 is counted once.
+- **Blocked: 4** — **M75 / M76** (ML spoof-scoring / on-device ML
+  classification: blocked-oracle-gap — parked in the matrix pending the
+  labeled dataset from Definition Updates; no oracle exists) ·
+  **M36** (Shodan Companion Lookup: companion app unspecified) ·
+  **M110** (RL-learned channel picker: feeds the ML R&D track, same
+  dataset dependency — decision recorded in CURATED-FEATURES.md).
+- **Parked: 1** — **M60** (Mesh sensing Phase 2, parked by spec).
+- **Hardware-bench-owed (standing exception, not a row count):** the
+  **18 checklist lines** of WAVE-FINAL-COVERAGE Lane 8 (§4) — **0/18
+  run**, nothing back-filled from sim. Every built row's real-radio /
+  real-sensor / adapter-present half rides this exception; it is the
+  one standing remainder and it awaits the physical bench session.

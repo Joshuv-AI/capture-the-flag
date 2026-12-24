@@ -487,3 +487,33 @@ in its numerator or denominator. **No blended percentage is stated**:
 and exercised). Anyone quoting a single project-wide percentage
 without naming which denominator they mean is overstating or
 understating completion.
+
+---
+
+## Final-consolidation addendum (Cleanup lane B, Dec 24, 2026)
+
+**Supersedes the Lane 9 correction addendum above as current
+accounting.** That addendum's "671 rows" total and its statement that
+the 46 Dec 24 rows sit outside any built accounting are intermediate
+Dec 24 states. Final, on the consolidated tree
+`lane/merge-staging @ 87ae705` (pio RAM 37.8% / Flash 75.4%; sim walk
+645/0; all host suites green):
+
+- **Matrix total: 682 rows** (M1–M682, mechanically re-parsed, none
+  missing) = 370 testable + 243 deduped-into-winner + 11 dispositioned
+  (Dec 23 scheme) + 58 Dec 24 additions.
+- **370-row scheme: 346 sim-exercised · 7 built-unverified · 13
+  not-built · 4 blocked (M75, M76, M36, M110).**
+- **Dec 24 additions M625–M682: 57 built + sim-exercised · 1 cut
+  (M629).** M674–M682 are code-built (verified per-row against the
+  tree in this cleanup pass — file list in
+  `docs/COMPLETION-2026-12-23.md`, final-consolidation addendum,
+  which is the full accounting of record).
+- Design-only/not-built remainder: **11** (M489 + 10 Tools/Platform
+  board rows). Decided-not-built: **8** distinct (cut-with-reason 7
+  incl. M629, + M366). Parked: **M60**. Bench-owed: **18 checklist
+  lines, 0/18 run** — the standing exception.
+- FT-76…FT-141 in `docs/FUNCTIONAL-TEST-CASES.md` are no longer
+  "SPEC until built" for their rows: those rows are built and
+  exercised at consolidation; the cases remain the written oracles.
+  No blended project-wide percentage is stated.

@@ -451,3 +451,28 @@ their test oracles are FT-76…FT-141 in
 `docs/FUNCTIONAL-TEST-CASES.md`. The §3 table and the 22.4% line
 stand unedited as the wave-final record of Dec 23, 2026 — read them
 with this addendum, not instead of it.
+
+---
+
+## Final-consolidation successor addendum (Cleanup lane B, Dec 24, 2026)
+
+**This document's figures are historical wave-final state and are
+superseded as current accounting.** The accounting of record is now
+`docs/COMPLETION-2026-12-23.md`, final-consolidation addendum, on the
+consolidated tree `lane/merge-staging @ 87ae705`:
+
+- Old scheme, updated: **346/370 sim-exercised** (275 Dec 23 + the 71
+  Red Wi-Fi/LAN rows closed Dec 24) · 7 built-unverified · 13 not-built
+  · 4 blocked (M75, M76, M36, M110). No blended percentage.
+- Matrix total: **682 rows** (not 671, not 673, not 674 — those were
+  intermediate Dec 24 totals). Dec 24 additions M625–M682: **57 built +
+  sim-exercised, 1 cut (M629)**; M674–M682 are code-built, verified
+  against the tree in the cleanup pass.
+- Gates at consolidation: pio **RAM 37.8% / Flash 75.4%**, LVGL sim
+  walk **645/0**, all host suites green (tally in the addendum above).
+- **Bench-owed standing exception unchanged: 18 checklist lines
+  (Lane 8, §4), 0/18 run.**
+- The Lane 9 statement that FT-76…FT-141 are "all SPEC
+  until built and exercised" is superseded for the rows those cases
+  cover: the Part L / Part M / Home rows are built and exercised at
+  consolidation (the FT cases remain the written oracles).

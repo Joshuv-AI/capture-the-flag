@@ -685,6 +685,12 @@ notices".
   feature (≤4 flow-steps), ≤24 direct Tiles per category (largest
   actual: Apps & Utilities, 16), ≤12 tiles per grid screen before a
   short swipe, search including upstream names.
+- **FINAL (Dec 24, 2026, Home category — cleanup-verified): 29 → 31
+  category entry points** (Blue 10, Red 9, Tools 6, Settings 6): the
+  Home category adds one entry point per team. The 28- and 29-point
+  figures above are the dated Dec 23 / Dec 24-revamp steps, not the
+  current count. Full record: `NAVIGATION-ASSIGNMENTS.md`, Home and
+  Thermostat+Garage addenda.
 
 ### What moved vs the Dec 23 model (summary)
 
@@ -720,9 +726,14 @@ transport) ride their rows' homes.
 
 ### Reconciliation (summary — full check in the appendix)
 
-Inventory: **634 matrix rows + 37 non-game F-rows + 16
-partial-upgrade requirement lines = 687 lines**, each named in
-NAVIGATION-ASSIGNMENTS.md Part 2. Of the 634: **381 live rows
+Inventory (as of the Dec 24 revamp): **634 matrix rows + 37
+non-game F-rows + 16 partial-upgrade requirement lines = 687
+lines**, each named in NAVIGATION-ASSIGNMENTS.md Part 2.
+**FINAL (cleanup-verified, Dec 24, 2026): 696 lines** — 687 + M674
+(1) + M675–M679 first assignments (5) + M680–M682 (3); the F-rows
+converted to M635–M671 with no line change, and M672/M673 ride the
+existing Sentry platform lines. Matrix total is now **682 rows**.
+Entry points: **31** (see the entry-point section above). Of the 634: **381 live rows
 homed, 243 deduped rows inheriting their winner's home, 10
 dispositioned with reasons** (cut-with-reason M13, M77, M78, M115,
 M116, M117 · M629 cut under the Dec 24 confidence rule · M53
