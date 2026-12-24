@@ -165,6 +165,14 @@ Implementation briefs: `ADOPTION-BRIEFS-2026-12-24.md`. Sources pooled under `so
 
 **Open question for Joshua (recorded, not decided):** what becomes of the existing Sentry tiles in Blue "Sentry & Missions" now that Sentry is a platform layer, not a destination? Candidate answer: they become alert status / log surfaces (e.g. under Logs & Reports), while **Missions stays a destination**. The taxonomy is NOT restructured until he decides; `NAVIGATION-MODEL.md` carries an annotation only.
 
+**Boot & baseline behavior (Joshua, Dec 24, 2026 — approved 3:40 AM ET, "yes that's perfect"):** This is the boot/relocation behavior of **M14 Baseline Learning** — not a new feature; M14 carries it.
+1. **Baseline window at boot:** on power-up, Sentry alerts on nothing in the "new thing appeared" class while it builds its baseline picture of the environment (networks, devices, normal signal levels). Everything present during the window IS the baseline. Only changes after the baseline closes can alert.
+2. **Adaptive close:** the window closes when the environment picture stops changing materially, with a minimum and a maximum duration — slow-beaconing devices must have a chance to be heard into the baseline.
+3. **Honest state:** while settling, the device displays that Sentry is settling/learning (e.g. "Sentry is learning the room") — it never pretends full coverage during the window.
+4. **Active-attack override:** the window suppresses appearance-class alerts only. Active-attack signatures (jamming, deauth flood, evil-twin of a known network) alert immediately, baseline or not.
+5. **Relocation re-baseline:** the same settling runs again when the device arrives somewhere new (wholesale environment change), instead of flooding alerts.
+6. **Saved per-place baselines:** known places settle fast from their saved baseline; a brand-new place gets the full window.
+
 ## Status
 Spec locked Dec 22, 2026. **Build started Dec 22, 2026 at Joshua's go.** GitHub repo created Dec 22, 11:21 PM ET: **https://github.com/Joshuv-AI/capture-the-flag** (public, Joshuv-AI account; created via browser after the Muse GitHub App proved unable to create repos — 403 integration permission; Joshua completed 2FA himself). Local scaffold (PlatformIO/CYD, Blue/Red home, dual-core split, repo furniture) building in `~/workspace/esp32-firmware-project/repo/` for the first push. Still open: flash/study the incumbents, build the repo-by-repo feature comparison matrix.
 
