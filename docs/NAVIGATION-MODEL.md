@@ -614,6 +614,15 @@ number, or brand), and the rest of the feature stays live.
 Canonical text: SPEC-LOCKED.md, "Adapter Detection & Gray-Out
 Rule".
 
+**Notification pop-ups (platform rule, Dec 24, 2026):** the
+notification panel is a shell surface — every transient notice
+platform-wide (Sentry alerts, logging-state and degraded-coverage
+notices, state changes) surfaces as a small phone-style pop-up
+overlay (e.g. top-left) that the user registers and that dismisses
+itself, never as inline text inside a feature. Canonical text:
+SPEC-LOCKED.md, "Notification pop-ups — one surface for transient
+notices".
+
 ### Depth accounting (tap budget)
 
 - **Direct Tile:** mode-pick home → team (tap 1) → category (tap 2)
