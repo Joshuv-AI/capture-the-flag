@@ -12,6 +12,7 @@
 #include "features/dashboard/dash_transport.h"
 #include "features/dashboard/dash_tuning.h"
 #include "features/dashboard/dash_bugreport.h"
+#include "features/dashboard/dash_firstrun.h"
 #include "features/dashboard/dash_packs.h"
 #include "features/dashboard/dash_update.h"
 
@@ -966,6 +967,7 @@ HttpResponse dash_handle_request(const HttpRequest &req) {
     if (req.method == "GET" && p == "/api/export") return route_export(req);
     if (req.method == "GET" && p == "/api/manifest") return route_manifest(req);
     if (req.method == "GET" && p == "/api/archive") return route_archive(req);
+    if (p.rfind("/api/firstrun", 0) == 0) return dash_firstrun_handle(req);
     if (req.method == "GET" && p == "/api/update") return route_update(req);
     if (req.method == "GET" && p == "/api/packs") return route_packs(req);
     if (req.method == "GET" && p == "/api/tuning") return route_tuning(req);

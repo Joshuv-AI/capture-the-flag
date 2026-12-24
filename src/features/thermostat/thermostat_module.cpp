@@ -88,12 +88,11 @@ void go_thermostat_cb(lv_event_t *) {
     lv_scr_load(target);
 }
 
-const FeatureTile kTiles[] = {
-    // Blue family location until the Home grid lands; see header note.
-    {"Thermostat", "working", go_thermostat_cb, false, FEATURE_GRID_BLUE, 120},
-    // M681 control tile: Red family location until Red -> Home lands.
-    {"Thermostat", "working", go_thermostat_cb, false, FEATURE_GRID_RED, 120},
-};
+// FINAL CONSOLIDATION (Dec 24, 2026): NO family-grid tiles — M680's
+// canonical home is Blue -> Home -> Thermostat and M681's is Red ->
+// Home -> Thermostat (NAVIGATION-ASSIGNMENTS); the Home thing
+// screens link this screen.
+const FeatureTile kTiles[] = {};
 
 const ScreenDef kScreens[] = {
     {"thermostat", &g_thermostat_scr, build_thermostat},

@@ -33,8 +33,11 @@ int main() {
         {"M676","fridge",HOME_RED,HOME_TILE,nullptr,"residential"},
         {"M678","fridge",HOME_RED,HOME_FLOWSTEP,"M676","commercial"},
         {"M677","lights",HOME_RED,HOME_TILE,nullptr,"home"},
+        {"M680","thermostat",HOME_BLUE,HOME_TILE,nullptr,"home"},
+        {"M681","thermostat",HOME_RED,HOME_TILE,nullptr,"home"},
+        {"M682","garage",HOME_RED,HOME_TILE,nullptr,"home"},
     };
-    CHECK(home_row_count() == 9, "9 re-homed rows");
+    CHECK(home_row_count() == 12, "12 re-homed rows (9 + M680/M681/M682 added by FINAL CONSOLIDATION)");
     for (auto &e : exp) {
         int seen = 0; const HomeRow *found = nullptr;
         for (std::size_t i = 0; i < home_row_count(); ++i) { auto *r = home_row_at(i); if (std::strcmp(r->id, e.id)==0){++seen;found=r;} }
@@ -60,19 +63,30 @@ int main() {
     CHECK(home_search_hits("Philips Hue","M677"), "search upstream M677 Hue");
     CHECK(home_search_hits("Zigbee","M675"), "search upstream M675 Zigbee");
     CHECK(home_search_hits("M679","M679"), "search by id");
+    CHECK(home_search_hits("Venstar","M680"), "search upstream M680 Venstar");
+    CHECK(home_search_hits("ratgdo","M682"), "search upstream M682 ratgdo");
     CHECK(home_search_hits("Fridge","M676") && home_search_hits("Fridge","M679"), "search by thing Fridge");
     CHECK(home_search("nonexistent-thing-zzz", nullptr, 0) == 0, "search miss is empty");
     // Sections + honest pending, detection-up-top ordering
     char buf[640];
     home_thing_summary(HOME_BLUE,"fridge",buf,sizeof(buf));
-    CHECK(has(buf,"Commercial section") && has(buf,"M679") && has(buf,"pending"), "blue fridge commercial section pending");
+    CHECK(has(buf,"Commercial section") && has(buf,"M679") && has(buf,"working"), "blue fridge commercial section working (rewired)");
     home_thing_summary(HOME_RED,"fridge",buf,sizeof(buf));
     CHECK(has(buf,"Residential section") && has(buf,"Commercial section") && has(buf,"M676") && has(buf,"M678"), "red fridge sections");
     CHECK(std::strstr(buf,"Detection summary") < std::strstr(buf,"M676"), "red fridge detection above control rows");
     home_thing_summary(HOME_BLUE,"locks_doors",buf,sizeof(buf));
     CHECK(has(buf,"M54") && has(buf,"M55") && has(buf,"M56"), "blue locks rows");
     home_thing_summary(HOME_BLUE,"thermostat",buf,sizeof(buf));
-    CHECK(has(buf,"No thermostat row") && has(buf,"Building section"), "thermostat honest pending + building section");
+    CHECK(has(buf,"M680") && has(buf,"Building section"), "thermostat census row + building section (rewired)");
+    home_thing_summary(HOME_RED,"thermostat",buf,sizeof(buf));
+    CHECK(has(buf,"M681") && has(buf,"working"), "thermostat control row working (rewired)");
+    home_thing_summary(HOME_RED,"garage",buf,sizeof(buf));
+    CHECK(has(buf,"M682") && has(buf,"working"), "garage control row working (rewired)");
+    // FINAL CONSOLIDATION rewire: every row carries its engine screen
+    for (std::size_t i = 0; i < home_row_count(); ++i) { auto *r = home_row_at(i); CHECK(r->engine_screen != nullptr, "row has engine_screen"); CHECK(std::strcmp(r->state,"working")==0, "row state working"); }
+    CHECK(std::strcmp(home_row_find("M674")->engine_screen,"pos_census")==0, "M674 wired to pos_census");
+    CHECK(std::strcmp(home_row_find("M675")->engine_screen,"lights")==0, "M675 wired to lights");
+    CHECK(std::strcmp(home_row_find("M682")->engine_screen,"garage")==0, "M682 wired to garage");
     home_thing_summary(HOME_BLUE,"cameras",buf,sizeof(buf));
     CHECK(has(buf,"Not a second home") && has(buf,"M31"), "cameras view not second home");
     home_thing_summary(HOME_RED,"registers",buf,sizeof(buf));

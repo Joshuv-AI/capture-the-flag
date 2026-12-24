@@ -5,13 +5,8 @@
 // NAV (lane/nav-home-category @ 120624b): Blue -> Home -> Lights is
 // M675's home (detection up top on the screen); Red -> Home -> Lights
 // is M677's tile (own-light control section on the same screen).
-// INTEGRATION STEP (noted, not done here): the Home category grid is
-// being built by the sibling nav lane and is NOT on this base
-// (lane/merge-staging @ 967ff5e) yet, so both tiles register in the
-// family locations that exist on this base — the Lights tile on the
-// Blue grid beside Door Census, the control tile on the Red grid —
-// and rewire to the Home grids when the nav lane lands. Orders leave
-// gaps for that move.
+// INTEGRATION STEP: DONE by the FINAL CONSOLIDATION lane (Dec 24,
+// 2026) — the Home grids are the canonical homes; see kTiles note.
 
 #include <lvgl.h>
 
@@ -76,13 +71,11 @@ void go_lights_cb(lv_event_t *) {
     lv_scr_load(target);
 }
 
-const FeatureTile kTiles[] = {
-    // Blue family location (alongside Door Census order 110) until
-    // the Home grid lands; see the header integration note.
-    {"Lights", "working", go_lights_cb, false, FEATURE_GRID_BLUE, 115},
-    // M677 control tile: Red family location until Red -> Home lands.
-    {"Lights", "working", go_lights_cb, false, FEATURE_GRID_RED, 115},
-};
+// FINAL CONSOLIDATION (Dec 24, 2026): NO family-grid tiles — M675's
+// canonical home is Blue -> Home -> Lights and M677's is Red -> Home
+// -> Lights (NAVIGATION-ASSIGNMENTS); the Home thing screens link
+// this screen. go_lights_cb is kept for the module's own callers.
+const FeatureTile kTiles[] = {};
 
 const ScreenDef kScreens[] = {
     {"lights", &g_lights_scr, build_lights},

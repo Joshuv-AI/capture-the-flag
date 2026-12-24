@@ -13,12 +13,19 @@
 //   M675 -> lighting detection lane screen, M677 -> lighting control,
 //   M676/M678/M679 -> fridge lanes, M674 -> POS lane. Do not edit
 //   their modules from here.
+// DONE (FINAL CONSOLIDATION, Dec 24, 2026): all rewire points landed —
+// M674 engine_screen="pos_census" (inline render above), M675/M677 ->
+// "lights", M676/M678 -> "fridge", M679 -> "fridge_census", plus the
+// thermostat/garage rows M680/M681 -> "thermostat", M682 -> "garage";
+// the sibling modules' family-grid tiles were removed in the same
+// pass so each row's canonical home is its Home thing screen.
 #include <lvgl.h>
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
 #include "app/feature_registry.h"
 #include "features/blue/door_census.h"
+#include "features/blue/pos_census.h"
 #include "features/home/home_nav.h"
 namespace {
 constexpr uint32_t kBg = 0x10141B, kTop = 0x0D1117, kCard = 0x151B25,
@@ -92,6 +99,16 @@ const char *engine_for(HomeSide side, const char *thing, const char **label) {
     // -> door_summary()) rather than stranding the user on a screen
     // whose Back has nothing to pop.
     if (side == HOME_RED && std::strcmp(thing, "cameras") == 0) { *label = "Camera Census"; return "camera_census"; }
+    // FINAL CONSOLIDATION rewire (Dec 24, 2026): the sibling engine
+    // screens below are direct-load screens (no Blue return-stack
+    // Back), so Home thing screens button-link them. Blue Registers
+    // (pos_census) is a Blue stack screen and renders inline instead,
+    // like Locks & Doors (see build_thing).
+    if (std::strcmp(thing, "lights") == 0) { *label = side == HOME_BLUE ? "Lighting Census" : "Lighting Control"; return "lights"; }
+    if (std::strcmp(thing, "thermostat") == 0) { *label = side == HOME_BLUE ? "Thermostat Census" : "Thermostat Control"; return "thermostat"; }
+    if (side == HOME_BLUE && std::strcmp(thing, "fridge") == 0) { *label = "Fridge Census"; return "fridge_census"; }
+    if (side == HOME_RED && std::strcmp(thing, "fridge") == 0) { *label = "Fridge Control"; return "fridge"; }
+    if (side == HOME_RED && std::strcmp(thing, "garage") == 0) { *label = "Garage Control"; return "garage"; }
     return nullptr;
 }
 void build_cat(HomeSide side) {
@@ -108,7 +125,13 @@ void build_thing(HomeSide side, std::size_t idx) {
     header(s, t->name, side == HOME_BLUE ? kBlue : kRed);
     lv_obj_t *body = lv_label_create(s.scr); s.body = body;
     char buf[640]; home_thing_summary(side, t->id, buf, sizeof(buf));
-    if (side == HOME_BLUE && std::strcmp(t->id, "locks_doors") == 0) {
+    if (side == HOME_BLUE && std::strcmp(t->id, "registers") == 0) {
+        // M674 engine renders inline (Blue stack screen, same pattern
+        // as Locks & Doors): live POS census summary on this screen.
+        char pos[256]; pos_census_home_summary(pos, sizeof(pos));
+        char full[896]; std::snprintf(full, sizeof(full), "%s\n--- POS engine ---\n%s", buf, pos);
+        lv_label_set_text(body, full);
+    } else if (side == HOME_BLUE && std::strcmp(t->id, "locks_doors") == 0) {
         // Wire to the existing M54 engine directly: its live summary
         // renders on this thing screen (detection up top).
         char door[256]; door_summary(door, sizeof(door));

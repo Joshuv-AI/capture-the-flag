@@ -34,17 +34,23 @@ const HomeRow kRows[] = {
     {"M56", "Threshold Lab", "Threshold Lab self-test;door probe self-test",
      "locks_doors", HOME_BLUE, HOME_FLOWSTEP, "M54", "home", "threshold_lab", "working"},
     {"M675", "Lighting Census", "Lighting Census;Zigbee lighting;ZCL On/Off;Level Control;Lutron;DALI gateway;Signify",
-     "lights", HOME_BLUE, HOME_TILE, nullptr, "home", nullptr, "pending"},
+     "lights", HOME_BLUE, HOME_TILE, nullptr, "home", "lights", "working"},
     {"M674", "Register / POS Census", "POS Census;cash register;Verifone;Ingenico;Epson;Toshiba TEC;receipt printer",
-     "registers", HOME_BLUE, HOME_TILE, nullptr, "commercial", nullptr, "pending"},
+     "registers", HOME_BLUE, HOME_TILE, nullptr, "commercial", "pos_census", "working"},
     {"M679", "Commercial Refrigeration Supervisor Census", "Danfoss AK-SM;AK-SM 800A;Dixell XWEB;Emerson E2;Site Supervisor;coldframe",
-     "fridge", HOME_BLUE, HOME_TILE, nullptr, "commercial", nullptr, "pending"},
+     "fridge", HOME_BLUE, HOME_TILE, nullptr, "commercial", "fridge_census", "working"},
     {"M676", "Refrigerator Control", "Samsung OCF;SmartThings Local;Home Connect Local;GE GEA;GE ERD;LG ThinQ",
-     "fridge", HOME_RED, HOME_TILE, nullptr, "residential", nullptr, "pending"},
+     "fridge", HOME_RED, HOME_TILE, nullptr, "residential", "fridge", "working"},
     {"M678", "Commercial Refrigeration Control", "Modbus RTU;Danfoss EKC;Danfoss AK-CC;Eliwell IDPlus;Carel ir33;wb-mqtt-serial",
-     "fridge", HOME_RED, HOME_FLOWSTEP, "M676", "commercial", nullptr, "pending"},
+     "fridge", HOME_RED, HOME_FLOWSTEP, "M676", "commercial", "fridge", "working"},
     {"M677", "Lighting Control", "Philips Hue;Hue bridge;phue;LIFX;zigpy;Zigbee ZCL;BLE Mesh lighting",
-     "lights", HOME_RED, HOME_TILE, nullptr, "home", nullptr, "pending"},
+     "lights", HOME_RED, HOME_TILE, nullptr, "home", "lights", "working"},
+    {"M680", "Thermostat Census", "HomeKit HAP;Venstar;Zigbee ZCL Thermostat;BACnet thermostat",
+     "thermostat", HOME_BLUE, HOME_TILE, nullptr, "home", "thermostat", "working"},
+    {"M681", "Thermostat Control", "Venstar local API;HomeKit HAP write;ZCL thermostat write;BACnet WriteProperty",
+     "thermostat", HOME_RED, HOME_TILE, nullptr, "home", "thermostat", "working"},
+    {"M682", "Garage Door Control", "ratgdo;Security+ 2.0;Security+ 1.0;OpenGarage;dry contact opener",
+     "garage", HOME_RED, HOME_TILE, nullptr, "home", "garage", "working"},
 };
 bool contains_ci(const char *hay, const char *needle) {
     if (!hay || !needle || !*needle) return false;
@@ -110,25 +116,25 @@ void home_thing_summary(HomeSide side, const char *thing_id, char *buf, std::siz
     if (std::strcmp(thing_id, "fridge") == 0 && side == HOME_BLUE) {
         std::snprintf(buf, n,
             "Detection (shared census engine view)\n"
-            "Home section: no fridge row yet - pending\n"
-            "Commercial section:\nM679 Commercial Refrigeration Supervisor Census - pending (sibling fridge lane)\n"
+            "Home section: residential fridge census view (shared census engine)\n"
+            "Commercial section:\nM679 Commercial Refrigeration Supervisor Census - working (fridge_census engine screen)\n"
             "No fridge-only scan is started here.");
         return;
     }
     if (std::strcmp(thing_id, "fridge") == 0) {
         std::snprintf(buf, n,
             "Detection summary (shared census engine view)\n"
-            "Residential section:\nM676 Refrigerator Control - pending (sibling fridge lane)\n"
-            "Commercial section:\nM678 Commercial Refrigeration Control - pending, flow-step of M676\n"
+            "Residential section:\nM676 Refrigerator Control - working (fridge engine screen)\n"
+            "Commercial section:\nM678 Commercial Refrigeration Control - working, flow-step of M676\n"
             "Control drives shared channels only; nothing faked.");
         return;
     }
     if (std::strcmp(thing_id, "lights") == 0 && side == HOME_BLUE) {
-        std::snprintf(buf, n, "Detection (shared census engine view)\nM675 Lighting Census - pending (sibling lighting lane)\n802.15.4 channel: needs an 802.15.4 sensor (adapter-gated)");
+        std::snprintf(buf, n, "Detection (shared census engine view)\nM675 Lighting Census - working (lights engine screen)\n802.15.4 channel: needs an 802.15.4 sensor (adapter-gated)");
         return;
     }
     if (std::strcmp(thing_id, "lights") == 0) {
-        std::snprintf(buf, n, "Detection summary (shared census engine view)\nControl below:\nM677 Lighting Control - pending (sibling lighting lane)\nOwn lights / own networks only.");
+        std::snprintf(buf, n, "Detection summary (shared census engine view)\nControl below:\nM677 Lighting Control - working (lights engine screen)\nOwn lights / own networks only.");
         return;
     }
     if (std::strcmp(thing_id, "locks_doors") == 0 && side == HOME_BLUE) {
@@ -136,20 +142,27 @@ void home_thing_summary(HomeSide side, const char *thing_id, char *buf, std::siz
         return;
     }
     if (std::strcmp(thing_id, "registers") == 0 && side == HOME_BLUE) {
-        std::snprintf(buf, n, "Detection only - no interaction, no Red pair.\nM674 Register / POS Census - pending (sibling POS lane)\nCommercial section: registers / POS terminals");
+        std::snprintf(buf, n, "Detection only - no interaction, no Red pair.\nM674 Register / POS Census - working (pos_census engine, summary below)\nCommercial section: registers / POS terminals");
         return;
     }
     if (std::strcmp(thing_id, "cameras") == 0) {
         std::snprintf(buf, n, "Home-context view over the shared camera engine.\nNot a second home for M31 Camera Census or M25 Recorder Detection - they keep their category homes.\nNo cameras seen yet in this view.");
         return;
     }
+    if (std::strcmp(thing_id, "thermostat") == 0 && side == HOME_BLUE) {
+        std::snprintf(buf, n, "Detection (shared census engine view)\nM680 Thermostat Census - working (thermostat engine screen)\nHome section + Building section on the engine screen.");
+        return;
+    }
     if (std::strcmp(thing_id, "thermostat") == 0) {
-        std::snprintf(buf, n, "No thermostat row exists yet - destination only.\nHome section: pending\nBuilding section: pending (building thermostats home here when a row is specced)");
+        std::snprintf(buf, n, "Detection summary (shared census engine view)\nControl below:\nM681 Thermostat Control - working (thermostat engine screen)\nOwn thermostats only, verified by read-back.");
+        return;
+    }
+    if (std::strcmp(thing_id, "garage") == 0 && side == HOME_BLUE) {
+        std::snprintf(buf, n, "Detection view over M54 Door Census (garage-opener class).\nControl lives on Red -> Home -> Garage (M682).");
         return;
     }
     if (std::strcmp(thing_id, "garage") == 0) {
-        std::snprintf(buf, n, "%s view over the shared engines.\nNo garage row exists on this base yet - pending, nothing faked.",
-                      side == HOME_BLUE ? "Detection" : "Own-device control");
+        std::snprintf(buf, n, "Own-device control:\nM682 Garage Door Control - working (garage engine screen)\nDetection up top is M54's, on the Blue side.");
         return;
     }
     if (std::strcmp(thing_id, "remotes") == 0) {

@@ -82,13 +82,11 @@ void go_garage_cb(lv_event_t *) {
     lv_scr_load(target);
 }
 
-const FeatureTile kTiles[] = {
-    // Blue family location: the M54 home-context VIEW tile (no new
-    // census line). Order beside Door Census until Home lands.
-    {"Garage", "working", go_garage_cb, false, FEATURE_GRID_BLUE, 120},
-    // M682 control tile: Red family location until Red -> Home lands.
-    {"Garage", "working", go_garage_cb, false, FEATURE_GRID_RED, 120},
-};
+// FINAL CONSOLIDATION (Dec 24, 2026): NO family-grid tiles — M682's
+// canonical home is Red -> Home -> Garage (NAVIGATION-ASSIGNMENTS);
+// the Blue -> Home -> Garage screen is the M54 home-context view.
+// The Home thing screens link this screen.
+const FeatureTile kTiles[] = {};
 
 const ScreenDef kScreens[] = {
     {"garage", &g_garage_scr, build_garage},

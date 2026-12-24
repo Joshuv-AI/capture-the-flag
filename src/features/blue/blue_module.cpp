@@ -380,7 +380,10 @@ const FeatureTile kTiles[] = {
     {"Guided Sweeps", "working", go_sweeps_cb, false, FEATURE_GRID_BLUE, 90},
     {"Echo Guard", "working", go_echo_cb, false, FEATURE_GRID_BLUE, 100},
     {"Door Census", "working", go_door_cb, false, FEATURE_GRID_BLUE, 110},
-    {"Register / POS Census", "working", go_pos_cb, false, FEATURE_GRID_BLUE, 115},
+    // M674 has NO Blue-grid tile: its canonical home is Blue -> Home
+    // -> Registers (NAVIGATION-ASSIGNMENTS), which renders this
+    // engine's summary inline. The pos_census screen stays registered
+    // and is reached from the census-family flow.
     {"Grid-Down", "working", go_grid_cb, false, FEATURE_GRID_BLUE, 120},
     // Lane 2 residual tiles (Dec 23, 2026): Observe anchor (M118),
     // BLE Observe anchor (M135), Threat Watch detectors (M25/M26/
@@ -438,3 +441,9 @@ const FeatureModule kBlueModule = {
 CTF_REGISTER_MODULE(kBlueModule);
 
 }  // namespace
+
+// FINAL CONSOLIDATION export: the Home Registers thing screen renders
+// the live POS census summary inline (see pos_census.h).
+void pos_census_home_summary(char *buf, std::size_t n) {
+    pos_summary(buf, n, g_pos_collector.records());
+}

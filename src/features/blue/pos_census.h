@@ -113,3 +113,8 @@ struct PosDiff { std::vector<std::string> appeared, disappeared; };
 PosDiff pos_census_diff(const std::vector<PosRecord> &prev,
                         const std::vector<PosRecord> &curr);
 void pos_summary(char *buf, std::size_t n, const std::vector<PosRecord> &recs);
+// Home thing-screen render (FINAL CONSOLIDATION): summary of the live
+// collector owned by blue_module, for the Blue -> Home -> Registers
+// inline render (pos_census is a Blue return-stack screen, so the
+// Home screen renders its summary instead of button-linking it).
+void pos_census_home_summary(char *buf, std::size_t n);

@@ -1017,6 +1017,9 @@ const SearchEntry kSearchIndex[] = {
     {"Refrigerator Control", "Red > Home > Fridge (M676, alias: Samsung OCF)", "home_red_fridge"},
     {"Commercial Refrigeration Control", "Red > Home > Fridge (M678, alias: Modbus RTU)", "home_red_fridge"},
     {"Lighting Control", "Red > Home > Lights (M677, alias: Philips Hue)", "home_red_lights"},
+    {"Thermostat Census", "Blue > Home > Thermostat (M680, alias: Venstar)", "home_blue_thermostat"},
+    {"Thermostat Control", "Red > Home > Thermostat (M681, alias: HomeKit HAP)", "home_red_thermostat"},
+    {"Garage Door Control", "Red > Home > Garage (M682, alias: ratgdo)", "home_red_garage"},
     {"Home", "Blue > Home / Red > Home (8 thing tiles per side)", "home_blue"},
 };
 lv_obj_t *search_status;

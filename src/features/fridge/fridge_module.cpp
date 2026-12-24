@@ -45,10 +45,11 @@ void build_census(){
 void go(const char* id){ lv_obj_t* s=feature_screen(id); if(s) lv_scr_load(s); }
 void ctrl_cb(lv_event_t*){ go("fridge"); }
 void census_cb(lv_event_t*){ go("fridge_census"); }
-const FeatureTile kTiles[] = {
- {"Fridge","working",ctrl_cb,false,FEATURE_GRID_RED,6760},
- {"Fridge Census","working",census_cb,false,FEATURE_GRID_BLUE,6790},
-};
+// FINAL CONSOLIDATION (Dec 24, 2026): NO family-grid tiles — M676/
+// M678's canonical home is Red -> Home -> Fridge and M679's is Blue
+// -> Home -> Fridge (NAVIGATION-ASSIGNMENTS); the Home thing screens
+// link these screens.
+const FeatureTile kTiles[] = {};
 const ScreenDef kScreens[] = {{"fridge",&scr_ctrl,build_ctrl},{"fridge_census",&scr_census,build_census}};
 const FeatureModule kModule = {"fridge",kTiles,CTF_ARRAY_LEN(kTiles),kScreens,CTF_ARRAY_LEN(kScreens),nullptr,0,nullptr,0,nullptr,0};
 CTF_REGISTER_MODULE(kModule);
