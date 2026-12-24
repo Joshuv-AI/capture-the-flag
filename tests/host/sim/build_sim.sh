@@ -119,6 +119,47 @@ g++ -O1 -g -std=gnu++17 -Wall -Wextra -Wno-unused-parameter \
     "$REPO/src/features/blue/sweeps.cpp" \
     "$REPO/src/features/blue/wardrive.cpp" \
     "$REPO/src/features/home/home_nav.cpp" \
+    "$REPO/src/features/blue/pos_census.cpp" \
+    "$REPO/src/features/blue/pos_census_log.cpp" \
+    "$REPO/src/features/blue/sentry_layer.cpp" \
+    "$REPO/src/features/blue/sentry_packs.cpp" \
+    "$REPO/src/features/blue/sentry_observe_record.cpp" \
+    "$REPO/src/features/blue/sentry_forward.cpp" \
+    "$REPO/src/features/blue/notify.cpp" \
+    "$REPO/src/features/blue/noise_floor.cpp" \
+    "$REPO/src/features/dashboard/dash_export.cpp" \
+    "$REPO/src/features/dashboard/dash_log.cpp" \
+    "$REPO/src/features/platform/log_store.cpp" \
+    "$REPO/src/features/platform/observation_record.cpp" \
+    "$REPO/src/features/platform/first_run.cpp" \
+    "$REPO/src/app/first_run_screens.cpp" \
+    "$REPO/src/features/dashboard/dash_update.cpp" \
+    "$REPO/src/features/dashboard/dash_logic.cpp" \
+    "$REPO/src/features/lighting/lighting_census.cpp" \
+    "$REPO/src/features/lighting/lighting_control.cpp" \
+    "$REPO/src/features/lighting/lighting_module.cpp" \
+    "$REPO/src/features/fridge/fridge_common.cpp" \
+    "$REPO/src/features/fridge/fridge_modbus.cpp" \
+    "$REPO/src/features/fridge/fridge_residential.cpp" \
+    "$REPO/src/features/fridge/fridge_supervisor.cpp" \
+    "$REPO/src/features/fridge/fridge_module.cpp" \
+    "$REPO/src/features/thermostat/thermostat_census.cpp" \
+    "$REPO/src/features/thermostat/thermostat_control.cpp" \
+    "$REPO/src/features/thermostat/thermostat_log.cpp" \
+    "$REPO/src/features/thermostat/thermostat_module.cpp" \
+    "$REPO/src/features/garage/garage_control.cpp" \
+    "$REPO/src/features/garage/garage_module.cpp" \
+    "$REPO/src/features/blue/cellular_detect.cpp" \
+    "$REPO/src/features/blue/sentry_detect.cpp" \
+    "$REPO/src/features/blue/sentry_evidence.cpp" \
+    "$REPO/src/features/tools/node_link.cpp" \
+    "$REPO/src/features/red/lidar_map.cpp" \
+    "$REPO/src/features/red/companion_radio.cpp" \
+    "$REPO/src/features/red/beacon_response.cpp" \
+    "$REPO/src/features/red/evil_enterprise.cpp" \
+    "$REPO/src/features/red/wired_eth.cpp" \
+    "$REPO/src/features/partl_module.cpp" \
+    "$REPO/src/features/partl_obs.cpp" \
     "$REPO/src/features/home/home_module.cpp" \
     "$REPO/src/features/scan/fingerprints.cpp" \
     "$REPO/src/features/scan/subghz_bands.cpp" \

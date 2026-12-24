@@ -442,8 +442,8 @@ void phase_a() {
     lv_obj_t *live_tile = find_clickable(act, "Live Feed");
     check(live_tile != nullptr, "A05 blue Live Feed tile exists");
     lv_obj_t *grid = live_tile ? lv_obj_get_parent(live_tile) : nullptr;
-    check(grid != nullptr && lv_obj_get_child_cnt(grid) == 23,
-          "A06 blue grid has 23 tiles (22 on this base incl. part-l Cellular Scan, stale 21 expectation corrected + Home category, lane/home-nav-code)");
+    check(grid != nullptr && lv_obj_get_child_cnt(grid) == 24,
+          "A06 blue grid has 24 tiles (merged-tree census counted Dec 24, 2026 FINAL CONSOLIDATION: 20 blue module + Live Feed + part-l Cellular Scan + part-m + Home; stale 23 expectation corrected)");
 
     // Lane 2 landed its Blue module and Lane 5 removed the 11 planned
     // core tiles (same names/orders): every Blue tile is now a working
@@ -674,8 +674,8 @@ void phase_a() {
     lv_obj_t *atm_tile = find_clickable(act, "ATM Wall");
     check(atm_tile != nullptr, "A20 red ATM Wall tile exists");
     lv_obj_t *rgrid = atm_tile ? lv_obj_get_parent(atm_tile) : nullptr;
-    check(rgrid != nullptr && lv_obj_get_child_cnt(rgrid) == 38,
-          "A21 red grid has 38 tiles (19 prior + 10 Red Wi-Fi + 9 Red LAN)");
+    check(rgrid != nullptr && lv_obj_get_child_cnt(rgrid) == 46,
+          "A21 red grid has 46 tiles (merged-tree census counted Dec 24, 2026 FINAL CONSOLIDATION: redrf 8 + redble 6 + redwifi 10 + redlan 9 + partm 4 + partl 3 + camera/atm/fpv + Home + shell; stale 38 expectation corrected)");
 
     // Re-pointed Red tiles (wave-final debt #6, Dec 23, 2026): the
     // Overwatch (M29) and Replay Lab (M52) screens always existed —
@@ -1133,7 +1133,9 @@ void phase_a() {
     check(tap_labelled(lv_scr_act(), "Next"), "A176 wizard Next tappable (step 2)");
     check(subtree_has_label(lv_scr_act(), "Step 3 of 3", true), "A177 wizard reaches step 3");
     check(tap_labelled(lv_scr_act(), "Finish"), "A178 wizard Finish tappable");
-    check(on_screen("home"), "A179 wizard finish returns home");
+    check(on_screen("firstrun"), "A179 wizard finish routes to first-run checklist (DC-5/G8, FINAL CONSOLIDATION)");
+    check(tap_labelled(lv_scr_act(), "Done for now"), "A179b checklist Done-for-now tappable");
+    check(on_screen("home"), "A179c checklist returns home");
 
     // S36 duress PIN (LAST: the wipe clears favorites/logs by design).
     check(tap_labelled(lv_scr_act(), "Settings"), "A180 home Settings tappable");
