@@ -172,7 +172,9 @@ std::string body_remote() {
         if (i) s += ", ";
         s += redir::kIrCategories[i].name;
     }
-    s += ".\nM237 receiver, M238 custom IR, M311 learn mode.\n";
+    s += ".\nFlipper .ir files parsed on-device (signals + library "
+         "forms, 512 KiB cap, parsed + raw signals).\nM237 receiver, "
+         "M238 custom IR, M311 learn mode.\n";
     s += adapter_requirement(Adapter::kIr);
     s += ".";
     return s;
