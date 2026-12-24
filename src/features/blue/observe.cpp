@@ -13,15 +13,29 @@ namespace {
 // Bounded distinct-id sets (DRAM-tight build): 24 ids per set.
 constexpr std::size_t kMaxIds = 24;
 
+// DRAM budget (integration link fix, Dec 24 2026): these sets and the
+// hidden-id list below are only added to, membership-tested, and
+// counted -- the id strings are never read back -- so each entry stores
+// a 64-bit FNV-1a hash of the id instead of the 18-char string.
+uint64_t id_hash(const char *id) {
+    uint64_t h = 1469598103934665603ULL;
+    for (const unsigned char *p = reinterpret_cast<const unsigned char *>(id);
+         *p != 0; ++p) {
+        h ^= *p;
+        h *= 1099511628211ULL;
+    }
+    return h;
+}
 struct IdSet {
-    char ids[kMaxIds][18];
+    uint64_t ids[kMaxIds];
     std::size_t count = 0;
     void add(const char *id) {
         if (id == nullptr || id[0] == '\0') return;
+        const uint64_t h = id_hash(id);
         for (std::size_t i = 0; i < count; ++i)
-            if (std::strcmp(ids[i], id) == 0) return;
+            if (ids[i] == h) return;
         if (count < kMaxIds) {
-            std::snprintf(ids[count], sizeof(ids[count]), "%s", id);
+            ids[count] = h;
             ++count;
         }
     }
@@ -38,11 +52,12 @@ uint32_t g_tpms = 0, g_temp = 0;
 
 // Hidden-SSID reveal (M493): a BSSID first seen beaconing an empty
 // SSID and later named by a probe response is "revealed".
-char g_hidden_ids[kMaxIds][18];
+uint64_t g_hidden_ids[kMaxIds];
 std::size_t g_hidden_count = 0;
-bool id_in(char (*set)[18], std::size_t n, const char *id) {
+bool id_in(const uint64_t *set, std::size_t n, const char *id) {
+    const uint64_t h = id_hash(id);
     for (std::size_t i = 0; i < n; ++i)
-        if (std::strcmp(set[i], id) == 0) return true;
+        if (set[i] == h) return true;
     return false;
 }
 
@@ -88,8 +103,7 @@ void observe_wifi_frame(uint8_t frame_class, const char *bssid,
                                 (ssid == nullptr || ssid[0] == '\0');
         g_aps.add(bssid);
         if (was_hidden && g_hidden_count < kMaxIds) {
-            std::snprintf(g_hidden_ids[g_hidden_count],
-                          sizeof(g_hidden_ids[g_hidden_count]), "%s", bssid);
+            g_hidden_ids[g_hidden_count] = id_hash(bssid);
             ++g_hidden_count;
         }
     }

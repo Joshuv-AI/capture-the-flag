@@ -8,8 +8,15 @@
 
 static LGFX tft;
 
-// Partial draw buffers: two strips of 20 lines, swapped by LVGL.
-static constexpr uint32_t kBufLines = 20;
+// Partial draw buffers: two strips of 8 lines, swapped by LVGL.
+// DRAM budget (integration link fix, Dec 24 2026): at 20 lines the two
+// buffers cost 2 x 240 x 20 x 2 B = 19,200 B of BSS (the map's buf1/buf2
+// lines); at 8 lines they cost 7,680 B, saving 11,520 B. Trade-off,
+// stated plainly: more flush calls per full-screen redraw (30 strips
+// instead of 12) on the SPI panel; double buffering and the DMA flush
+// path are unchanged. This is the standard LVGL strip-height knob,
+// not a feature change.
+static constexpr uint32_t kBufLines = 8;
 static lv_color_t buf1[BOARD_DISPLAY_WIDTH * kBufLines];
 static lv_color_t buf2[BOARD_DISPLAY_WIDTH * kBufLines];
 static lv_disp_draw_buf_t draw_buf;
