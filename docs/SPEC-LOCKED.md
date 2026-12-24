@@ -39,6 +39,18 @@ The device must never claim a capture or log it did not write. Community evidenc
 - Empty-capture detection: a capture that produced an empty or truncated file is surfaced to the user as a failure, never presented as success.
 - SD mount/format problems are surfaced, not swallowed: unsupported card size or filesystem, mount failure, and write failure are stated on the dashboard/status surface, and logging-dependent features show their not-logging state plainly instead of failing silently.
 
+## Logging & export architecture (Joshua, Dec 24, 2026 — platform-wide)
+How every feature's records are stored and pulled off the device. This is the mechanism the Sentry evidence/export requirement (Sentry block, below) runs on — it applies to the whole platform, not Sentry alone.
+1. **SD card = the full log store.** Any feature's logs can be pulled from the SD card; pulling the card is a first-class export path (Joshua: "super important"). Features write their logs to the card when one is present.
+2. **USB companion dashboard.** When the device is plugged into a computer, a simple companion dashboard opens automatically — deliberately uncomplicated, matching the project's theme and vibe — where the user can browse and export/pull anything any feature has logged.
+3. **Provenance on every record.** Every log entry carries its source feature and detection context — which feature logged it, what it detected and where — so both the dashboard and the card's contents are intuitively browsable by origin; the user can always tell where a record came from.
+4. **Tiered logging by storage** (the device's internal memory is small):
+   - **Always-on tier:** Sentry logs continuously even with no SD card, into internal storage under **rotation** — a capped store that overwrites the oldest records, so logging can never fill or overload the device.
+   - **SD-gated tier:** other features' detailed logs persist only when an SD card is detected; no card, no persistent detailed log for that tier.
+   - **Honesty:** what is and isn't being logged follows the platform's honesty rules (and the Silent-Failure / Verified-Write Rule above) — a feature whose logging is SD-gated shows that state; nothing pretends to be recording when it isn't.
+
+On-device, the same records surface in Blue → Logs & Reports and Tools → Files & Data; the USB companion dashboard is the off-device companion surface for them. No navigation change.
+
 ## Feature parity directive (Joshua, Dec 22) — migration must lose NOTHING
 - The intention: **any user of any incumbent firmware can migrate to ours and lose zero features.** Target = the full feature UNION of all the platforms we merge (Bruce, Marauder, SquatchWatch, GhostESP, HaleHound, + PortaPack Mayhem patterns), not a subset.
 - This supersedes improvement-list item 11's "focused niche instead of every feature" framing as the *goal* (phased build order is still fine; the union is the destination — nothing gets cut for being hard, the incumbents already wrote the code, our job is wiring + presentation).
@@ -181,7 +193,7 @@ Implementation briefs: `ADOPTION-BRIEFS-2026-12-24.md`. Sources pooled under `so
 5. **Posture indicator:** one small on-screen indicator shows the current posture, so the user always knows how Sentry is judging. The coverage-honesty rule above applies in both postures: degraded coverage is stated, never hidden.
 
 **Professional & community requirements (Joshua, Dec 24, 2026 — approved 3:47 AM ET):** What Sentry owes the security professionals, tech people, and hackers who will actually run this firmware — in Joshua's priority order.
-1. **Evidence, not just alerts.** Every Sentry alert captures an **evidence bundle**: the raw advertisements/frames around the event, timestamps, and signal levels. Logs export over USB in standard structured formats, and **M58** signed-log integrity (Ed25519) makes the evidence tamper-evident — an alert must be showable in a client/professional report, not just a pop-up the user once saw.
+1. **Evidence, not just alerts.** Every Sentry alert captures an **evidence bundle**: the raw advertisements/frames around the event, timestamps, and signal levels. Logs export over USB in standard structured formats, and **M58** signed-log integrity (Ed25519) makes the evidence tamper-evident — an alert must be showable in a client/professional report, not just a pop-up the user once saw. The export mechanism is the platform **Logging & export architecture** (above): the SD-card log store plus the USB companion dashboard, with provenance on every record.
 2. **Stack integration** (Joshua: "huge — that should be like second"). Alert forwarding via **MQTT and webhooks** through the companion node, so Sentry feeds the tools professionals already run — Home Assistant, SIEMs, dashboards — instead of being an island.
 3. **Corroboration scoring.** An alert corroborated by **two independent channels** (e.g. radio + motion sense, Bluetooth + Wi-Fi) ranks above a single-channel detection. Corroboration is the primary false-alarm control, alongside baselining.
 4. **Community definition packs.** Shareable, **signed** signature packs — tracker fingerprints, evil-twin patterns, verdict data (the KARR pack model, generalized) — that the community contributes captures to and loads like antivirus definitions.
