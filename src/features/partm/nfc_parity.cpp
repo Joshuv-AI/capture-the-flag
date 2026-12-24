@@ -28,7 +28,10 @@ void DetectReaderSession::on_auth(uint8_t sector, bool key_b, uint32_t nt,
     a.nt = nt;
     a.nr = nr;
     a.ar = ar;
-    a.complete = true;
+    // mfkey-ready only when the full exchange was actually revealed:
+    // a partial reveal (reader aborted before nr/ar) is recorded but
+    // must not count as a solver-ready capture.
+    a.complete = (nr != 0 && ar != 0);
     attempts.push_back(a);
 }
 void DetectReaderSession::on_ntag_pwd(uint32_t pwd) {
@@ -220,6 +223,16 @@ bool iclass_decode_wiegand(const uint8_t *app_block, size_t n, IclassCredential 
     // The credential bitstream sits right-aligned in the block for
     // the standard 26-bit application layout used by PicoPass.
     uint32_t frame = (uint32_t)(v & 0x3FFFFFFu);
+    // H10301 parity: bit 25 is even parity over frame bits 13..24,
+    // bit 0 is odd parity over bits 1..12. A frame failing either
+    // check is a corrupted/misread block, not a credential.
+    int pe = 0, po = 0;
+    for (int i = 0; i < 12; ++i) {
+        pe ^= (int)((frame >> (13 + i)) & 1);
+        po ^= (int)((frame >> (1 + i)) & 1);
+    }
+    if ((int)((frame >> 25) & 1) != pe) return false;
+    if ((int)(frame & 1) != (po ^ 1)) return false;
     out.wiegand_bits = 26;
     out.facility = (frame >> 17) & 0xFF;
     out.card = (frame >> 1) & 0xFFFF;
@@ -228,6 +241,10 @@ bool iclass_decode_wiegand(const uint8_t *app_block, size_t n, IclassCredential 
 }
 bool iclass_encode_wiegand(const IclassCredential &c, uint8_t app_block[8]) {
     if (!app_block) return false;
+    // Only the 26-bit H10301 layout is modeled; refuse to silently
+    // truncate a credential that does not fit it.
+    if (c.wiegand_bits != 26) return false;
+    if (c.facility > 0xFF || c.card > 0xFFFF) return false;
     for (int i = 0; i < 8; ++i) app_block[i] = 0;
     uint32_t mid = ((c.facility & 0xFF) << 16) | (c.card & 0xFFFF);
     int pe = 0, po = 0;
@@ -265,6 +282,7 @@ std::vector<uint8_t> SeaderSession::next_command() {
     }
 }
 bool SeaderSession::on_response(const std::vector<uint8_t> &resp, std::string &err) {
+    if (done()) { err = "session already complete"; return false; }
     if (resp.empty()) { err = "empty response"; return false; }
     if (step == 2) {
         if (resp.size() < 8) { err = "short application block"; return false; }
