@@ -4,8 +4,8 @@
 #include <cstring>
 
 namespace {
-constexpr std::size_t kRingCap = 64;
-constexpr std::size_t kUnknownCap = 32;
+constexpr std::size_t kRingCap = 48;  // DRAM budget: trimmed from 64 (link overflow)
+constexpr std::size_t kUnknownCap = 24;  // DRAM budget: trimmed from 32
 
 ObsRecord g_ring[kRingCap];
 std::size_t g_head = 0, g_count = 0;

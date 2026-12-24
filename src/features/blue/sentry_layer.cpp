@@ -51,7 +51,7 @@ struct Track {
     bool gone = false;  // baseline device absent past kTamperAbsentS
 };
 
-constexpr std::size_t kTrackCap = 48;
+constexpr std::size_t kTrackCap = 40;  // DRAM budget: trimmed from 48
 Track g_tracks[kTrackCap];
 std::size_t g_track_count = 0;
 

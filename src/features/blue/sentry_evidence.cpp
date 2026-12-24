@@ -4,7 +4,7 @@
 #include <cstring>
 
 namespace {
-constexpr std::size_t kRingCap = 32;
+constexpr std::size_t kRingCap = 24;  // DRAM budget: trimmed from 32 (link overflow)
 EvidenceBundle g_ring[kRingCap];
 std::size_t g_head = 0, g_count = 0;
 uint32_t g_next_id = 1;
