@@ -80,6 +80,9 @@ Tracker, EW intel, NTLMv2 cracker stay in Tools → Intel Library).
 | M54 | Door Census | Blue | Checkups | Tile | — |
 | M55 | Door Posture | Blue | Checkups | Flow-step | M54 Door Census |
 | M56 | Threshold Lab (Red pair to Door Census) | Blue | Checkups | Flow-step | M54 Door Census (buttons live on M55 Door Posture screens; model §3 rule 8) |
+| M680 | Thermostat Census | Blue | Home | Tile | — (the **Thermostat** thing-tile of Blue → Home: thermostat detection/posture — HomeKit HAP presence, Venstar local-API fingerprint, Zigbee ZCL 0x0201 tell, BACnet Who-Is census; residential + commercial/building sections on the one screen, per Joshua's Dec 24, 2026, 5:42 AM ET Home decision + 5:42 AM ET correction. FIRST assignment Dec 24, 2026 (lane/thermostat-garage-prep): this is the row the Home addendum below flagged as missing — "(a) No thermostat row exists in the matrix" is now CLOSED by this line and M681; DETECTION ONLY) |
+| M681 | Thermostat Control | Red | Home | Tile | — (the **Thermostat** thing-tile of Red → Home: control of the user's own thermostats, local channels first — Venstar local REST, HomeKit HAP incl. Ecobee, Zigbee ZCL 0x0201, BACnet WriteProperty commercial/building section; the detection summary from M680 sits above the controls on the same thing screen, per the Home model. FIRST assignment Dec 24, 2026 (lane/thermostat-garage-prep). Adapter-gated sub-channels (Zigbee, BACnet MS/TP) grayed per the Adapter Detection & Gray-Out Rule) |
+| M682 | Garage Door Control | Red | Home | Tile | — (the **Garage** thing-tile of Red → Home: control of the user's own garage door opener, local channels first — ratgdo Security+ 2.0 / 1.0 + dry contact (wired opener adapter-gated/grayed), OpenGarage LAN controller. FIRST assignment Dec 24, 2026 (lane/thermostat-garage-prep). DETECTION IS NOT THIS ROW: garage opener census/posture already homes on M54 Door Census (Blue → Home, Locks & Doors line — its garage class per DOOR-CENSUS.md), and the Blue → Home Garage tile is the home-context view over M54 — a view, not a second home; no garage census row is duplicated) |
 | M57 | Definition Updates | Settings | Updates | Settings entry | — |
 | M58 | Signed plain-language reporting (Ed25519 logs) | Blue | Logs & Reports | Tile | — |
 | M59 | GPS-tagged logs | Blue | Logs & Reports | Detail element | element of the M58/M8 reports surface (design screen 16) |
@@ -1418,3 +1421,44 @@ locks generally (offense), not the user's own home locks.
 (e) **M22/M23 Guided Scenario Sweeps / Privacy Checkup** stay in
 Premises & Doors: place-checkups (hotel, car, new home alike),
 not a single thing.
+
+---
+
+## Addendum — THERMOSTAT + GARAGE rows (Dec 24, 2026, lane/thermostat-garage-prep)
+
+Joshua's Home model applied to the two thing-tiles that had no
+dedicated row. **Thermostat** gets its awaited row pair — closing
+flagged item (a) of the Home addendum above ("No thermostat row
+exists in the matrix … the Thermostat tile is a destination
+awaiting its row"): **M680 Thermostat Census → Blue → Home, Tile
+(Thermostat)** and **M681 Thermostat Control → Red → Home, Tile
+(Thermostat)**, with home vs commercial/building as sections of
+the one Thermostat screen per the 5:42 AM ET correction.
+**Garage** gets control only: **M682 Garage Door Control →
+Red → Home, Tile (Garage)**. Garage detection is NOT re-homed
+and NOT duplicated — it already lives on M54 Door Census
+(garage-opener class, DOOR-CENSUS.md / DOOR-SIGNATURES.md), whose
+canonical home stays Blue → Home (Locks & Doors line); the
+Blue → Home Garage tile is the home-context view over M54, the
+§3-rule-11 pattern already used for Cameras/Remotes in the Home
+addendum. This addendum records that reasoning so the merges
+lane does not create a second garage census line.
+
+**Re-verified counts (this table, counted Dec 24, 2026, after
+this addendum):** 696 lines total (693 before + M680, M681, M682
+first-assignment lines, +3). Blue 136 · Red 304 · Tools 137 ·
+Settings 53 · Shell 23 · Platform 33 · dispositioned 10.
+**Blue → Home: 6 lines** (M54, M55, M56, M675, M679, M680) ·
+**Red → Home: 5 lines** (M676, M677, M678, M681, M682). Home
+grid unchanged: **8 thing-tiles per team** — no new tile, both
+new rows land on thing-tiles that already existed as
+destinations (Thermostat, Garage). Direct row-Tiles homed in
+Home: Blue 4 (M54, M675, M679, M680) · Red 4 (M676, M677, M681,
+M682). **Entry points unchanged: 31** (Blue 10, Red 9, Tools 6,
+Settings 6). Depth unchanged: home → team (1) → Home (2) →
+thing (3) = **≤3 taps**; no new flow-steps. No row appears
+twice, none is left homeless, no category exceeds its caps.
+Thing-tiles still without a dedicated row: Cameras, Remotes
+(both sides — views over their shared engines, per the Home
+addendum), Registers control side, Locks & Doors control side,
+Garage detection side (view over M54, per this addendum).

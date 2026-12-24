@@ -855,7 +855,14 @@ exist on both teams as destinations from day one; their views
 are fed by the shared engines above. No thermostat row exists
 in the matrix yet (BACnet appears only as docs-only material
 inside the M678/M679 brief) — when one is specced, it homes
-under Thermostat by this section's rule. The camera and remote
+under Thermostat by this section's rule. **UPDATE (Dec 24,
+2026, lane/thermostat-garage-prep): that row is now specced —
+M680 Thermostat Census (Blue → Home, Thermostat) + M681
+Thermostat Control (Red → Home, Thermostat), and M682 Garage
+Door Control (Red → Home, Garage; garage detection remains
+M54, not duplicated) — see NAVIGATION-ASSIGNMENTS.md
+Thermostat + Garage addendum. Cameras and Remotes remain the
+flagged tiles below.** The camera and remote
 rows that do exist (M31/M25 censuses, M315/M236 IR family,
 F15/F19/F20 sub-GHz family, M463 Lockpicker) keep their
 professional homes: they are premises-general suites and
