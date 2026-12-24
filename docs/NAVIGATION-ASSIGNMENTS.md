@@ -39,7 +39,7 @@ Tracker, EW intel, NTLMv2 cracker stay in Tools → Intel Library).
 | M13 | "Focused niche excellence" framing (improvement #11) | — | — | — (cut-with-reason) | no home by decision: the matrix cut this feature; assigning one would contradict its disposition |
 | M14 | Baseline Learning — "Know Your Normal" | Blue | Guard | Tile | — |
 | M15 | CSI Room Sense | Blue | Live | Tile | — |
-| M16 | Sentry Mode | Blue | Guard | Tile | — |
+| M16 | Sentry Mode | Blue | Guard | Tile | — | — ANNOTATION (Dec 24, 2026, G10 repair): Sentry Mode is an ALWAYS-ON platform layer from boot (SPEC-LOCKED Sentry block; NAVIGATION-MODEL annotation), not a plain destination tile; what becomes of the Sentry tiles is Joshua's open call, recorded in both docs.
 | M17 | Watchlist + follower detection | Blue | Guard | Tile | — |
 | M18 | Locate Mode (RSSI homing) | Blue | Locate | Tile | — |
 | M19 | RING IT (command found tracker to play its sound) | Blue | Locate | Detail element | inside M18 Locate target view (model §2) |
@@ -611,7 +611,7 @@ itself.
 | M13 | "Focused niche excellence" framing (improvement #11) | — | — | — (dispositioned) | No home — cut-with-reason (matrix disposition stands) |
 | M14 | Baseline Learning — "Know Your Normal" | Blue | Sentry & Missions | Tile | — |
 | M15 | CSI Room Sense | Blue | Airwaves | Tile | — |
-| M16 | Sentry Mode | Blue | Sentry & Missions | Tile | — |
+| M16 | Sentry Mode | Blue | Sentry & Missions | Tile | — | — ANNOTATION (Dec 24, 2026, G10 repair): Sentry Mode is an ALWAYS-ON platform layer from boot (SPEC-LOCKED Sentry block; NAVIGATION-MODEL annotation), not a plain destination tile; what becomes of the Sentry tiles is Joshua's open call, recorded in both docs.
 | M17 | Watchlist + follower detection | Blue | Counter-Surveillance | Tile | — |
 | M18 | Locate Mode (RSSI homing) | Blue | Counter-Surveillance | Tile | — |
 | M19 | RING IT (command found tracker to play its sound) | Blue | Counter-Surveillance | Detail element | inside M18 Locate target view (model §2) |

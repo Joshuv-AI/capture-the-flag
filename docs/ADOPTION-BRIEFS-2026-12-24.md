@@ -2320,3 +2320,95 @@ may be silently accepted, transcoded, or half-parsed.
   verified pool research and winner attributions only — no Marauder or
   Bruce clone was in `sources/` at survey time, and §C marks every
   row that depends on that basis.
+
+
+# Four locked additions — code-ready briefs (Joshua, Dec 24, 2026, 5:01–5:02 AM ET — adopted, locked)
+
+Spec of record: `SPEC-LOCKED.md`, "Four locked connections" (§§1–4) plus dashboard requirements 9–10 and the agent-control cross-reference. These briefs are the code-ready declarations a builder codes against; no item here is spec-only parked. The profiles↔places link (G11) stays REJECTED — nothing below touches it.
+
+## FA-1 — KARR verdict DB as a definition pack (M93 over the M57/M58 pipe)
+
+**Declaration — verdict data rides the pack container.** The verdict DB is a pack payload, not a firmware payload and not a KARR-private file format:
+
+```
+pack_type:        "verdict"            // one line type among the pack system's types;
+                                       // the pack body already carries a `verdict` line type
+pack_id:          "karr-verdicts"
+payload_file:     "karr_verdicts.json" // the canonical DB (repo/data/karr_verdicts.json shape)
+record_schema:    // rides the pack container unchanged — one JSON object per record:
+  { fingerprint_id, channel: "ble"|"subghz", fingerprint: {...},
+    verdict, confidence, prevalence_weight, source_refs[] }
+container:        the definition-pack container, unmodified
+                  (header + body + signature); no KARR-only fields in the container
+```
+
+**Signing / verification — reuse, not reinvention.** Verdict packs are signed and verified by the **same** pack signing path as every definition pack (M57 loading, M58 integrity). No second key, no second verifier, no unsigned-load path. The standing rule applies verbatim: an unbound verifier loads nothing — a verdict pack whose signature does not verify is **not loaded**, and KARR keeps running on the last verified pack (or the empty-DB honest state on a fresh device).
+
+**Update / rollback.** Delivered by the dashboard update button (firmware **and** packs — SPEC-LOCKED dashboard requirement 7) and managed in the control room (requirement 5). Apply is the pack system's flow: download → verify signature → atomic apply; **the previous verified pack version is retained and is the rollback target** on a failed or rejected apply (the FT-75 definition-update flow). A verdict pack never partially applies: KARR sees the old DB or the new DB, never a mix.
+
+**Contribution intake path — the round trip, named.** Capture (M93 unknown-fingerprint capture, logging-for-improvement Tier 1 item 1) → **Corpus Export** (patterns/hashes/counts only; coordinates dropped, peer IDs hashed) → review into a verdict pack by the KARR research program (which owns the DATA and the ~80% bar) → signed pack → update channel → every device's KARR. This decides the **pipe only**; coverage and verdict content remain the research program's.
+
+**Producer status:** pack machinery = M57/M58 machinery (existing design); the verdict pack type + this declaration are what a builder adds. No new transport is built for KARR.
+
+## FA-2 — Agent-run bench labels for Sentry outcomes
+
+**Label taxonomy — agent runs.** Every label an agent run writes carries:
+
+```
+struct AgentRunLabel {            // written into the observation record's label slot (SentryLabel)
+  outcome:      PASS | FAIL | CRASH | ASSERT_FAIL
+  ground_truth: CONFIRMED | FALSE_ALARM   // vs the scenario the run itself set up
+  run_id:       agent-control run / sequence id
+  sequence_ref: sequence file id + step index
+  checkpoint_ref: checkpoint id in the run trace (screenshot + state snapshot live there)
+  det_class:    Sentry detection class 1–12, or the feature/detector id
+}
+mapping:  a detection the run's ground truth says was real  -> SentryLabel CONFIRMED
+          a detection the ground truth says was not real    -> SentryLabel FALSE_ALARM
+          PASS/FAIL/CRASH/ASSERT_FAIL describe the RUN's step outcome and ride
+          alongside the label so a label can be audited to its scenario
+```
+
+**Producer.** The **agent-control layer** is the producer (not the Sentry detectors, not the user). It writes labels at sequence checkpoints / run end, through the same observation-record write path as human labels (`observation_record` label slot; internal ring holds summaries + labels, SD tier holds full records).
+
+**Caps interplay — deliberate, not sampled (binding).** The ~200/day cap samples **near-miss records** (score-band captures). Agent-run labels are **deliberate ground-truth labels**: written in full, never sampled, never dropped by the sampler, never counted against the near-miss cap. Retention: the Sentry-labels corpus policy (30 d / 5,000) applies as written. A label is a fact **for its run** (the run established the ground truth); it is stored with its run/sequence/checkpoint refs, never as an inference.
+
+## FA-3 — Silent clock/time sync on dashboard connect
+
+**Sync message — in the connect handshake.** The dashboard connect handshake carries one time field; there is no separate user-visible sync step:
+
+```
+handshake (host -> device, on connect):  { ..., host_time_unix_ms: <host clock at connect> }
+device behaviour on receipt:
+  - if the device clock is unsynced / boot-relative: set the clock from host_time_unix_ms
+  - mark the sync point in the log stream (a clock-sync marker record carrying
+    the pre-sync device time and the host time it was set to)
+  - no user action, no confirmation, no pop-up (plumbing, not a transient notice)
+```
+
+**Drift handling.** Re-sync happens on **every** connect (each connect re-offers host time). Between connects the device clock free-runs; drift is bounded by connect frequency and is **not** corrected retroactively. If a later connect's host time would move the device clock **backwards** across already-written records, the device still does not rewrite records — the sync marker records the step, and ordering falls to sequence numbers (below).
+
+**Monotonic-sequence guard.** Lane 1 log records already carry **monotonic sequence numbers**; those numbers are the ordering of record. Wall timestamps are display/evidence time; where pre-sync (unsynced-clock) and post-sync timestamps meet, consumers order by sequence number, never by re-sorting on timestamps alone. **Pre-sync timestamps are honest as stated:** they are the device's unsynced clock at write time, they are **not** marked estimated by rewriting them, and they are **never rewritten after sync** — the sync marker is the only place the correction is recorded.
+
+## FA-4 — One-press Bug-Report Bundle (Safe Export family)
+
+**Action.** Dashboard action name: **Bug-Report Bundle**. One press → one share-ready archive. A Safe Export-family action: built **by** the Safe Export machinery, presented as **its own action**, distinct from Safe Export itself and from Corpus Export.
+
+**Bundle contents (the list a builder codes against):**
+
+```
+bug-report bundle (Safe Export archive format + hash manifest):
+  manifest.json          // the Safe Export manifest machinery: file list + SHA-256 per file (M58)
+  logs/                  // device logs, passed through the Safe Export redaction pipeline
+  state.json             // device state: firmware version, board, storage state (SD present /
+                         //   what is logging / rotating), active tuning profile name,
+                         //   last crash / watchdog-reset reason where recorded
+  screenshot.png         // current framebuffer frame (see screenshot path + cost below)
+  versions.txt           // firmware + definition-pack versions (verdict packs included)
+```
+
+**Redaction inheritance.** The bundle's logs and state pass through **Safe Export's redaction pipeline with the same strip rules** — the user's own devices, own networks, and location are stripped, exactly as a Safe Export strips them. No second redactor, no weaker bundle-specific rules, no identity material added by the bundle path. If a field's redaction is Safe Export's, the bundle inherits Safe Export's behaviour for it, including its honest not-available states.
+
+**Screenshot inclusion — path and honest cost.** The screenshot is taken through the **agent-control / dashboard framebuffer path** (SPEC-LOCKED agent-control capability 2b: on-demand full frame from the live draw path). **Hardware cost, stated honestly (board #1):** the framebuffer is 240×320 RGB565 = 153,600 B over the CH340 UART channel — one full frame costs roughly **3–13 s** of channel time at the documented serial rates. The bundle action therefore shows real progress while the frame transfers (dashboard motion rules: honest progress, never a bare spinner), and a bundle whose screenshot transfer fails still completes with the screenshot **named as missing in the manifest** — never a silent omission, never a fabricated frame.
+
+**Format.** The Safe Export **archive + manifest** machinery, unmodified: same container, same hash manifest, same verify story. A recipient verifies the bundle the way they verify a Safe Export.
