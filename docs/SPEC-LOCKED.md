@@ -133,6 +133,38 @@ ALL 15 items from the Dec 24 Instagram AI-collection refresh (`DEVICE-INSPIRATIO
 6. **Already-have items verified against the pool:** TagTinker ESL (M446 — IR transport added to its requirement list), NRF24 jammer build (M244/M222/M497), hotel deauther (M104), USB IR blaster (IR TX/RX parity).
 Implementation briefs: `ADOPTION-BRIEFS-2026-12-24.md`. Sources pooled under `sources/` with records in `MERGE-POOL.md`.
 
+## Sentry Mode — required detection coverage (Joshua, Dec 24, 2026, 3:33–3:37 AM ET)
+
+**What Sentry is, per the documents before this decision:** Sentry Mode is matrix row **M16** (Blue, planned tile, design screen 9; `CURATED-FEATURES.md` #3) — duty-cycled leave-it-there watching (radio sleeps between scans) on a power bank, timestamped logging of every sighting, instant alert on a watchlist hit. It is powered by **M14 Baseline Learning** ("Know Your Normal": reports new persistent device, missing device, wrong-hour device), **M17 Watchlist + follower detection** (incl. the trusted-device ignore list), **M20 Attack-Against-You Detection** and **M21 RF Jam Detect**, with **M15 CSI Room Sense** as the premises presence/motion feed; its LED state is `led_sentry_quiet()` (green, slow breathe, dim). Navigation homes it in Blue → **Sentry & Missions**. That is the whole of it — no other Sentry definition exists in the documents.
+
+**ALWAYS-ON DECISION (Joshua, Dec 24, 2026, 3:37 AM ET) — supersedes the mode/tile framing above:** Sentry is **not a feature you tap into**. It is an **always-on background layer**, running constantly from boot, in **every** context. The idle / home-base case ("sitting still at a home base or a secure location, never get caught lacking") was Joshua's example; the rule is always, everywhere. Sentry has **no on/off entry point and no home tile as a mode**. **Alert presentation:** when a detection fires while the user is in any other menu or feature, the alert surfaces as a **small overlay pop-up** (Joshua's example placement: top-left corner) sitting over the current screen, carrying a tiny message. That pop-up is the alert surface — the user never has to "be in" Sentry to be protected.
+
+**Required detection coverage (Joshua, Dec 24, 2026 — "definitely needs to be able to do all that as well. That's very important"):** Sentry MUST cover all nine:
+1. **New Wi-Fi networks appearing** in the environment.
+2. **Rogue / evil-twin access points** — an AP impersonating a known network.
+3. **Bluetooth pairing or connection attempts** aimed at the device or nearby assets.
+4. **Repeated probing** — repeated knocks / connection attempts; someone testing the perimeter.
+5. **Unfamiliar Bluetooth trackers/tags** (follower devices) appearing or lingering.
+6. **Devices lingering near, or approaching,** the guarded asset (car, door, the device itself).
+7. **Sudden radio-environment changes** (possible jamming indicators).
+8. **Premises/door sensor triggers** — where sensors are attached; adapter-gated (below).
+9. **A known device suddenly disappearing and returning** (tamper / removal pattern).
+
+**Mapping (which rows carry which detection; the requirement is recorded on each named row):**
+- 1 → **M14** Baseline Learning (new persistent device vs baseline) + **M5** Live Detection Feed, surfaced by the Sentry layer (M16).
+- 2 → **M20** Attack-Against-You Detection (evil twin is a named M20 detection).
+- 3 → **M20** family — **requirement recorded on M20; GAP: no dedicated pairing/connection-attempt detector row exists** (M73 covers BLE spam storms, not pairing attempts). Flagged for Joshua: needs a row or an explicit M20 sub-detector at build time.
+- 4 → **M20** (deauth flood / repeated-attempt patterns), fed by **M121** Probe Request Sniff and **M123** Deauth Sniff.
+- 5 → **M17** Watchlist + follower detection (incl. the Dec 24 key-rotation-rate fingerprint).
+- 6 → **M17** (lingering fingerprint) + **M15** CSI Room Sense / LD2450 (premises approach + presence) + **M14** (wrong-hour / persistent presence); car case: **M107** proximity mode.
+- 7 → **M21** RF Jam Detect (inside M20), + **M44** GPS Jam/Spoof Watch for the GPS side.
+- 8 → **M15** (premises motion/presence) + **M54/M55** Door Census & Posture (door inventory + posture; hardware CC1101 / PN532 / 802.15.4). **GAP: no dedicated live door-sensor trigger-alert row exists** — M54/M55 are census/posture, not live trigger alerting. This detection is a named Sentry requirement (this block) pending a row. **Adapter-gated:** where the needed sensor is not attached, this coverage follows the **Adapter Detection & Gray-Out Rule** — shown grayed with a general label ("needs a door sensor"), never silently absent.
+- 9 → **M14** Baseline Learning (missing-device reporting; disappearance + reappearance read as one tamper pattern), logged by the Sentry layer (M16) with **M58** signed-log integrity.
+
+**Engineering constraint (flagged, not solved):** always-on scanning shares the radio with active features. When another feature owns the radio, Sentry's coverage **degrades** — and the device must say so honestly (reduced-coverage state surfaced to the user) rather than pretend full coverage. Duty-cycling honesty from the original M16 definition ("radio sleeps between scans") carries over: Sentry never claims a detection class it is not currently able to hear.
+
+**Open question for Joshua (recorded, not decided):** what becomes of the existing Sentry tiles in Blue "Sentry & Missions" now that Sentry is a platform layer, not a destination? Candidate answer: they become alert status / log surfaces (e.g. under Logs & Reports), while **Missions stays a destination**. The taxonomy is NOT restructured until he decides; `NAVIGATION-MODEL.md` carries an annotation only.
+
 ## Status
 Spec locked Dec 22, 2026. **Build started Dec 22, 2026 at Joshua's go.** GitHub repo created Dec 22, 11:21 PM ET: **https://github.com/Joshuv-AI/capture-the-flag** (public, Joshuv-AI account; created via browser after the Muse GitHub App proved unable to create repos — 403 integration permission; Joshua completed 2FA himself). Local scaffold (PlatformIO/CYD, Blue/Red home, dual-core split, repo furniture) building in `~/workspace/esp32-firmware-project/repo/` for the first push. Still open: flash/study the incumbents, build the repo-by-repo feature comparison matrix.
 

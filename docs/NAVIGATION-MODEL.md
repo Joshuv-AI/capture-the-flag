@@ -534,6 +534,16 @@ lines) / direct Tiles. Full table: NAVIGATION-ASSIGNMENTS.md Part 2.
 7. **Sentry & Missions** (15 / 5) — Monitoring over time: Baseline
    Learning, Sentry Mode, mesh sensing, the wardriving rigs, recon
    missions, Subdriving.
+   **ANNOTATION (Dec 24, 2026, 3:37 AM ET): the Sentry half of this
+   category is SUPERSEDED AS A DESTINATION by Joshua's always-on
+   decision** — Sentry is a platform layer running from boot in every
+   context, not a place the user navigates to; its detections (the
+   nine required classes in SPEC-LOCKED.md's Sentry block) fire as
+   overlay pop-up alerts over any screen. The category is NOT
+   restructured here: what becomes of the existing Sentry tiles
+   (candidate: alert status / log surfaces, e.g. under Logs &
+   Reports) is Joshua's open call, recorded in the spec block;
+   **Missions stays a destination** either way.
 8. **Grid-Down** (8 / 1) — The locked Grid-Down resilience suite.
 9. **Logs & Reports** (10 / 3) — Evidence out: on-device logging,
    export, signed plain-language reports, GPS-tagged logs, session
