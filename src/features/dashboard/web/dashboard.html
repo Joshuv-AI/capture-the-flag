@@ -144,6 +144,24 @@
   .ok { color:#3d9bff; }
   .bad { color:#fb7185; }
 
+  /* tuning panels */
+  .tun-profiles { display:flex; gap:8px; flex-wrap:wrap; padding:10px 0 2px; }
+  .tun-profiles .mini { margin-left:0; }
+  .tun-feature { border-top:1px solid #2c3646; padding:10px 0 4px; }
+  .tun-fhead { display:flex; align-items:baseline; gap:10px; }
+  .tun-fname { font-size:12px; font-weight:700; letter-spacing:.7px; color:#e8ecf1; text-transform:uppercase; }
+  .tun-knob { display:flex; align-items:center; gap:8px; padding:6px 0; }
+  .tun-knob .lbl { flex:1; font-size:12.5px; color:#c8d2e0; }
+  .tun-knob input[type=number] { width:76px; background:#151b25; border:1px solid #2c3646; border-radius:6px; color:#e8ecf1; padding:5px 7px; font-family:inherit; }
+  .tun-knob .st { font-size:11.5px; min-width:86px; }
+  .dropzone { border:1.5px dashed #3a465a; border-radius:8px; padding:12px; margin:8px 0; font-size:12.5px; color:#8b94a3; text-align:center; cursor:pointer; }
+  .dropzone.over { border-color:#3d9bff; color:#e8ecf1; }
+  .dropzone.off { border-style:solid; border-color:#2c3646; cursor:default; }
+  .asset-row { display:flex; align-items:center; gap:8px; font-size:12.5px; padding:5px 0; color:#c8d2e0; }
+  .asset-row .mono { color:#8b94a3; font-size:11.5px; }
+  .asset-row .mini { margin-left:0; }
+  .asset-row .sp { flex:1; }
+
   /* toast queue: one at a time, never a pile */
   #toasts { position:fixed; right:20px; bottom:20px; width:320px; z-index:50; }
   .toast {
@@ -297,6 +315,16 @@
             <div class="v">Patterns, hashes and counts only — coordinates dropped, peer IDs hashed. This is the definition-pack feedstock for the community, not a copy of your logs.</div>
             <button class="mini" id="corpus-btn">Export corpus</button>
           </div>
+        </div>
+
+        <div class="panel ctrl">
+          <div class="ctrl-title">TUNING</div>
+          <div class="crow">
+            <div class="k">PROFILE</div>
+            <div class="v" id="tun-profile-now">No profile applied yet</div>
+          </div>
+          <div id="tun-profiles" class="tun-profiles"></div>
+          <div id="tun-features"></div>
         </div>
       </div>
 
@@ -679,8 +707,199 @@ $("packs-btn").addEventListener("click", function(){
 });
 
 /* ---------- boot ---------- */
+/* ---------- tuning: profiles, knobs (verified read-back), uploads ---------- */
+var tunData = null;
+function tunEsc(s){ var d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
+
+function loadTuning(){
+  getJSON("/api/tuning", function(t){
+    tunData = t;
+    $("tun-profile-now").textContent = t.active_profile ?
+      t.active_profile + " — applied and verified on the device" :
+      "No profile applied yet";
+    var pr = $("tun-profiles");
+    pr.innerHTML = "";
+    t.profiles.forEach(function(p){
+      var b = document.createElement("button");
+      b.className = "mini"; b.textContent = "Apply " + p.name;
+      b.title = p.blurb;
+      b.addEventListener("click", function(){ applyProfile(p.name); });
+      pr.appendChild(b);
+    });
+    var feats = {};
+    t.knobs.forEach(function(k){ (feats[k.feature] = feats[k.feature] || {knobs: [], assets: null}).knobs.push(k); });
+    t.features.forEach(function(f){
+      var slot = feats[f.feature] = feats[f.feature] || {knobs: [], assets: null};
+      slot.assets = f;
+    });
+    var host = $("tun-features");
+    host.innerHTML = "";
+    Object.keys(feats).sort().forEach(function(fname){
+      host.appendChild(tunFeaturePanel(fname, feats[fname]));
+      if (feats[fname].assets && feats[fname].assets.accepts) loadAssets(fname);
+    });
+  });
+}
+
+function tunFeaturePanel(fname, slot){
+  var wrap = document.createElement("div");
+  wrap.className = "tun-feature";
+  var head = document.createElement("div");
+  head.className = "tun-fhead";
+  var nm = document.createElement("span");
+  nm.className = "tun-fname"; nm.textContent = fname;
+  head.appendChild(nm);
+  if (slot.knobs.length) {
+    var rv = document.createElement("button");
+    rv.className = "mini"; rv.textContent = "Revert to recommended";
+    rv.title = "Return this feature's knobs to the recommended settings, verified by read-back";
+    rv.addEventListener("click", function(){ revertFeature(fname); });
+    head.appendChild(rv);
+  }
+  wrap.appendChild(head);
+  slot.knobs.forEach(function(k){
+    var row = document.createElement("div");
+    row.className = "tun-knob";
+    var lbl = document.createElement("span");
+    lbl.className = "lbl"; lbl.textContent = k.label + " (recommended " + k.recommended + ")";
+    var inp = document.createElement("input");
+    inp.type = "number"; inp.min = k.min; inp.max = k.max; inp.value = k.current;
+    inp.id = "knob-" + fname + "-" + k.name;
+    var st = document.createElement("span");
+    st.className = "st"; st.id = "knobst-" + fname + "-" + k.name;
+    st.textContent = k.is_set ? "set on device" : "at recommended";
+    var btn = document.createElement("button");
+    btn.className = "mini"; btn.textContent = "Set";
+    btn.addEventListener("click", function(){ setKnob(fname, k.name, inp, st); });
+    row.appendChild(lbl); row.appendChild(inp); row.appendChild(btn); row.appendChild(st);
+    wrap.appendChild(row);
+  });
+  if (slot.assets) {
+    if (slot.assets.accepts) {
+      var dz = document.createElement("div");
+      dz.className = "dropzone"; dz.id = "dz-" + fname;
+      var fmts = slot.assets.formats.map(function(f){ return f.ext + " (" + f.action + ", up to " + Math.round(f.max_bytes/1024) + " KiB)"; }).join(", ");
+      dz.textContent = "Drop a file for " + fname + " — accepts " + fmts + ". Click to choose.";
+      var fileInp = document.createElement("input");
+      fileInp.type = "file"; fileInp.style.display = "none";
+      dz.addEventListener("click", function(){ fileInp.click(); });
+      fileInp.addEventListener("change", function(){ if (fileInp.files[0]) uploadAsset(fname, fileInp.files[0]); });
+      dz.addEventListener("dragover", function(e){ e.preventDefault(); dz.classList.add("over"); });
+      dz.addEventListener("dragleave", function(){ dz.classList.remove("over"); });
+      dz.addEventListener("drop", function(e){
+        e.preventDefault(); dz.classList.remove("over");
+        if (e.dataTransfer.files[0]) uploadAsset(fname, e.dataTransfer.files[0]);
+      });
+      wrap.appendChild(dz); wrap.appendChild(fileInp);
+      var list = document.createElement("div");
+      list.id = "assets-" + fname;
+      wrap.appendChild(list);
+    } else {
+      var off = document.createElement("div");
+      off.className = "dropzone off";
+      off.textContent = "No uploads for " + fname + " — " + (slot.assets.reason || "this feature does not take user files.");
+      wrap.appendChild(off);
+    }
+  }
+  return wrap;
+}
+
+function setKnob(feature, knob, inp, st){
+  st.textContent = "Writing…"; st.className = "st";
+  postJSON("/api/set", JSON.stringify({feature: feature, knob: knob, value: parseInt(inp.value, 10)}),
+    {"content-type": "application/json"}, function(r){
+      if (r.ok && r.verified) {
+        st.textContent = "Verified on device: " + r.readback; st.className = "st ok";
+      } else {
+        st.textContent = r.message || "Not applied"; st.className = "st bad";
+        toast("TUNING", r.message || "The knob was not applied.");
+      }
+    });
+}
+
+function applyProfile(name){
+  postJSON("/api/profile/apply", JSON.stringify({name: name}), {"content-type": "application/json"}, function(r){
+    if (r.ok) {
+      toast("PROFILE", name + " applied — " + r.verified + " of " + r.total + " knobs verified on the device.");
+    } else {
+      toast("PROFILE", name + " did NOT fully apply: " + (r.failures || []).join("; "));
+    }
+    loadTuning();
+  });
+}
+
+function revertFeature(feature){
+  postJSON("/api/revert", JSON.stringify({feature: feature}), {"content-type": "application/json"}, function(r){
+    if (r.ok) toast("REVERT", feature + " is back to the recommended settings — verified by read-back.");
+    else toast("REVERT", feature + " revert did not fully verify: " + (r.failures || []).join("; "));
+    loadTuning();
+  });
+}
+
+function uploadAsset(feature, file){
+  file.arrayBuffer().then(function(buf){
+    return fetch("/api/asset/upload", { method: "POST",
+      headers: {"x-ctf-feature": feature, "x-ctf-name": file.name}, body: buf });
+  }).then(function(r){
+    return r.json().then(function(j){ return {ok: r.ok, j: j}; });
+  }).then(function(res){
+    if (res.ok) toast("UPLOAD", file.name + " stored and verified on the device.");
+    else toast("UPLOAD", res.j.error || "The file was rejected.");
+    loadAssets(feature);
+  }).catch(function(){
+    toast("UPLOAD", "The upload failed. Check the USB connection and try again.");
+  });
+}
+
+function loadAssets(feature){
+  getJSON("/api/assets?feature=" + encodeURIComponent(feature), function(r){
+    var host = $("assets-" + feature);
+    if (!host) return;
+    host.innerHTML = "";
+    r.assets.forEach(function(a){
+      var row = document.createElement("div");
+      row.className = "asset-row";
+      var nm = document.createElement("span");
+      nm.textContent = a.name;
+      var meta = document.createElement("span");
+      meta.className = "mono";
+      meta.textContent = a.size + " B · " + a.action + (a.last_run ? " · " + a.last_run : "");
+      var sp = document.createElement("span"); sp.className = "sp";
+      row.appendChild(nm); row.appendChild(meta); row.appendChild(sp);
+      if (a.action === "run") {
+        var run = document.createElement("button");
+        run.className = "mini"; run.textContent = "Run";
+        run.addEventListener("click", function(){
+          postJSON("/api/asset/run", JSON.stringify({feature: feature, name: a.name}),
+            {"content-type": "application/json"}, function(res){
+              toast("SCRIPT", res.status); loadAssets(feature);
+            });
+        });
+        row.appendChild(run);
+      }
+      var exp = document.createElement("button");
+      exp.className = "mini"; exp.textContent = "Export";
+      exp.addEventListener("click", function(){
+        var link = document.createElement("a");
+        link.href = "/api/asset/export?feature=" + encodeURIComponent(feature) + "&name=" + encodeURIComponent(a.name);
+        link.download = a.name; link.click();
+      });
+      row.appendChild(exp);
+      var del = document.createElement("button");
+      del.className = "mini"; del.textContent = "Remove";
+      del.addEventListener("click", function(){
+        postJSON("/api/asset/remove", JSON.stringify({feature: feature, name: a.name}),
+          {"content-type": "application/json"}, function(){ loadAssets(feature); });
+      });
+      row.appendChild(del);
+      host.appendChild(row);
+    });
+  });
+}
+
 loadState();
 loadUpdate();
+loadTuning();
 loadTimeline();
 loadPacks();
 pollLive();

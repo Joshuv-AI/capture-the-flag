@@ -6,6 +6,7 @@
 
 #include "features/dashboard/dash_assets.h"
 #include "features/dashboard/dash_export.h"
+#include "features/dashboard/dash_tuning.h"
 
 namespace ctf {
 namespace dash {
@@ -245,7 +246,17 @@ static HttpResponse route_live(const HttpRequest &req) {
     long after = query_long(req, "after", 0);
     if (after < 0) after = 0;
     std::vector<LogRecord> rows;
-    dash_log_source().read_since(static_cast<uint64_t>(after), 100, rows);
+    // The live-tail cap is the dashboard.live_tail_max knob, read from
+    // the device store on every poll — change the knob and the tail
+    // length changes with it (the tuning behavioral-effect proof).
+    const KnobDecl *tail = find_knob("dashboard", "live_tail_max");
+    int32_t cap = 100;
+    if (tail) {
+        bool was_set = false;
+        tuning_current(tuning_store(), *tail, cap, was_set);
+    }
+    dash_log_source().read_since(static_cast<uint64_t>(after),
+                                 static_cast<std::size_t>(cap), rows);
     std::string out = "{\"records\":[";
     for (std::size_t i = 0; i < rows.size(); ++i) {
         if (i) out += ",";
@@ -352,6 +363,188 @@ static std::string body_field(const std::string &body, const char *key) {
     return body.substr(p + 1, e - p - 1);
 }
 
+// ---- tuning: knobs, profiles, uploads (dash_tuning.h) -------------------
+// Every write path here returns the device's read-back state, never the
+// request echo: a knob shows as applied only when tuning_set_knob /
+// tuning_apply_profile verified it against the store (Joshua's
+// acceptance gate, Dec 24, 2026, 4:41 AM ET).
+
+static long body_long(const std::string &body, const char *key, long dflt,
+                      bool &found) {
+    std::string needle = "\"";
+    needle += key;
+    needle += "\"";
+    std::size_t p = body.find(needle);
+    found = false;
+    if (p == std::string::npos) return dflt;
+    p = body.find(':', p + needle.size());
+    if (p == std::string::npos) return dflt;
+    char *end = nullptr;
+    long v = std::strtol(body.c_str() + p + 1, &end, 10);
+    if (end == body.c_str() + p + 1) return dflt;
+    found = true;
+    return v;
+}
+
+static std::string report_json(const ProfileReport &rep) {
+    std::string out = "{\"ok\":";
+    out += rep.ok ? "true" : "false";
+    out += ",\"verified\":" + std::to_string(rep.verified);
+    out += ",\"total\":" + std::to_string(rep.total);
+    out += ",\"active_profile\":" + jstr(rep.active_profile);
+    out += ",\"failures\":[";
+    for (std::size_t i = 0; i < rep.failures.size(); ++i) {
+        if (i) out += ",";
+        out += jstr(rep.failures[i]);
+    }
+    out += "]}";
+    return out;
+}
+
+static HttpResponse route_tuning(const HttpRequest &) {
+    std::string out = "{\"active_profile\":" + jstr(tuning_active_profile());
+    out += ",\"knobs\":[";
+    std::size_t nk;
+    const KnobDecl *kd = knob_decls(nk);
+    for (std::size_t i = 0; i < nk; ++i) {
+        if (i) out += ",";
+        int32_t cur = 0;
+        bool was_set = false;
+        tuning_current(tuning_store(), kd[i], cur, was_set);
+        out += "{\"feature\":" + jstr(kd[i].feature);
+        out += ",\"name\":" + jstr(kd[i].name);
+        out += ",\"type\":\"" + std::string(kd[i].type == KnobType::kBool ? "bool" : "int") + "\"";
+        out += ",\"min\":" + std::to_string(kd[i].min_v);
+        out += ",\"max\":" + std::to_string(kd[i].max_v);
+        out += ",\"recommended\":" + std::to_string(kd[i].recommended);
+        out += ",\"current\":" + std::to_string(cur);
+        out += ",\"is_set\":" + std::string(was_set ? "true" : "false");
+        out += ",\"label\":" + jstr(kd[i].label) + "}";
+    }
+    out += "],\"profiles\":[";
+    std::size_t np;
+    const ProfileDecl *pd = profile_decls(np);
+    for (std::size_t i = 0; i < np; ++i) {
+        if (i) out += ",";
+        out += "{\"name\":" + jstr(pd[i].name) + ",\"blurb\":" + jstr(pd[i].blurb) + "}";
+    }
+    out += "],\"features\":[";
+    std::size_t nf;
+    const FeatureAssets *fa = feature_assets(nf);
+    for (std::size_t i = 0; i < nf; ++i) {
+        if (i) out += ",";
+        out += "{\"feature\":" + jstr(fa[i].feature);
+        out += ",\"accepts\":" + std::string(fa[i].accepts ? "true" : "false");
+        if (!fa[i].accepts && fa[i].no_accept_reason)
+            out += ",\"reason\":" + jstr(fa[i].no_accept_reason);
+        out += ",\"formats\":[";
+        for (std::size_t j = 0; j < fa[i].count; ++j) {
+            if (j) out += ",";
+            out += "{\"ext\":" + jstr(fa[i].formats[j].ext);
+            out += ",\"action\":\"" + std::string(asset_action_name(fa[i].formats[j].action)) + "\"";
+            out += ",\"max_bytes\":" + std::to_string(fa[i].formats[j].max_bytes);
+            out += ",\"note\":" + jstr(fa[i].formats[j].note) + "}";
+        }
+        out += "]}";
+    }
+    out += "]}";
+    return json_response(200, out);
+}
+
+static HttpResponse route_set(const HttpRequest &req) {
+    std::string feature = body_field(req.body, "feature");
+    std::string name = body_field(req.body, "knob");
+    bool found = false;
+    long value = body_long(req.body, "value", 0, found);
+    if (feature.empty() || name.empty() || !found)
+        return error_response(400, "feature, knob and value are required");
+    SetResult s = tuning_set_knob(tuning_store(), feature, name,
+                                  static_cast<int32_t>(value));
+    std::string out = "{\"ok\":" + std::string(s.ok ? "true" : "false");
+    out += ",\"verified\":" + std::string(s.verified ? "true" : "false");
+    out += ",\"readback\":" + std::to_string(s.readback);
+    out += ",\"message\":" + jstr(s.message) + "}";
+    return json_response(s.ok ? 200 : 409, out);
+}
+
+static HttpResponse route_profile_apply(const HttpRequest &req) {
+    std::string name = body_field(req.body, "name");
+    if (name.empty()) return error_response(400, "profile name is required");
+    ProfileReport rep = tuning_apply_profile(tuning_store(), name);
+    return json_response(rep.ok ? 200 : 409, report_json(rep));
+}
+
+static HttpResponse route_revert(const HttpRequest &req) {
+    std::string feature = body_field(req.body, "feature");
+    if (feature.empty()) return error_response(400, "feature is required");
+    ProfileReport rep = tuning_revert_feature(tuning_store(), feature);
+    return json_response(rep.ok ? 200 : 409, report_json(rep));
+}
+
+static HttpResponse route_assets(const HttpRequest &req) {
+    const std::string *f = req.query_get("feature");
+    if (!f) return error_response(400, "feature is required");
+    std::vector<StoredAsset> items;
+    tuning_assets().list(*f, items);
+    std::string out = "{\"assets\":[";
+    for (std::size_t i = 0; i < items.size(); ++i) {
+        if (i) out += ",";
+        out += "{\"name\":" + jstr(items[i].name);
+        out += ",\"ext\":" + jstr(items[i].ext);
+        out += ",\"action\":\"" + std::string(asset_action_name(items[i].action)) + "\"";
+        out += ",\"size\":" + std::to_string(items[i].size);
+        out += ",\"sha256\":" + jstr(items[i].sha256);
+        out += ",\"last_run\":" + jstr(items[i].last_run) + "}";
+    }
+    out += "]}";
+    return json_response(200, out);
+}
+
+static HttpResponse route_asset_upload(const HttpRequest &req) {
+    const std::string *feature = req.header_get("x-ctf-feature");
+    const std::string *name = req.header_get("x-ctf-name");
+    if (!feature || !name)
+        return error_response(400, "x-ctf-feature and x-ctf-name headers are required");
+    std::vector<uint8_t> bytes(req.body.begin(), req.body.end());
+    UploadResult u = tuning_assets().upload(*feature, *name, bytes);
+    if (!u.ok) return error_response(409, u.message.c_str());
+    std::string out = "{\"ok\":true,\"message\":" + jstr(u.message);
+    out += ",\"sha256\":" + jstr(u.asset.sha256);
+    out += ",\"size\":" + std::to_string(u.asset.size) + "}";
+    return json_response(200, out);
+}
+
+static HttpResponse route_asset_run(const HttpRequest &req) {
+    std::string feature = body_field(req.body, "feature");
+    std::string name = body_field(req.body, "name");
+    std::string status;
+    bool ran = tuning_assets().run(feature, name, status);
+    std::string out = "{\"ok\":" + std::string(ran ? "true" : "false");
+    out += ",\"status\":" + jstr(status) + "}";
+    return json_response(200, out);
+}
+
+static HttpResponse route_asset_remove(const HttpRequest &req) {
+    std::string feature = body_field(req.body, "feature");
+    std::string name = body_field(req.body, "name");
+    if (!tuning_assets().remove(feature, name))
+        return error_response(404, "no stored file with that name for that feature");
+    return json_response(200, "{\"ok\":true,\"message\":\"Removed from the device.\"}");
+}
+
+static HttpResponse route_asset_export(const HttpRequest &req) {
+    const std::string *f = req.query_get("feature");
+    const std::string *n = req.query_get("name");
+    if (!f || !n) return error_response(400, "feature and name are required");
+    std::vector<uint8_t> bytes;
+    if (!tuning_assets().export_bytes(*f, *n, bytes))
+        return error_response(404, "no stored file with that name for that feature");
+    HttpResponse r;
+    r.content_type = "application/octet-stream";
+    r.body.assign(reinterpret_cast<const char *>(bytes.data()), bytes.size());
+    return r;
+}
+
 static HttpResponse route_archive(const HttpRequest &req) {
     bool safe = query_long(req, "safe", 0) != 0;
     std::vector<LogRecord> records = export_records(safe);
@@ -412,6 +605,18 @@ HttpResponse dash_handle_request(const HttpRequest &req) {
     if (req.method == "GET" && p == "/api/archive") return route_archive(req);
     if (req.method == "GET" && p == "/api/update") return route_update(req);
     if (req.method == "GET" && p == "/api/packs") return route_packs(req);
+    if (req.method == "GET" && p == "/api/tuning") return route_tuning(req);
+    if (req.method == "GET" && p == "/api/assets") return route_assets(req);
+    if (req.method == "GET" && p == "/api/asset/export") return route_asset_export(req);
+    if (req.method == "POST" && p == "/api/set") return route_set(req);
+    if (req.method == "POST" && p == "/api/profile/apply")
+        return route_profile_apply(req);
+    if (req.method == "POST" && p == "/api/revert") return route_revert(req);
+    if (req.method == "POST" && p == "/api/asset/upload")
+        return route_asset_upload(req);
+    if (req.method == "POST" && p == "/api/asset/run") return route_asset_run(req);
+    if (req.method == "POST" && p == "/api/asset/remove")
+        return route_asset_remove(req);
     if (req.method == "POST" && p == "/api/update/apply")
         return action_response(dash_actions().apply_update(body_field(req.body, "kind")));
     if (req.method == "POST" && p == "/api/verify")

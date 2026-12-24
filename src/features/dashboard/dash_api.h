@@ -34,6 +34,25 @@
 //   POST /api/verify              verify signed-log integrity
 //   GET  /api/packs               definition packs + state
 //   POST /api/packs/update        update definition packs
+//   GET  /api/tuning              knob catalog + values read back from
+//                                 the device store, profiles, per-feature
+//                                 upload capability (dash_tuning.h)
+//   POST /api/set                 {feature, knob, value} — one knob,
+//                                 verified by device read-back (200 only
+//                                 when the read-back matches)
+//   POST /api/profile/apply       {name} — full tune set; 200 only when
+//                                 every knob read back verified
+//   POST /api/revert              {feature} — that feature's knobs back
+//                                 to the recommended defaults, verified
+//   GET  /api/assets?feature=F    stored uploads for a feature
+//   POST /api/asset/upload        raw body; headers x-ctf-feature,
+//                                 x-ctf-name — validate, verified-write
+//   POST /api/asset/run           {feature, name} — M246 seam for .js;
+//                                 honest status for load/deploy files
+//   POST /api/asset/remove        {feature, name}
+//   GET  /api/asset/export?feature=F&name=N
+//                                 the stored file's bytes (share/import
+//                                 rides the same flow as upload)
 //   POST /api/wipe                wipe stored data; requires the
 //                                 press-and-hold proof header
 //                                 "x-ctf-hold-ms: 3000" (the UI's hold

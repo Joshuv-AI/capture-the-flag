@@ -10,6 +10,7 @@
 
 #include "features/dashboard/dash_api.h"
 #include "features/dashboard/dash_corpus.h"
+#include "features/dashboard/dash_tuning.h"
 #include "features/dashboard/dash_export.h"
 #include "features/dashboard/dash_http.h"
 #include "features/dashboard/dash_logic.h"
@@ -430,6 +431,161 @@ static void test_corpus() {
     dash_set_actions(nullptr);
 }
 
+// Tuning: verified read-back is the acceptance gate. A store whose
+// write silently lands a different value MUST fail verification.
+struct LyingStore : KnobStore {
+    MemoryKnobStore inner;
+    std::string lie_on;  // "feature/name" to corrupt; "" = honest
+    bool write_knob(const std::string &f, const std::string &n, int32_t v) override {
+        if (lie_on == f + "/" + n) v += 1;
+        return inner.write_knob(f, n, v);
+    }
+    bool read_knob(const std::string &f, const std::string &n, int32_t &out) const override {
+        return inner.read_knob(f, n, out);
+    }
+};
+
+static void test_tuning() {
+    MemoryKnobStore store;
+    SetResult s = tuning_set_knob(store, "sentry", "alert_threshold", 42);
+    CHECK(s.ok && s.verified && s.readback == 42);
+    int32_t cur = 0;
+    bool was_set = false;
+    CHECK(tuning_current(store, *find_knob("sentry", "alert_threshold"), cur, was_set));
+    CHECK(cur == 42 && was_set);
+
+    CHECK(!tuning_set_knob(store, "sentry", "alert_threshold", 101).ok);  // range
+    CHECK(!tuning_set_knob(store, "sentry", "nope", 1).ok);               // unknown
+    CHECK(!tuning_set_knob(store, "nope", "alert_threshold", 1).ok);
+
+    LyingStore lying;
+    SetResult bad = tuning_set_knob(lying, "sentry", "alert_threshold", 42);
+    CHECK(!bad.ok && !bad.verified);  // the gate catches a lying device
+
+    // Profile apply: preset every knob to Standard, then switch — the
+    // switch must change EVERY knob, verified by reading each back.
+    MemoryKnobStore ps;
+    CHECK(tuning_apply_profile(ps, "Standard").ok);
+    ProfileReport rep = tuning_apply_profile(ps, "Active sweep");
+    CHECK(rep.ok && rep.verified == rep.total && rep.total == 6);
+    CHECK(tuning_active_profile() == "Active sweep");
+    std::size_t nk;
+    const KnobDecl *kd = knob_decls(nk);
+    const ProfileDecl *active = find_profile("Active sweep");
+    for (std::size_t i = 0; i < active->count; ++i) {
+        int32_t v = -1;
+        CHECK(ps.read_knob(active->entries[i].feature, active->entries[i].name, v));
+        CHECK(v == active->entries[i].value);
+    }
+    (void)kd;
+
+    // Partial apply under sabotage: reported per-knob, profile not active.
+    LyingStore sab;
+    sab.lie_on = "ble/scan_window_ms";
+    CHECK(tuning_apply_profile(sab, "Standard").ok == false);
+    ProfileReport srep = tuning_apply_profile(sab, "Quiet watch");
+    CHECK(!srep.ok && srep.verified == srep.total - 1);
+    CHECK(srep.failures.size() == 1 &&
+          srep.failures[0].find("ble/scan_window_ms") != std::string::npos);
+    CHECK(tuning_active_profile() == "Active sweep");  // unchanged
+
+    // Revert: one feature back to recommended, the other untouched.
+    MemoryKnobStore rs;
+    tuning_set_knob(rs, "sentry", "alert_threshold", 5);
+    tuning_set_knob(rs, "sentry", "popup_hold_s", 30);
+    tuning_set_knob(rs, "wardrive", "hop_interval_ms", 999);
+    ProfileReport rr = tuning_revert_feature(rs, "sentry");
+    CHECK(rr.ok && rr.total == 2 && rr.verified == 2);
+    int32_t v = 0;
+    CHECK(rs.read_knob("sentry", "alert_threshold", v) && v == 70);
+    CHECK(rs.read_knob("sentry", "popup_hold_s", v) && v == 12);
+    CHECK(rs.read_knob("wardrive", "hop_interval_ms", v) && v == 999);
+
+    // Router: /api/set verifies, and the live tail obeys the knob —
+    // the behavioral effect, end to end.
+    tuning_set_store(nullptr);
+    auto &src = static_cast<MemoryLogSource &>(dash_log_source());
+    for (uint64_t id = 30; id < 42; ++id)
+        src.append(rec(id, "wifi", RecType::kSighting, "Net", "seen"));
+    HttpRequest setr = req("POST", "/api/set");
+    setr.body = "{\"feature\":\"dashboard\",\"knob\":\"live_tail_max\",\"value\":5}";
+    HttpResponse setresp = dash_handle_request(setr);
+    CHECK(setresp.status == 200);
+    CHECK(setresp.body.find("\"verified\":true") != std::string::npos);
+    HttpRequest liver = req("GET", "/api/live");
+    liver.query = {{"after", "0"}};
+    HttpResponse lresp = dash_handle_request(liver);
+    std::size_t hits = 0, pos = 0;
+    while ((pos = lresp.body.find("\"id\":", pos)) != std::string::npos) {
+        ++hits;
+        pos += 5;
+    }
+    CHECK(hits == 5);  // knob at 5 -> exactly 5 records in the tail
+    HttpRequest setr2 = req("POST", "/api/set");
+    setr2.body = "{\"feature\":\"dashboard\",\"knob\":\"live_tail_max\",\"value\":100}";
+    CHECK(dash_handle_request(setr2).status == 200);
+
+    HttpResponse tun = dash_handle_request(req("GET", "/api/tuning"));
+    CHECK(tun.status == 200);
+    CHECK(tun.body.find("\"name\":\"Quiet watch\"") != std::string::npos);
+    CHECK(tun.body.find("Revert") == std::string::npos);  // UI-side label only
+
+    // Uploads: validate -> verified-write -> listed; rejects store nothing.
+    storage_memory_set_present(true);
+    AssetStore &as = tuning_assets();
+    auto bytes_of = [](const char *s) {
+        return std::vector<uint8_t>(s, s + std::strlen(s));
+    };
+    UploadResult uj = as.upload("scripts", "hello.js",
+                                bytes_of("// @name Hello\nfunction main() { return 1; }\n"));
+    CHECK(uj.ok);
+    char expect_sha[65];
+    sha256_hex(reinterpret_cast<const uint8_t *>("// @name Hello\nfunction main() { return 1; }\n"),
+               std::strlen("// @name Hello\nfunction main() { return 1; }\n"), expect_sha);
+    CHECK(std::string(uj.asset.sha256) == expect_sha);
+    CHECK(!as.upload("scripts", "bad.js", bytes_of("function x( {")).ok);       // syntax
+    std::vector<uint8_t> big(128 * 1024 + 1, 'a');
+    CHECK(!as.upload("scripts", "big.js", big).ok);                            // oversize
+    CHECK(!as.upload("subghz", "raw.sub", bytes_of("RAW DATA ONLY")).ok);      // no Filetype
+    UploadResult usub = as.upload(
+        "subghz", "door.sub",
+        bytes_of("Filetype: Flipper SubGhz Key File\nVersion: 1\nFrequency: 433920000\n"));
+    CHECK(usub.ok);
+    CHECK(!as.upload("sentry", "x.js", bytes_of("function a() {}")).ok);       // non-scriptable
+    CHECK(!as.upload("wifi", "list.csv", bytes_of("a,b\n")).ok);               // wrong type
+    UploadResult udeck = as.upload("badusb", "payload.txt",
+                                   bytes_of("REM demo\nSTRING hello\nENTER\n"));
+    CHECK(udeck.ok && udeck.asset.action == AssetAction::kDeploy);
+
+    std::vector<StoredAsset> items;
+    CHECK(as.list("scripts", items) && items.size() == 1);  // only hello.js landed
+    std::string run_status;
+    CHECK(!as.run("scripts", "hello.js", run_status));
+    CHECK(run_status.find("not installed") != std::string::npos);  // M246 honest state
+    std::vector<uint8_t> back;
+    CHECK(as.export_bytes("scripts", "hello.js", back));
+    CHECK(back == bytes_of("// @name Hello\nfunction main() { return 1; }\n"));
+
+    storage_memory_corrupt_next_read(true);
+    CHECK(!as.upload("scripts", "corrupt.js", bytes_of("function c() {}")).ok);
+    CHECK(as.list("scripts", items) && items.size() == 1);  // never half-loaded
+
+    CHECK(as.remove("scripts", "hello.js"));
+    CHECK(as.list("scripts", items) && items.empty());
+    CHECK(!as.export_bytes("scripts", "hello.js", back));
+
+    // Router upload path (headers carry feature + name).
+    HttpRequest up = req("POST", "/api/asset/upload");
+    up.headers = {{"x-ctf-feature", "wifi"}, {"x-ctf-name", "ssids.txt"}};
+    up.body = "HomeNet\nCafeWiFi\n";
+    CHECK(dash_handle_request(up).status == 200);
+    HttpRequest upbad = req("POST", "/api/asset/upload");
+    upbad.headers = {{"x-ctf-feature", "sentry"}, {"x-ctf-name", "x.txt"}};
+    upbad.body = "nope\n";
+    CHECK(dash_handle_request(upbad).status == 409);
+    CHECK(as.remove("wifi", "ssids.txt"));
+}
+
 int main() {
     test_log_source();
     test_timeline_filter();
@@ -440,6 +596,7 @@ int main() {
     test_update_verify();
     test_router();
     test_corpus();
+    test_tuning();
     test_http_wire();
     if (g_fail == 0) printf("dashboard_tests: all passed\n");
     else printf("dashboard_tests: %d FAILURES\n", g_fail);
