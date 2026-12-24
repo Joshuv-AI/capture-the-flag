@@ -16,7 +16,8 @@ namespace dash {
 
 static const KnobDecl kKnobs[] = {
     {"sentry", "alert_threshold", KnobType::kInt, 0, 100, 70,
-     "Sentry alert threshold (score at or above this raises an alert)"},
+     "Sentry alert threshold (score at or above this raises an alert)",
+     ""},  // DC-3: label stats over all Sentry classes beside this knob
     {"sentry", "popup_hold_s", KnobType::kInt, 4, 30, 12,
      "Seconds a Sentry alert pop-up stays on screen"},
     {"wardrive", "hop_interval_ms", KnobType::kInt, 50, 2000, 250,

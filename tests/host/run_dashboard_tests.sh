@@ -20,6 +20,9 @@ g++ -O1 -g -std=c++17 -Wall -Wextra -Wno-unused-parameter \
     "$REPO/src/features/tools/tools_storage.cpp" \
     "$REPO/src/features/tools/tools_scripts.cpp" \
     "$REPO/src/features/dashboard/dash_update.cpp" \
+    "$REPO/src/features/platform/observation_record.cpp" \
+    "$REPO/src/features/platform/log_store.cpp" \
+    "$REPO/src/features/tools/tools_gps.cpp" \
     "$REPO/src/features/dashboard/dash_api.cpp" \
     "$REPO/src/features/dashboard/dash_http.cpp" \
     "$REPO/src/features/dashboard/dash_server.cpp" \

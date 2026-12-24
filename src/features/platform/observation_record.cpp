@@ -115,4 +115,44 @@ std::string build_corpus_export(const std::vector<ObservationRecord> &recs){
     s+=",\"sightings\":"+std::to_string(a.n)+",\"first_ts\":"+std::to_string(a.first)+",\"last_ts\":"+std::to_string(a.last)+",\"mean_score_milli\":"+(a.score_n?std::to_string(a.score_sum/a.score_n):"null")+",\"inferred_links\":"+std::to_string(a.inferred)+",\"fact_links\":"+std::to_string(a.fact)+"}";}
   s+="]}";return s;}
 std::string build_corpus_export(const ObservationStore &store){return build_corpus_export(store.records());}
+SentryLabelKind sentry_label_kind_of(const ObservationRecord &r){
+  const std::string &l=r.label;
+  if(l=="confirmed")return SentryLabelKind::kConfirmed;
+  if(l=="false alarm"||l=="false_alarm"||l=="FALSE_ALARM")return SentryLabelKind::kFalseAlarm;
+  if(l=="expected-device"||l=="expected_device"||l=="expected")return SentryLabelKind::kExpectedDevice;
+  switch(r.outcome){
+    case ObsOutcome::kConfirmed:return SentryLabelKind::kConfirmed;
+    case ObsOutcome::kRejected:return SentryLabelKind::kFalseAlarm;
+    case ObsOutcome::kBenign:return SentryLabelKind::kExpectedDevice;
+    default:return SentryLabelKind::kUnlabelled;
+  }}
+static SentryLabelStats finish_label_stats(SentryLabelStats s){
+  s.window_days=kRetentionSentryLabel.max_age_sec/kDaySec;
+  uint32_t lab=s.labeled();
+  s.has_rate=lab>=kLabelStatsMinLabeled;
+  s.false_alarm_rate_milli=s.has_rate?(uint32_t)((uint64_t)s.false_alarm*1000/lab):0;
+  return s;}
+std::vector<SentryLabelStats> sentry_label_stats(const std::vector<ObservationRecord> &recs){
+  std::map<std::string,SentryLabelStats> m;
+  for(auto &r:recs){if(r.corpus!=ObsCorpus::kSentryLabel)continue;
+    std::string cls=r.classification.empty()?r.unknown_class:r.classification;
+    auto &s=m[cls];s.det_class=cls;
+    switch(sentry_label_kind_of(r)){
+      case SentryLabelKind::kConfirmed:s.confirmed++;break;
+      case SentryLabelKind::kFalseAlarm:s.false_alarm++;break;
+      case SentryLabelKind::kExpectedDevice:s.expected_device++;break;
+      default:s.unlabeled++;break;}}
+  std::vector<SentryLabelStats> out;for(auto &kv:m)out.push_back(finish_label_stats(kv.second));return out;}
+bool sentry_label_stats_for(const std::vector<ObservationRecord> &recs,const std::string &det_class,SentryLabelStats &out){
+  SentryLabelStats s;s.det_class=det_class;bool any=false;
+  for(auto &r:recs){if(r.corpus!=ObsCorpus::kSentryLabel)continue;
+    if(!det_class.empty()){std::string cls=r.classification.empty()?r.unknown_class:r.classification;if(cls!=det_class)continue;}
+    any=true;
+    switch(sentry_label_kind_of(r)){
+      case SentryLabelKind::kConfirmed:s.confirmed++;break;
+      case SentryLabelKind::kFalseAlarm:s.false_alarm++;break;
+      case SentryLabelKind::kExpectedDevice:s.expected_device++;break;
+      default:s.unlabeled++;break;}}
+  if(!any)return false;out=finish_label_stats(s);return true;}
+std::vector<SentryLabelStats> sentry_label_stats(const ObservationStore &store){return sentry_label_stats(store.records());}
 }  // namespace ctf

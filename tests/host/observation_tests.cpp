@@ -87,5 +87,34 @@ int main(){
  ObservationStore s7(mem); auto wok=s7.append(base()); check(wok.recorded&&s7.detailed_recording(),"with SD: full record records");
  std::vector<ObservationRecord> sdall; check(s7.read_sd_all(sdall)&&!sdall.empty(),"SD observation file read-back round-trips");
  ObservationRecord noprov; auto wp=s7.append(noprov); check(!wp.recorded,"observation without source feature rejected (provenance)");
+ // 8 DC-3 (G4) label stats: exact match on a seeded corpus
+ auto mklabel=[](const char*cls,const char*lab,ObsOutcome oc){
+   ObservationRecord x; x.ts=1767225600; x.source_feature="sentry";
+   x.corpus=ObsCorpus::kSentryLabel; x.classification=cls; x.label=lab; x.outcome=oc; return x;};
+ std::vector<ObservationRecord> seed;
+ for(int i=0;i<6;i++)seed.push_back(mklabel("evil_twin","confirmed",ObsOutcome::kUnlabelled));
+ for(int i=0;i<3;i++)seed.push_back(mklabel("evil_twin","false alarm",ObsOutcome::kUnlabelled));
+ seed.push_back(mklabel("evil_twin","expected-device",ObsOutcome::kUnlabelled));
+ seed.push_back(mklabel("evil_twin","",ObsOutcome::kUnlabelled));  // unlabeled
+ seed.push_back(mklabel("evil_twin","",ObsOutcome::kUnlabelled));
+ for(int i=0;i<2;i++)seed.push_back(mklabel("tracker","FALSE_ALARM",ObsOutcome::kUnlabelled));  // agent-run form
+ seed.push_back(mklabel("tracker","",ObsOutcome::kConfirmed));  // outcome fallback
+ ObservationRecord other=mklabel("evil_twin","confirmed",ObsOutcome::kUnlabelled);
+ other.corpus=ObsCorpus::kGeneric; seed.push_back(other);  // not the label corpus: excluded
+ auto stats=sentry_label_stats(seed);
+ check(stats.size()==2,"DC-3: stats grouped per detection class, non-label corpus excluded");
+ const SentryLabelStats* et=nullptr; const SentryLabelStats* tr=nullptr;
+ for(auto &s:stats){if(s.det_class=="evil_twin")et=&s; if(s.det_class=="tracker")tr=&s;}
+ check(et&&et->confirmed==6&&et->false_alarm==3&&et->expected_device==1&&et->unlabeled==2,"DC-3: seeded counts match exactly (confirmed/false-alarm/expected/unlabeled)");
+ check(et&&et->has_rate&&et->false_alarm_rate_milli==300,"DC-3: rate at >=10 labeled = 3/10 = 300 milli");
+ check(et&&et->window_days==30,"DC-3: window stated = SentryLabel retention (30 days)");
+ check(tr&&tr->false_alarm==2&&tr->confirmed==1,"DC-3: agent-run FALSE_ALARM + outcome fallback counted");
+ // 9 DC-3: rate suppressed below denominator
+ check(tr&&!tr->has_rate,"DC-3: rate suppressed below 10 labeled (no estimate)");
+ SentryLabelStats one; check(sentry_label_stats_for(seed,"tracker",one)&&!one.has_rate,"DC-3: per-class scope suppresses rate below denominator");
+ // 10 DC-3: stats absent when the corpus is empty (not zero-filled)
+ check(sentry_label_stats(std::vector<ObservationRecord>{}).empty(),"DC-3: empty corpus -> no stats rows");
+ SentryLabelStats none; check(!sentry_label_stats_for(std::vector<ObservationRecord>{},"",none),"DC-3: empty corpus -> stats_for reports absent");
+ check(!sentry_label_stats_for(seed,"no_such_class",none),"DC-3: class with no records -> absent, not zero-filled");
  std::printf("%d checks, %d fails\n",g_checks,g_fails); return g_fails?1:0;
 }

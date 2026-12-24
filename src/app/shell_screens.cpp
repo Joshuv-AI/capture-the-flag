@@ -25,6 +25,7 @@
 #include "core/feed_format.h"
 #include "feature_registry.h"
 #include "features/blue/alert_io.h"
+#include "features/dashboard/dash_update.h"
 #include "features/red/selftests.h"
 #include "ui_style.h"
 
@@ -460,8 +461,15 @@ void build_settings_data() {
               "SD state is reported, never hidden (Verified-Write Rule).");
     // S6 About & Board (M95 nav, M177, M518, M610)
     add_entry(5, "SNEAK Calibration", 3, nullptr, nullptr, 0, &scr_wizard, nullptr);
+    // DC-4 (G7): About carries the last-applied firmware version and
+    // a pointer to the dashboard for its release notes.
+    static char device_info_body[512];
+    std::snprintf(device_info_body, sizeof(device_info_body),
+                  "Capture The Flag v0.1 scaffold\nBoard: CYD ESP32-2432S028\n"
+                  "Signing key fingerprint: generated at first run (no key yet)\n%s",
+                  ctf::dash::dash_about_update_line().c_str());
     add_entry(5, "Device Info", 0, nullptr, nullptr, 0, nullptr,
-              "Capture The Flag v0.1 scaffold\nBoard: CYD ESP32-2432S028\nSigning key fingerprint: generated at first run (no key yet)");
+              device_info_body);
     add_entry(5, "Touch Calibrate", 0, nullptr, nullptr, 0, nullptr,
               "Calibration runs on the physical panel (bench step M518).");
     add_entry(5, "IR LED Test", 0, nullptr, nullptr, 0, nullptr,
