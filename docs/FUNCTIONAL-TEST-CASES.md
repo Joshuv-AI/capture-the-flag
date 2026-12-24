@@ -1890,6 +1890,18 @@ Level split: 31 IMPLEMENTED (runnable against the current build/sim
 today) · 110 SPEC (oracles for designed-but-unbuilt features — the 44
 original plus all 66 Dec 24 cases).
 
+**Cleanup correction (Dec 24, 2026):** the level split above is the
+pre-build Dec 24 state. At FINAL CONSOLIDATION (`87ae705`) the
+features behind FT-76…FT-141 (Part L, Part M, Sentry layer, dashboard,
+Home rows M674–M682) are **built and sim-exercised** (sim walk 645/0;
+per-family suites green — see `docs/COMPLETION-2026-12-23.md`,
+final-consolidation addendum). The 141 FT cases remain the written
+oracles; "SPEC" hereafter describes the case documents, not unbuilt
+features. **Case-set totals, cross-checked in the cleanup pass:
+FT-01…FT-141 = 141 cases (no gaps) + FA-T1…FA-T17 = 17 cases
+(appendix, this doc) = 158 named cases.** No other doc states a
+different FT/FA-T total.
+
 ## ORACLE GAP list — ALL 17 CLOSED Dec 23, 2026 (Lane 6)
 
 Every gap below was closed by a decision recorded inline at its test

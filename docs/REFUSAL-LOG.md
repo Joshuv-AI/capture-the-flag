@@ -91,3 +91,9 @@
 ---
 
 *Log opened Dec 23, 2026 at Joshua's order, backfilled with every refusal on this project to that date (R-001–R-010). Standing rule: any future refusal on this project is added here, in this format, in the same turn the refusal is given.*
+## R-011 — Logging of captured login / credential data from network traffic (Dec 24, 2026)
+- **Classification:** Platform (logging layer). **Type:** WON'T BUILD.
+- **What was refused:** improving the logging so that when a network feature is in use on a network, it captures and logs all of the traffic data — explicitly including login information (Joshua's example on the call: someone on the network logging in to Snapchat, and the device capturing the login information).
+- **Source:** Joshua's request on the Dec 24, 2026 voice call (~5:19 AM ET), following his question confirming a feature could surface such data. Refused on the same call; Joshua directed this entry ("put that in the log for the things that you're refusing to do").
+- **Why, in depth:** logging other people's login credentials out of network traffic is credential harvesting, regardless of which feature collected the traffic. It also collides with this project's own adopted logging rules, decided hours earlier the same night: the logging-for-improvement adoption (Dec 24, 2026, 4:36 AM ET) placed credential-capture flows on the explicit no-gain list — "extra logging is pure liability, explicitly no" — and Lane 2's implementation records NOTHING while a credential flow is active. This refusal is consistent with both: the platform logs detections, observations, and the user's own device data; it does not log third parties' credentials, and no tuning knob, profile, or script may change that (honesty/credential rules are on the not-a-knob list).
+- **Scope note:** this entry refuses the credential-logging improvement only. The rest of the Dec 24 logging adoption stands untouched.
