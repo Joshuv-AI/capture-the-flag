@@ -430,8 +430,7 @@ function loadState(){
     var ab = $("agent-banner");
     if (ab) {
       ab.style.display = s.agent_control ? "block" : "none";
-      if (s.agent_paused) ab.textContent = "AGENT CONTROL PAUSED — physical input took precedence";
-      else ab.textContent = "AGENT CONTROL ACTIVE — a paired agent is driving this device";
+      ab.textContent = "AGENT CONTROL ACTIVE — a paired agent is driving this device";
     }
   });
 }
