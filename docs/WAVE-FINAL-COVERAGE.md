@@ -269,7 +269,11 @@ physical session with Joshua.
 | Lane 6 — cut/unplaced | 11 | — (7 absence-verified, 4 dispositioned) | | | |
 | **Total** | **381** | | | | |
 
-**Product fraction: 83/370 sim-exercised (22.4%).** The honest shape of
+**Product fraction: 83/370 sim-exercised (22.4%).**
+*(Wave-final state only — SUPERSEDED as the current figure by the
+Correction addendum at the end of this document: 275/370 per
+`docs/COMPLETION-2026-12-23.md`, with the matrix since grown to 671
+rows.)* The honest shape of
 this wave: the shell, the Blue originals, the scan core, the Tools
 data layer, Camera Census/ATM/FPV, settings core flows, all docs
 decisions, and the CYD build are real and gate-verified; the bulk of
@@ -418,3 +422,32 @@ these is verified; sim exercised at most the UI/arming path:**
 6. Bench honesty — **PASS**: §4 lists everything bench-owed; the
    package + checklist are rebuilt/current; **hardware is not claimed
    verified under any wording.**
+
+---
+
+## Correction addendum (Dec 24, 2026, Lane 9 — tests + bookkeeping)
+
+**This document is a historical wave-final record. Its headline
+figure — 83/370 sim-exercised (22.4%), §3 — is SUPERSEDED as the
+current completion figure** by `docs/COMPLETION-2026-12-23.md`
+(completion wave + Red Completion Wave addendum, gates at HEAD
+`6e79854`), which reconciles the same 370-row scheme to:
+
+- **275/370 sim-exercised (74.3%)** · 7 built-unverified · 84
+  not-built · 4 blocked (Blue 84/87 · Red 86/157 · Tools/Platform
+  77/98 · Shell/Settings 28/28).
+
+**Denominator restated honestly (Dec 24, 2026):** the parity matrix
+is now **671 rows** (M1–M671). The Dec 24 adoptions added **46
+adopted rows** — Part L M625–M628 + M630–M634 (9; **M629 CUT**,
+present in the 671 only as a cut row) and Part M M635–M671 (37).
+Those 46 rows are **outside** both this document's 83/370 and the
+275/370 figure — in neither numerator nor denominator. **No blended
+percentage is stated**, because blending would overstate completion
+of the new rows (0 of them were built at adoption) or understate the
+old scheme. New-row progress is tracked in
+`~/workspace/esp32-firmware-project/BUILD-LOG-2026-12-24.md`;
+their test oracles are FT-76…FT-141 in
+`docs/FUNCTIONAL-TEST-CASES.md`. The §3 table and the 22.4% line
+stand unedited as the wave-final record of Dec 23, 2026 — read them
+with this addendum, not instead of it.
