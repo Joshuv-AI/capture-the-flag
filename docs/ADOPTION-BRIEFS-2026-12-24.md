@@ -2476,3 +2476,123 @@ bug-report bundle (Safe Export archive format + hash manifest):
 - **Writes are verified by read-back:** a setpoint/mode change is shown as applied only after the channel reads the new state back (platform verified-execution rule); a failed writeback is reported as failed, not silently retried.
 - **Credential honesty:** Samsung OCF credential state and the Home Connect one-time profile fetch are setup states the UI names plainly; nothing in this row scrapes, guesses, or stores a vendor-cloud password.
 - **COMMERCIAL REFRIGERATION FOLD-IN (pending, does not block this row):** commercial refrigeration control (Danfoss AK-SM / Copeland-Dixell XWEB class controllers) is being hunted in a **separate parallel lane** (Dec 24, 2026). When that hunt lands, its buildable channels fold into M676 as additional numbered channels (or a sibling row if the merge pass judges the device class distinct), and this brief gains a fold-in addendum. The hunt's survey already records the honest starting point: those controllers have their own web UIs and **no open-source control code was found to adopt** — the fold-in may land as reference-only, and this row must not pre-claim it.
+
+---
+
+# Commercial refrigeration — fold-in brief (M678 control / M679 supervisor census, Dec 24, 2026)
+
+**Joshua's fridge rule (Dec 24, 2026, 5:35 AM ET), applied verbatim in substance: "some of it might just be detection only and that's fine — where we can get control we do it."** This is the fold-in the M676 brief and row named as pending. Source basis: `DEVICE-INSPIRATION-NOTES.md`, section "Dec 24, 2026 — Commercial refrigeration source hunt" (read first; this brief follows its findings and licenses, Confidence Rule applied throughout). **Matrix rows: M678 (control) + M679 (detection-only).** Numbering: M677 was taken by the sibling lighting-control lane (`lane/lighting-control-spec` @ 590e35f, verified before numbering); M678/M679 are the next free numbers. Total of record becomes 679 when all Wave 2 rows land.
+
+**The hunt's headline, which decides the split:** commercial refrigeration is two layers. Case / cold-room / rack controllers speak plain **Modbus RTU over RS-485** with vendor-published read/write register maps that also exist as open-source code for the top three families — **control is real there (M678)**. The supervisor / head-end layer (Danfoss AK-SM 800A, Dixell XWEB, Emerson E2/Site Supervisor) has **no open-source control client anywhere** — the only public code is security research and honeypots — so that layer is **detection/fingerprinting only (M679)**, boundary stated on the row.
+
+**Sources pulled into the pool (`~/workspace/esp32-firmware-project/sources/`, outside git), Dec 24, 2026.** HEADs and file counts recorded at clone time; clones are read as plain text only (no build/execute inside the clones).
+
+| Pool dir | Repo | HEAD | Files | License | Status |
+|---|---|---|---|---|---|
+| `wb-mqtt-serial` | https://github.com/wirenboard/wb-mqtt-serial | `bfb6f95` | 1082 | MIT (repo LICENSE, "MIT-WB") | **BUILDABLE** — the register-map data tables for all three M678 control families (templates verified in-clone, below) |
+| `danfoss-ak-sm-decoy` | https://github.com/eppser/danfoss-ak-sm-decoy | `0c486b9` | 32 | MIT | **DETECTION** (M679) — AK-SM server-side fingerprint material |
+| `coldframe` | https://github.com/hedgerow-dev/coldframe | `001c71f` | 9 | MIT | **DETECTION** (M679) — AK-SM 800A + Dixell XWEB 500 personas, fingerprint ground truth |
+| `cve-2025-41450-poc` | https://github.com/nero22k/CVE-2025-41450_poc | `78d6f53` | 2 | **no LICENSE file in the clone** | **REFERENCE-ONLY** (M679 detection research only; never a control source — it is an auth-bypass PoC, and no license) |
+
+## M678 Channel 1 — Danfoss EKC / AK-CC case controllers (CONTROL, buildable core)
+
+**Evidence basis: code-read.** `wb-mqtt-serial` templates verified in the pooled clone: `templates/config-danfoss-ekc-202b.json`, `…-202d.json`, `…-204a1.json` (EKC 204A1 = AK-CC 210), `config-danfoss-erc-211/213/214-wb-ref.json`. The EKC 202B template models the thermostat group (r01 differential, r02/r03 setpoint bounds), the defrost group (d01–d06), alarm thresholds (A13/A14) and the RTC as writable holding-register parameters, with live temps / relay states / alarm bits as read channels. Danfoss's own per-model parameter lists (AK-CC 250 doc RZ8CZ102; AK-CC25 Pro Modbus interface description) print R/W + min + max per parameter — the map is claimed **only where a template or that published list backs it** (data-table rule below).
+**What it changes:** setpoint r00 "Cutout °C" read/write (−50.0…+50.0 °C, 0.1 scale), defrost start trigger (PNU 1013, write 1), main switch r12 (1 start / 0 stop / −1 manual output), the whole defrost schedule as ordinary W-flagged parameters. Reads: air/display/S3/S4 temps, controller state, relay states, alarm bitfield (PNU 20000).
+**Channel:** Modbus RTU over RS-485 — register address = PNU − 1; FC03 read, FC06 write single register; bus address is parameter o03 (1–240). EKC 202 needs the EKA 178A Modbus insert card; AK-CC 460 has Modbus built in; AK-SM channel spec for this family: 38400 baud, even parity, 8 data bits.
+**AK-PC caveat (named, not claimed):** pack/rack controllers are the same PNU family on the same channel per the AK-SM datasheet, but **no AK-PC-specific open template was individually verified** — AK-PC is **docs-flagged inside this channel**, not a claimed map, until a template or published AK-PC list is verified into the data table.
+
+## M678 Channel 2 — Eliwell IDNext / IDPlus / EWCM (CONTROL, buildable core)
+
+**Evidence basis: code-read.** `wb-mqtt-serial` templates verified in the pooled clone: `templates/config-eliwell-idplus-9xx.json` (+ `-wb-ref`), `config-eliwell-id-974-lx-wb-ref.json`, `config-eliwell-id-985-lx-wb-ref.json`. Eliwell's own IDNext manual (IDNXP-02EN) prints the complete Modbus address/size/sign table.
+**What it changes:** parameters written with FC16, reads FC03. Setpoint **SEt at address 32769 (0x8001)**, differential diF at 32770, alarm thresholds after; live setpoint-in-use reads at 4114. Reads: probes Pb1/Pb2/Pb3 at 4109/4110/4111 (×0.1 °C), status word 4115, outputs word 4120, alarm word 4121, compressor runtime 4171. EWCM rack controllers (4120/4150/4180, 9100 EO) use the same scheme — parameter CF54 selects Modbus vs the proprietary Televis protocol; the EWCM 9100 EO template description states rack switch / alarm reset / setpoint change over Modbus RTU.
+**Channel:** Modbus RTU — IDNext TTL serial via a bus adapter to RS-485; EWCM has an RS-485 port that speaks Televis by default until CF54 is flipped (the flip is a controller-side setup state the UI names, never faked).
+
+## M678 Channel 3 — Carel ir33 / PJ / µC2SE / µRack, Modbus side only (CONTROL, buildable core)
+
+**Evidence basis: code-read.** `wb-mqtt-serial` templates verified in the pooled clone: `templates/config-carel-ir33.json`, `config-carel-mu-rack.json` (~110 KB map, the largest in the hunt), `config-carel-pj-easy.json`, `config-carel-pj-basic.json`, `config-carel-uc2se.json`. Carel publishes Modbus variable tables for the ir33 family (analogue variable register = its Carel index, integer = index + 100, digital = coils at the same number).
+**What it changes:** on the Modbus side, parameters are readable and writable per Carel's tables. **Explicitly NOT claimed:** the proprietary CAREL supervisor protocol (no open implementation exists — Carel's tooling and Wiren Board's converter firmware are closed) and **pCO** (no universal map exists by design — pCO maps are application-defined per OEM program; MPXPRO's public manual does not print the supervisory table either).
+**Channel:** RS-485; ir33 needs the IROPZ48500/IROPZ485S0 card in the programming-key socket; 19200 8N2; address = parameter H0 (default 1).
+
+## M678 cross-channel rules (all three control channels)
+
+- **RS-485 ADAPTER-GATED (platform rule):** every M678 channel rides a wired RS-485 bus through a MAX485-class transceiver adapter on the CYD — there is no bare-board path. Per the Adapter Detection & Gray-Out Rule: with no RS-485 adapter attached, these channels' controls stay visible but **grayed out, labeled in general words only ("needs an RS-485 serial adapter")** — never a model/part number; the M676 LAN channels and M679 detection are unaffected.
+- **Register maps are DATA TABLES, each row citing its code-level source:** the maps ship as data (definition-pack shape, M57 pipe), transcribed from the pooled `wb-mqtt-serial` templates named per channel above and/or the vendor-published R/W lists the hunt cites. **A map — or a single register — without a code-level source does not get claimed**; it enters the table only when its template/list is verified, exactly as AK-PC above is held out until then.
+- **Own equipment, own bus only:** Modbus has no authentication — write access is physical bus access. This row controls refrigeration on a bus the user owns, which matches the project's own-devices scope; it is not a third-party access row.
+- **Writes verified by read-back:** a setpoint/defrost/switch change is shown as applied only after the channel reads the new state back (platform verified-execution rule).
+
+## M679 — Commercial supervisor layer (DETECTION ONLY, boundary on the row)
+
+**Evidence basis: code-read (detection material).** `coldframe` (MIT, in pool) re-implements the AK-SM 800A and XWEB 500 server sides from real-unit observation — StoreView Web over HTTPS, the XML management interface (`POST /xml.cgi`, ~17 actions), the `nginx` header/title/TLS fingerprint, XWEB login at `/cgi-bin/login.lua`; `danfoss-ak-sm-decoy` (MIT, in pool) is a second AK-SM fingerprint source; the CVE-2025-41450 PoC (no license, REFERENCE-ONLY) documents the AK-SM XML surface from the security side.
+**What it does:** fingerprint and log supervisor-class head-ends found on the user's own LAN — **Danfoss AK-SM 800A** (HTTPS StoreView surface, XML interface presence, SNMP agent on the nonstandard UDP 5136, enterprise OID 1.3.6.1.4.1.9615, Service Tool port 1041), **Dixell XWEB** (EVO/Pro login surface), **Emerson/Copeland E2 / E3 / Site Supervisor** (presence only — no open client or fingerprint code beyond vendor/CVE write-ups, named as the weakest-grounded of the three). Census records join the M54/M55 census-diff logging pattern.
+**BOUNDARY, stated plainly:** detection/fingerprinting ONLY. No open-source control client exists for any supervisor in this class; the AK-SM XML `write_value` action existing on paper does **not** make it a control channel — the only code touching it is an auth-bypass PoC, which is exploit material, not an adoption source, and it is pooled reference-only. This row never writes to a supervisor. (Context the hunt records: this layer was mass-compromised Oct 11–12, 2026 via exposed units — detection of an exposed supervisor on the user's own network is a posture finding, which is the point of the row.)
+
+## Docs-only flagged — named in code-prep, NOT buildable (Confidence Rule)
+
+These are named so a coding lane does not mistake them for sources. None is claimed on M678 or M679 as a buildable item:
+
+- **Dixell XR / Prime CX case controllers — PARTIAL / docs-leaning.** Vendor Modbus document specifies FC03 read + FC06/16 write (setpoints + defrost parameter set writable at protocol level), but **no open-source Dixell code exists and there are zero Dixell templates in `wb-mqtt-serial`**, and setpoint addresses are model-specific (XR60CX 0x0301, XR77CX 0x0372, XR170C 0x036C per closed integrator profiles) and not published per-model by Dixell. Per-model verification against a physical unit is required before any Dixell register is claimed. (The common XR60CX also has no RS-485 terminals — TTL via the XJ485-CX converter.)
+- **Heatcraft intelliGen — DOCS-ONLY.** The iIC integration-card manual publishes complete BACnet + Modbus maps with per-parameter R/W flags, but **zero code exists** — implementable from the manual, nothing to adopt. BAS access exists only via the add-on iIC card.
+- **KE2 Therm — DOCS-LEVEL.** Serial models speak Modbus RTU natively and the KE2-EM gateway's published BACnet PICS lists WriteProperty support, but **no published Modbus register map surfaced and no open client exists**; the Ethernet controllers' "RESTful JSON API" is vendor-documented only.
+- **Nothing at code level (named for completeness):** Honeywell Novar, Eckelmann E*LDS/Virtus + Wurm FRIGOLINK, Micro Thermo MT Alliance, Copeland Connect+ (invite-only licensed cloud API — docs, not a source), Carel pCO maps (application-defined by design). No row, no claim.
+
+---
+
+# Three locked-in areas — code-ready checklist (consolidation, Dec 24, 2026)
+
+Consolidation of the three areas Joshua locked in on Dec 24, 2026, extending the code-ready checklist set that starts with "Four locked additions — code-ready briefs" above. Per item: disposition (**CONTROL** / **DETECTION-ONLY** / **DOCS-ONLY-FLAGGED**) and whether a coding lane can start on it **without further decisions**. Ground truth per area: M674 = `docs/POS-CENSUS.md` + its matrix row (`lane/pos-detection-spec` @ f55c66f); M675/M677 = their matrix rows (`lane/lighting-detection-spec` @ ca1cb01; `lane/lighting-control-spec` @ 590e35f); M676/M678/M679 = the two fridge briefs in this document.
+
+## Area 1 — M674 Register / POS Census (ALL detection-only; Joshua's hard boundary on the row)
+
+| Item | Disposition | Code-ready? |
+|---|---|---|
+| Verifone OUI blocks (5 MA-L + 3 MA-M China, IEEE registry) | DETECTION-ONLY | **YES** — build the M57 vendor definition pack from the IEEE registry; no OUI dataset exists in repo/pool yet, pack build is the first coding task |
+| Ingenico OUI blocks (7 MA-L, exhaustively searched) | DETECTION-ONLY | **YES** — same pack |
+| Epson OUI (`00:00:48` grounded; further blocks pack-build inputs to re-verify) | DETECTION-ONLY | **YES** for the grounded block; extra blocks only after IEEE re-verification at pack build |
+| Toshiba TEC OUI `C8:3A:1B` | DETECTION-ONLY | **YES** — same pack (plain-"Toshiba" laptop blocks explicitly excluded) |
+| Receipt-printer corroboration: TCP 9100 raw ESC/POS listener + ePOS-over-HTTP presence, read from M35 LAN census data | DETECTION-ONLY (corroboration only, never a standalone verdict; never a print session) | **YES** |
+| Square / Block — signal A: Square/Block OUI | NOT GROUNDED, not claimed (Square hardware carries the silicon/module maker's OUI per Block's 10-K) | **IN FLIGHT** — sibling lane `lane/pos-square-refine` is grounding the two Square signals in parallel; **no landed branch/commit was found at this consolidation (Dec 24, 2026, 5:35 AM ET check)** — this entry takes its outcome when it lands |
+| Square / Block — signal B: Square-supported receipt printers (Epson TM-T88 / Star TSP100 class) via signals 1–3 above | DETECTION-ONLY (printer detection, not Square-hardware detection) | **YES** as printer corroboration; its Square attribution is the in-flight refinement above |
+| Modern NCR / NCR Voyix OUI blocks (only legacy `08:00:0E` grounded) | DOCS-ONLY-FLAGGED (ungrounded) | NO — waits on an IEEE-grounded block |
+| Toshiba Global Commerce Solutions specific blocks | DOCS-ONLY-FLAGGED (registrant exists; blocks not retrieved) | NO — same |
+| POS-specific hostnames / mDNS service types / BLE patterns | DOCS-ONLY-FLAGGED (ungrounded; record fields ship empty) | NO — ground from captures first (Confidence Rule) |
+
+**Lane that can start now:** a POS census coding lane, on the grounded OUI pack + printer corroboration, with the boundary as written (no interaction, no Red pair, ever). No further decision needed for the YES items.
+
+## Area 2 — M675 Lighting Census (detection-only) + M677 Lighting Control (own-light control follow-on)
+
+| Item | Disposition | Code-ready? |
+|---|---|---|
+| M675 LAN/Wi-Fi lighting + commercial-controller gateways as LAN hosts (M149/M282/M35 machinery, hub pattern) | DETECTION-ONLY | **YES** |
+| M675 Zigbee/Thread lighting via ZCL On/Off 0x0006 / Level Control 0x0008 tells (M74/M527 machinery, adapter-gated) | DETECTION-ONLY | **YES** |
+| M675 BLE lighting advertisements (M5/M135 machinery) | DETECTION-ONLY | **YES** for advertisement presence |
+| M675 vendor BLE service-UUID / manufacturer-data fingerprints | DOCS-ONLY-FLAGGED (not in pool; definition-pack research on the M57 pipe, capture-verified first) | NO — research item |
+| M675 DALI fixtures / Lutron Clear Connect protocol decode | NOT CLAIMED (wired bus emits nothing hearable; proprietary RF, no public source) — their gateways remain LAN detections | NO — by rule, not by backlog |
+| M675 dumb fixtures (no radio, no network presence) | UNDETECTABLE, stated on the row | n/a |
+| M677 Philips Hue bridge local API (`phue`, MIT, in pool) | **CONTROL** (own lights, own bridge token) | **YES** — `lane/lighting-control-spec` @ 590e35f landed the spec/row; coding lane can start |
+| M677 LIFX LAN protocol (`lifxlan`, MIT, in pool) | **CONTROL** (own LAN, no account) | **YES** |
+| M677 Zigbee ZCL direct — On/Off 0x0006, Level 0x0008, Color 0x0300 (`zigpy`, GPL-3.0, in pool; adapter-gated per M74/M527) | **CONTROL** (user's own Zigbee network/key only) | **YES** |
+| M677 BLE Mesh Generic OnOff + Generic Level clients (`mynewt-nimble`, Apache-2.0, in pool) | **CONTROL, IN PART** (user's own provisioned mesh/AppKey) | **YES** for those two models only |
+| M677 BLE Mesh Light Lightness / CTL / HSL client models; direct vendor BLE bulbs; DALI direct; Lutron direct | DOCS-ONLY-FLAGGED (no code-level client source in pool) | NO — named, not claimed |
+
+**Lane that can start now:** a lighting coding lane on M675's grounded classes and all four M677 YES channels. No further decision needed — Joshua closed the control sub-question Dec 24, 2026, 5:31 AM ET ("Yeah we want control of the lights").
+
+## Area 3 — Refrigerators: M676 residential + M678/M679 commercial (this fold-in)
+
+| Item | Disposition | Code-ready? |
+|---|---|---|
+| M676 Samsung local OCF/CoAP (`localthings` + `smartthings-local`, MIT, in pool) | **CONTROL** (local; credential state named in UI) | **YES** |
+| M676 Home Connect Local WebSocket (`homeconnect_local_hass`, MIT, in pool; one-time cloud profile fetch, then local) | **CONTROL** (local) | **YES** |
+| M676 GE wired GEA bus (`green-bean` + `gea-plugin-refrigerator`, GPL-2.0, in pool; adapter-gated; OEM setpoint read-only in plugin — not claimed) | **CONTROL** (bus loads/commandFeatures/dispenser; adapter-gated) | **YES** |
+| M676 GE ERD + LG ThinQ profile models (`gehome`, `thinqconnect`, in pool) | REFERENCE (cloud-only live channels; REFERENCE-ONLY) | Model/UI shaping only — no cloud path ships |
+| M678 Danfoss EKC/AK-CC Modbus RTU (`wb-mqtt-serial` templates, MIT, in pool) | **CONTROL** (RS-485 adapter-gated, gray-out label) | **YES** — maps ship as data tables citing the templates |
+| M678 Eliwell IDNext/IDPlus/EWCM Modbus RTU (`wb-mqtt-serial` templates, MIT, in pool) | **CONTROL** (RS-485 adapter-gated) | **YES** |
+| M678 Carel ir33/PJ/µC2SE/µRack Modbus side (`wb-mqtt-serial` templates, MIT, in pool) | **CONTROL** (RS-485 adapter-gated; CAREL protocol + pCO excluded) | **YES** |
+| M678 Danfoss AK-PC pack controllers | DOCS-ONLY-FLAGGED (same PNU family; no template individually verified) | NO — until its map is verified into the data table |
+| M679 Danfoss AK-SM 800A fingerprinting (`coldframe` + `danfoss-ak-sm-decoy`, MIT, in pool; CVE PoC reference-only) | DETECTION-ONLY (boundary on the row; never writes) | **YES** |
+| M679 Dixell XWEB fingerprinting (`coldframe` XWEB persona, MIT, in pool) | DETECTION-ONLY | **YES** |
+| M679 Emerson E2/E3/Site Supervisor presence | DETECTION-ONLY (weakest-grounded; no open client/fingerprint code) | Presence-level only — no deeper claim |
+| Dixell XR/Prime CX control | DOCS-ONLY-FLAGGED (partial; no open code, per-model addresses unpublished) | NO |
+| Heatcraft intelliGen | DOCS-ONLY-FLAGGED (complete published maps, zero code) | NO |
+| KE2 Therm | DOCS-ONLY-FLAGGED (protocols standard; no map, no code) | NO |
+
+**Lane that can start now:** a fridge coding lane on M676's three buildable channels and M678's three Modbus families + M679's two grounded fingerprints, all without further decisions. The docs-only-flagged items are named here so they are never silently built.
