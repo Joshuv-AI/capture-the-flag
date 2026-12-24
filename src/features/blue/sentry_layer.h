@@ -133,6 +133,14 @@ void slayer_tick(uint32_t now_s);
 // Saved per-place baselines: export/import the settled id set of a
 // place as text lines (one id per line) so the storage lane can
 // persist it; import restores it for fast settling (spec point 6).
+//
+// PLACES ARE NOT PROFILES (Joshua, Dec 24, 2026, 5:00 AM ET —
+// binding correction): Sentry saved places (learned baselines) and
+// tuning profiles are TWO DIFFERENT THINGS and are never linked —
+// no place-triggered profile switching, no hooks or shared state
+// between Sentry places and tuning profiles, from either side.
+// Places exist only as Sentry baselines; profiles are user-chosen
+// and user-switched. Do not build any bridge between them.
 bool slayer_baseline_export(const char *place, char *buf, std::size_t n);
 bool slayer_baseline_import(const char *place, const char *text);
 
