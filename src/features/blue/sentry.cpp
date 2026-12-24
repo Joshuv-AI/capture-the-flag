@@ -94,14 +94,6 @@ bool sentry_in_scan_window(uint32_t now_s) {
 
 void sentry_wake_now(uint32_t now_s) { g_wake_override_until = now_s + kSentryScanWindowS; }
 
-uint32_t sentry_battery_hours(uint32_t battery_mah) {
-    // Average draw over one wake cycle.
-    const uint32_t avg_ma = (kSentryScanMa * kSentryScanWindowS +
-                             kSentrySleepMa * (kSentryWakeIntervalS - kSentryScanWindowS)) /
-                            kSentryWakeIntervalS;
-    return avg_ma ? battery_mah / avg_ma : 0;
-}
-
 uint8_t sentry_observe(const char *id, const char *place, uint32_t now_s) {
     g_last_now = now_s;
     Sighting s{};
@@ -166,11 +158,9 @@ bool sentry_log_at(std::size_t i, Sighting &out) {
 
 void sentry_summary(char *buf, std::size_t n) {
     std::snprintf(buf, n,
-                  "Sentry: %s\nWake every %us, scan %us\nEst. watching: %u h "
-                  "(2000 mAh, est.)\nSightings logged: %u\nWatchlist: %u starred",
-                  sentry_in_scan_window(g_last_now) ? "scanning" : "sleeping",
+                  "Watchlist & sightings\nWake every %us, scan %us\n"
+                  "Sightings logged: %u\nWatchlist: %u starred",
                   kSentryWakeIntervalS, kSentryScanWindowS,
-                  sentry_battery_hours(2000),
                   static_cast<unsigned>(g_log_count),
                   static_cast<unsigned>(g_watch_count));
 }
