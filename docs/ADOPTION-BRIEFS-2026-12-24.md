@@ -2412,3 +2412,67 @@ bug-report bundle (Safe Export archive format + hash manifest):
 **Screenshot inclusion — path and honest cost.** The screenshot is taken through the **agent-control / dashboard framebuffer path** (SPEC-LOCKED agent-control capability 2b: on-demand full frame from the live draw path). **Hardware cost, stated honestly (board #1):** the framebuffer is 240×320 RGB565 = 153,600 B over the CH340 UART channel — one full frame costs roughly **3–13 s** of channel time at the documented serial rates. The bundle action therefore shows real progress while the frame transfers (dashboard motion rules: honest progress, never a bare spinner), and a bundle whose screenshot transfer fails still completes with the screenshot **named as missing in the manifest** — never a silent omission, never a fabricated frame.
 
 **Format.** The Safe Export **archive + manifest** machinery, unmodified: same container, same hash manifest, same verify story. A recipient verifies the bundle the way they verify a Safe Export.
+
+---
+
+# Refrigerator control — implementation brief (Dec 24, 2026 adoption order)
+
+**Adopted by Joshua (Dec 24, 2026, 5:27 AM ET), scope in his words: "any of the local and available open stuff."** Source basis: the source hunt in `DEVICE-INSPIRATION-NOTES.md`, section "Dec 24, 2026 — Refrigerator control source hunt" (read first; this brief follows its findings and licenses). **Matrix row: M676.** The local channels lead; the openly available protocol models (GE ERD, LG ThinQ profile) are adopted as reference material. Cloud-only paths that need a vendor account are **REFERENCE-ONLY** unless the hunt says otherwise — the local paths are the buildable core. **Commercial refrigeration folds in later** (separate parallel hunt lane); the fold-in point is named at the end of this brief and on M676 — this row does not wait for it.
+
+**Sources pulled into the pool (`~/workspace/esp32-firmware-project/sources/`, outside git), Dec 24, 2026.** HEADs and file counts recorded at clone time; clones are read as plain text only (no build/execute inside the clones).
+
+| Pool dir | Repo | HEAD | Files | License | Status |
+|---|---|---|---|---|---|
+| `localthings` | https://github.com/mbillow/localthings | `03f3605` | 866 | MIT | **BUILDABLE** (Samsung local core) |
+| `smartthings-local` | https://github.com/mbillow/smartthings-local | `2a2a04f` | 121 | MIT | **BUILDABLE** (Samsung OCF protocol library; `localthings` manifest pins `smartthings-local>=0.1.27`) |
+| `homeconnect_local_hass` | https://github.com/chris-mc1/homeconnect_local_hass | `00cacd6` | 91 | MIT | **BUILDABLE** (Home Connect Local integration) |
+| `homeconnect_websocket` | https://github.com/chris-mc1/homeconnect_websocket | `e3521b8` | 49 | **no LICENSE file in the clone** | **REFERENCE-ONLY** until a license is confirmed (the hunt records its successor library `home-disconnect` as MIT; the WebSocket protocol knowledge is adopted through the MIT integration above, not by copying this library) |
+| `homeconnect-profile-downloader` | https://github.com/bruestel/homeconnect-profile-downloader | `9faa3c1` | 15 | MIT | **BUILDABLE** (one-time profile/key acquisition tool) |
+| `gehome` | https://github.com/simbaja/gehome | `7ee773b` | 452 | MIT | **REFERENCE** (GE ERD protocol model — the SDK the hunt names as `gehomesdk`; the GitHub repo is `simbaja/gehome`, the PyPI package is `gehomesdk`) |
+| `ha_gehome` | https://github.com/simbaja/ha_gehome | `b6839e7` | 217 | MIT | **REFERENCE** (ERD entity mapping over SmartHQ cloud) |
+| `green-bean` | https://github.com/FirstBuild/green-bean | `0244d7e` | 5 | GPL-2.0 | **BUILDABLE** (GE wired GEA bus SDK) |
+| `gea-plugin-refrigerator` | https://github.com/GEMakers/gea-plugin-refrigerator | `560eaf5` | 5 | GPL-2.0 | **BUILDABLE** (GEA fridge plugin) |
+| `thinqconnect` | https://github.com/thinq-connect/pythinqconnect | `bfeb37f` | 54 | Apache-2.0 | **REFERENCE-ONLY for control** (LG ThinQ profile model; cloud-only channel) |
+| `wideq` | https://github.com/sampsyo/wideq | `aa4967d` | 25 | MIT | **REFERENCE-ONLY** (legacy ThinQ v1; aging out per the hunt) |
+| `smartthings` | https://github.com/veista/smartthings | `2d26ef8` | 50 | **no LICENSE file in repo root** | **REFERENCE-ONLY** (Samsung cloud OCF profile model; no usable license, cloud path degrading per the hunt) |
+
+**Failed / corrected clone attempts (iron rule — logged, work continued):** `simbaja/gehomesdk` does not exist as a GitHub repo (clone: "could not read Username") — the SDK lives at `simbaja/gehome` (PyPI name `gehomesdk`), cloned instead. `mbillow/smartthings-local` failed on the first probe and succeeded on retry (HEAD `2a2a04f` above). `chris-mc1/home-disconnect` does not resolve as a repo; the library the pooled integration actually depends on is `homeconnect-websocket==1.5.8` (per `homeconnect_local_hass/pyproject.toml`), cloned as `homeconnect_websocket` above.
+
+## Channel 1 — Samsung local OCF / CoAP (LOCAL, buildable core)
+
+**Matrix row:** M676 (channel 1 of 4)
+**Evidence basis: code-read.** `localthings` + `smartthings-local` (both MIT, in pool). The hunt: code-level YES — "highest-confidence local path found"; a Dec 18, 2026 field report confirms a TP1X_REF_21K fridge running fully local with setpoints working.
+**What the device does with it:** CTF, on the user's own LAN, discovers a Samsung SmartThings-connected refrigerator and presents its writable OCF resources as controls: fridge/freezer **setpoints**, Power Cool / Power Freeze, and the modes the appliance exposes. Transport is OCF over CoAP/DTLS with an X.509 client certificate, direct to the appliance's IP — no Samsung cloud, no account after setup. Older (~2018–2022) appliances expose the second local interface (HTTPS on TCP 8888 with a device token), also in the pooled code's scope per the hunt.
+**Local-first framing:** this is the headline channel — fully local after credential setup. **Honest friction (from the project itself, via the hunt):** an existing OCF credential is required and "most owners cannot acquire one yet"; certificate-based appliances can fetch the public `AC14K_M` CA cert, pre-shared-key appliances are the gap. The UI must state credential state honestly (paired / needs-certificate / PSK-not-obtainable) and never present an unpaired fridge as controllable.
+**Hardware/adapter notes:** none — bare board on the LAN (Wi-Fi). ESP32-shaped per the hunt's cross-cutting note (CoAP/DTLS is the portable part).
+
+## Channel 2 — Home Connect Local WebSocket (LOCAL, buildable core)
+
+**Matrix row:** M676 (channel 2 of 4)
+**Evidence basis: code-read.** `homeconnect_local_hass` (MIT, in pool) on the `homeconnect_websocket` library (REFERENCE-ONLY, no license file in clone — protocol adopted via the MIT integration and the hunt's record that the successor `home-disconnect` library is MIT). Maintained forks list refrigerator/freezer as confirmed working on real hardware (hunt §6).
+**What the device does with it:** CTF controls Bosch / Siemens / Neff / Gaggenau / Thermador (BSH) refrigerators over the appliance's **local WebSocket protocol** (TLS; TLS-PSK or AES with a per-appliance key): **refrigerator and freezer setpoint temperatures**, Super Cool / Super Freeze, Fresh / Eco / Vacation modes.
+**Local-first framing:** one-time setup downloads the appliance profile (which contains its encryption key) via the Home Connect cloud using the pooled `homeconnect-profile-downloader` (MIT); after that, fully local — the cloud step is a setup credential fetch, not a runtime dependency, and the brief/row say so plainly. The official Home Connect cloud API path (REST + SSE, OAuth, ~1,000 req/day) is **REFERENCE-ONLY** — not a build channel.
+**Hardware/adapter notes:** none — bare board on the LAN.
+
+## Channel 3 — GE wired GEA bus (WIRED, buildable core, adapter-gated)
+
+**Matrix row:** M676 (channel 3 of 4)
+**Evidence basis: code-read.** FirstBuild `green-bean` SDK + `GEMakers/gea-plugin-refrigerator` (both GPL-2.0, in pool). Hunt verdict: code-level YES for the bus protocol and load control; **NO for a one-call OEM setpoint write** — the plugin's `setpointTemperature` is read/subscribe-only, and this brief does not claim otherwise.
+**What the device does with it:** over the appliance's RJ45 GEA bus port (GE's internal appliance bus — **not Ethernet**), CTF reads/subscribes fridge state, writes `commandFeatures`, calls the dispenser functions (cold/cubed/crushed), and — in the SDK's Native Mode — takes direct control of loads (compressor, fans, dampers, defrost heaters), i.e. re-implements the control loop under GE's own 18-point safety guide. Consumer Mode exposes high-level operational-mode changes.
+**Hardware/adapter notes: ADAPTER-GATED.** The bus is a wired serial bus on an RJ45 connector; it needs a bus adapter between the ESP32 UART and the GEA port (the discontinued ~$20 Green Bean USB-HID adapter is the original; FirstBuild's later ESP32-C3-based Home Assistant Adapter on the same bus is the proof the approach fits ESP32-class hardware). Per the Adapter Detection & Gray-Out Rule: with no bus adapter attached, this channel's controls stay visible but **grayed out, labeled in general words only ("needs a wired appliance-bus adapter")** — never a model/part number; the LAN channels (1, 2, 4-reference) are unaffected. Applies to the RJ45-port GEA generation of (mostly higher-end) GE fridges only — stated on the row, not implied broader.
+
+## Channel 4 — Protocol models: GE ERD + LG ThinQ profile (REFERENCE)
+
+**Matrix row:** M676 (channel 4 of 4 — reference material, not a build channel)
+**Evidence basis: code-read (models), docs for limits.** GE ERD: `simbaja/gehome` (the `gehomesdk` SDK) + `simbaja/ha_gehome` (both MIT, in pool) — `FridgeApi` covers fridge/freezer/convertible-drawer temperatures & setpoints **with setpoint limits**, ice maker & Turbo Cool switches, Sabbath switch, lights, door sensors, water-filter life. LG ThinQ: `thinqconnect` (Apache-2.0, official, in pool) — the `DEVICE_REFRIGERATOR` profile exposes per-compartment `temperature.target_temperature`, `refrigeration.rapid_freeze`, `express_mode`, eco/power-save, Sabbath.
+**What the device does with them:** the ERD code table and the ThinQ property profile are the **portable protocol models** — the data-point definitions, setpoint limits, and property names CTF's fridge-control UI and any future brokered path are modelled on (the hunt's cross-cutting note: the protocol models are the portable, code-level assets). They ground the control surface's shape (per-compartment setpoints with device-reported limits, mode switches) across all channels.
+**Cloud-only = REFERENCE-ONLY flags, explicit:** the ERD model's live channel is the GE SmartHQ **cloud** (appliance must be SmartHQ-registered; GE's official Digital Twin integration additionally needs a SmartHQ Developer account) and ThinQ is **cloud only** (Personal Access Token, "All device control rights" scope; **no LG local/LAN API exists** — NFC Tag-On is read-only diagnostics). Neither is a build channel in this adoption: no vendor-account cloud path ships. `wideq` (MIT, in pool) is reference-only twice over — legacy ThinQ v1, aging out. The Samsung SmartThings cloud fork (`veista/smartthings`, no LICENSE file) is likewise reference-only: its `SamsungOcfTemperatureNumber` is the OCF profile-model reference for channel 1's cloud twin, nothing more.
+**Hardware/adapter notes:** none for the models themselves; any future brokered cloud path would ride the M626-class companion-node pattern per the hunt's cross-cutting note, and would need Joshua's separate go — not implied by this adoption.
+
+## Cross-channel rules for M676
+
+- **Own appliances only, local first:** every buildable channel talks to the user's own refrigerator on the user's own network or wire. No channel in this row reaches a third party's appliance, and no cloud account is created or used by the buildable core.
+- **Setpoint limits come from the device/profile, never hard-coded:** ERD setpoint limits, OCF resource min/max/step, ThinQ profile ranges — the UI bounds are read from the channel's own model per appliance (hunt: ranges are model-dependent throughout).
+- **Writes are verified by read-back:** a setpoint/mode change is shown as applied only after the channel reads the new state back (platform verified-execution rule); a failed writeback is reported as failed, not silently retried.
+- **Credential honesty:** Samsung OCF credential state and the Home Connect one-time profile fetch are setup states the UI names plainly; nothing in this row scrapes, guesses, or stores a vendor-cloud password.
+- **COMMERCIAL REFRIGERATION FOLD-IN (pending, does not block this row):** commercial refrigeration control (Danfoss AK-SM / Copeland-Dixell XWEB class controllers) is being hunted in a **separate parallel lane** (Dec 24, 2026). When that hunt lands, its buildable channels fold into M676 as additional numbered channels (or a sibling row if the merge pass judges the device class distinct), and this brief gains a fold-in addendum. The hunt's survey already records the honest starting point: those controllers have their own web UIs and **no open-source control code was found to adopt** — the fold-in may land as reference-only, and this row must not pre-claim it.
