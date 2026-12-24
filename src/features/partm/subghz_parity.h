@@ -103,6 +103,13 @@ std::vector<uint8_t> chat_frame_encode(const ChatPacket &p);
 bool chat_frame_decode(const std::vector<uint8_t> &frame, ChatPacket &out);
 struct ChatAssembler {
     std::string partial;
+    // Fragment sequencing: the first fragment of a message accepts
+    // any seq; later fragments must carry the next seq (mod 64). A
+    // gap or duplicate drops the partial message (partial cleared)
+    // instead of silently concatenating corrupted text - feed()
+    // still returns false, and the next fragment starts fresh.
+    bool have_seq = false;
+    uint8_t expected_seq = 0;
     bool feed(const ChatPacket &p, std::string &complete_out);
 };
 
@@ -141,6 +148,12 @@ struct NiceOcodeResult {
     bool found = false;
     uint32_t installer_code = 0;
     int frames_used = 0;
+    // Pairing state lives in the result object (one per capture
+    // session) - never in function statics, so concurrent or
+    // successive sessions cannot confirm each other's frames.
+    uint32_t last_fixed = 0;
+    uint16_t last_counter = 0;
+    bool have_last = false;
 };
 // Nice O-Code: the installer code is recoverable from a pair of
 // captured frames whose counters differ by a known step; this models
