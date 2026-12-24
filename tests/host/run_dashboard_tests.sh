@@ -30,6 +30,10 @@ g++ -O1 -g -std=c++17 -Wall -Wextra -Wno-unused-parameter \
     -o "$OUT/dashboard_tests"
 "$OUT/dashboard_tests"
 
+# MCP wrapper over the agent contract (tools/agent_mcp.py) against a
+# fake device implementing the same contract.
+python3 "$REPO/tools/test_agent_mcp.py"
+
 # The generated asset header must be in sync with its source page.
 python3 "$REPO/tools/gen_dash_assets.py" > "$OUT/gen.log"
 cp "$REPO/src/features/dashboard/dash_assets.h" "$OUT/before.h"
