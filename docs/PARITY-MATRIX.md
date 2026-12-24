@@ -1108,6 +1108,31 @@ M374, M576) in the same merge.
 | M670 | Tally counter | Catalog counter app | Catalog app — **license check at build** | **adopted (Dec 24, 2026 — Flipper parity merge)** | Tools → Apps & Utilities (flow-step of M613 Tools bundle) | none | Flipper study A9 / ex-F36: GAP. Simple count-up tally |
 | M671 | LF RFID add-manually + full 25-protocol checklist | Flipper Zero official firmware (`lfrfid` protocol library) | GPL-3.0 — in pool | **adopted (Dec 24, 2026 — Flipper parity merge)** | Red → Keys & Locks (Tile — anchor tile of the LF RFID flow) | LF front-end module (~$10–15) | Flipper study L1/L6 / ex-F49: PARTIAL made its own row — M226 (Bruce "Read 125kHz") exists but Bruce's LF protocol breadth is far thinner, and LF add-manually was named on no row. The 25-protocol checklist: EM4100, HID Prox, H10301, Indala 26, Indala 224, AWID, Pyramid, Viking, Keri, PAC/Stanley, Gallagher, GProxII, IoProx XSF, IDTeck, Jablotron, NexWatch, Noralsy, Paradox, SecuraKey, Electra, FDX-A, FDX-B, HID Generic, HID Extended. Also the front-end correction for study L3: LF emulation rides this row's front-end module, not the PN532 recorded on M235/M227 |
 
+## Wave 2 addition — Lighting Census (Dec 24, 2026)
+
+One row, added by Joshua's directive (Dec 24, 2026, 5:24 AM ET):
+lighting detection BROADLY — residential and commercial, "any type of
+lights literally" that can be detected. **Existing-coverage check first
+(no duplicates):** no lighting census or lighting-detection row existed
+anywhere in this matrix, NAVIGATION-MODEL.md, or NAVIGATION-ASSIGNMENTS.md.
+The only prior lighting-adjacent entries are (a) **M464 LED-B-Gone**,
+deduped into **M236** — an IR/BLE smart-light *control/offense* variant,
+not detection; (b) the generic discovery machinery this row rides:
+**M5/M135** BLE scanning, **M149** ARP LAN discovery, **M282** mDNS /
+NetBIOS / banner / SNMP discovery suite, **M35** Pocket Shodan LAN
+census, **M74/M527** 802.15.4/Zigbee (adapter/board-gated), and the
+**DOOR-SIGNATURES.md** fingerprint method (BLE advertisements, Wi-Fi
+OUI/hostname, mDNS/SSDP hub announcements, standards-cluster tells —
+its Zigbee Door Lock cluster 0x0101 pattern is the direct precedent
+for this row's lighting-cluster tells). This row covers ONLY the
+lighting-class gap on top of that machinery; it does not re-spec any
+of it. **Numbering dependency:** M674 is taken by the sibling
+cash-register / POS census lane (`lane/pos-detection-spec`, in flight
+Dec 24, 2026); this row takes **M675**. Total of record becomes 675
+when both Wave 2 census rows land.
+
+| M675 | Lighting Census — detect and classify lighting devices (residential + commercial) | Ours | Original | design-only (Wave 2 queue; Joshua, Dec 24, 2026) | Blue → Premises & Doors (Tile — alongside M54 Door Census; see NAVIGATION-ASSIGNMENTS.md Part 2) | none for Wi-Fi/BLE/LAN channels (bare board); ESP32-C6-class 802.15.4 radio for the Zigbee/Thread channel (adapter-gated per M74/M527, grayed + "needs an 802.15.4 sensor" label when absent, Adapter Detection & Gray-Out Rule) | **DETECTION ONLY** — census-family row in the M31/M54 format: per light/controller found — type, make/model where the signals honestly support it, radios, identifiers, first/last seen; snapshots join the M54/M55 census-diff logging pattern. **Per-class detectability, grounded:** (1) **LAN/Wi-Fi lighting (residential + commercial controllers)** — bridges, gateways and Wi-Fi bulbs are LAN hosts: found by M149 ARP + M282 mDNS/SSDP/banner machinery and classified by OUI/hostname/service fingerprints, exactly the hub pattern DOOR-SIGNATURES.md documents ("several hubs and bridges announce services on the LAN"). A hubbed system's *hub* is the network-visible device and its lights are inferred from it — the hub-vs-direct split from DOOR-SIGNATURES.md applies unchanged. (2) **Zigbee/Thread lighting** — the ZCL **On/Off cluster (0x0006)** and **Level Control cluster (0x0008)** are the standards-level tell that a device *is* a light, the same pattern as the Door Lock cluster (0x0101) tell documented in DOOR-SIGNATURES.md; rides M74/M527 802.15.4 machinery, adapter/board-gated as recorded there. (3) **BLE lighting** — BLE-advertising bulbs and BLE-mesh lighting are visible to the M5/M135 BLE scan machinery as advertisements; **vendor-specific service-UUID / manufacturer-data fingerprints are NOT in the sources/ pool (no lighting code of any kind is pooled — checked Dec 24, 2026) and are therefore NOT asserted: they are a definition-pack research item on the M57 pipe, pack-ready only after a passive capture matched against ground truth, per the DOOR-SIGNATURES.md verification rule.** (4) **Commercial control systems (DALI / Lutron / Signify-class)** — DALI is a wired bus with no radio: a DALI fixture emits nothing this device can hear, and it is **not claimed**; what IS detectable is the system's gateway/controller as a LAN host under class (1). Lutron Clear Connect is proprietary RF with **no public implementation-level source in the pool — protocol decode is NOT claimed (Confidence Rule)**; the Lutron bridge/processor is again a class-(1) LAN detection. **HONEST LIMITS, stated plainly:** a dumb fixture — incandescent/fluorescent/LED on a plain switch or dimmer, no radio, no network presence — is **UNDETECTABLE** by this device, full stop; a powered-off or hub-offline smart light that is not advertising is likewise invisible until it speaks. This row detects *lighting devices and their controllers*, never the mere presence of light. **CONTROL SUB-QUESTION — FLAGGED FOR JOSHUA, NOT IN THIS ROW'S SCOPE:** public Hue-class local APIs make *control* of the user's own lights plausible on top of class-(1) detection, but no pool source grounds an implementation and Joshua has not decided scope; the existing census rows' framing (M31/M54/M55) is detection/posture only, so this row is drafted **detection-only** and control waits on his word (see BUILD-LOG-2026-12-24.md, this lane's entry). |
+
 ### Amendment totals (Part K)
 
 **507 amendment rows (M118–M624)** = the enumeration's 507 NEW features,

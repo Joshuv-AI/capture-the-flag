@@ -652,6 +652,7 @@ itself.
 | M54 | Door Census | Blue | Premises & Doors | Tile | — |
 | M55 | Door Posture | Blue | Premises & Doors | Flow-step | M54 Door Census |
 | M56 | Threshold Lab (Red pair to Door Census) | Blue | Premises & Doors | Flow-step | M54 Door Census (buttons live on M55 Door Posture screens; model §3 rule 8) |
+| M675 | Lighting Census | Blue | Premises & Doors | Tile | — (census-family tile alongside M54 Door Census; Wave 2 addition, Dec 24, 2026 — detection only; 802.15.4 sub-channel adapter-gated/grayed per the Adapter Detection & Gray-Out Rule) |
 | M57 | Definition Updates | Settings | Updates | Settings entry | — |
 | M58 | Signed plain-language reporting (Ed25519 logs) | Blue | Logs & Reports | Tile | — |
 | M59 | GPS-tagged logs | Blue | Logs & Reports | Detail element | element of the M58/M8 reports surface (design screen 16) |
