@@ -486,3 +486,87 @@ RkeFingerprint rke_from_capture(const uint16_t* p, size_t n, uint32_t freq_hz) {
 }
 
 }  // namespace upgrades
+
+namespace upgrades {
+// ---- fold-in: observation record stub (Lane 1B spec; see header note) ----
+void obs_put(ObsStore& st, const ObsRecord& r) {
+  if (!st.sd_present) st.dropped_full++;  // full record not persisted cardless; ring summary still kept, state shown honestly
+  st.ring[st.head] = st.sd_present ? r : obs_summary(r);
+  st.head = (st.head + 1) % 32;
+  if (st.count < 32) st.count++;
+}
+ObsRecord obs_summary(const ObsRecord& r) { ObsRecord s = r; s.outcome[0] = 0; std::snprintf(s.outcome, sizeof s.outcome, "summary"); return s; }
+const char* obs_logging_label(const ObsStore& st) {
+  return st.sd_present ? "logging: SD full records" : "not logging: no SD card (ring summaries only)";
+}
+// (1) M93 unknown capture
+const KarrRecord* karr_observe(KarrCaptureLog& log, const char* fid, const char* channel, const RkeFingerprint& fp, uint32_t ts_s) {
+  const KarrRecord* v = karr_lookup(fid, channel);
+  if (v) return v;
+  if (log.count < 16) {
+    KarrUnknown& u = log.items[log.count++];
+    std::snprintf(u.channel, sizeof u.channel, "%s", channel ? channel : "");
+    std::snprintf(u.peer_id, sizeof u.peer_id, "%s", fid ? fid : "unknown");
+    u.fp = fp; u.ts_s = ts_s;
+  }
+  return nullptr;
+}
+// (2) M17 series
+bool series_add(IdentitySeries& s, uint32_t ts_s, int32_t rssi) {
+  if (s.first_s == 0) s.first_s = ts_s;
+  s.last_s = ts_s;
+  size_t w = 0;  // prune beyond retention cap relative to newest sighting
+  for (size_t i = 0; i < s.count; i++) if (ts_s - s.points[i].ts_s <= kSeriesRetentionS) s.points[w++] = s.points[i];
+  s.count = w;
+  if (s.count >= 24) { std::memmove(s.points, s.points + 1, sizeof(Sighting) * 23); s.count = 23; }
+  s.points[s.count++] = Sighting{ts_s, rssi};
+  return true;
+}
+InferredLink series_infer_link(const IdentitySeries& a, const IdentitySeries& b) {
+  InferredLink l{}; std::snprintf(l.a, sizeof l.a, "%s", a.peer_id); std::snprintf(l.b, sizeof l.b, "%s", b.peer_id);
+  l.is_inference = true;  // ALWAYS an inference, never stored as fact
+  uint32_t overlap = 0, total = a.count + b.count;
+  for (size_t i = 0; i < a.count; i++) for (size_t j = 0; j < b.count; j++) {
+    uint32_t d = a.points[i].ts_s > b.points[j].ts_s ? a.points[i].ts_s - b.points[j].ts_s : b.points[j].ts_s - a.points[i].ts_s;
+    if (d <= 120) overlap++;
+  }
+  l.confidence = total ? (float)(2 * overlap) / (float)total : 0.0f;
+  if (l.confidence > 1.0f) l.confidence = 1.0f;
+  return l;
+}
+// (3) M107 confirmations
+BlindSpot blindspot_update(BlindSpotFilter& f, bool hit, uint32_t now_s) {
+  if (hit) {
+    if (now_s - f.last_hit_s > 10) f.hits = 0;
+    f.hits++; f.last_hit_s = now_s;
+    if (f.window < 255) f.window++;
+  }
+  return (f.hits >= 2) ? BlindSpot::PoliceDetected : BlindSpot::AllClear;
+}
+// (4) M442 tower series
+bool tower_log_add(TowerSeries& t, const CellRecord& c, uint32_t ts_s) {
+  if (t.cell_id == 0) { t.cell_id = c.cell_id; t.pci = c.pci; t.first_s = ts_s; t.best_signal = c.signal_db; }
+  if (c.cell_id != t.cell_id) return false;
+  t.last_s = ts_s;
+  if (c.signal_db > t.best_signal) t.best_signal = c.signal_db;
+  if (t.count >= 24) { std::memmove(t.points, t.points + 1, sizeof(Sighting) * 23); t.count = 23; }
+  t.points[t.count++] = Sighting{ts_s, c.signal_db};
+  return true;
+}
+int32_t tower_signal_trend(const TowerSeries& t) { return t.count >= 2 ? t.points[t.count - 1].rssi - t.points[0].rssi : 0; }
+// (5) M44 C/N0 history
+void cn0_add(Cn0History& h, uint8_t sv, uint8_t cn0, uint32_t ts_s) {
+  if (h.count >= 32) { std::memmove(h.samples, h.samples + 1, sizeof(Cn0Sample) * 31); h.count = 31; }
+  h.samples[h.count++] = Cn0Sample{sv, cn0, ts_s};
+}
+int cn0_mean(const Cn0History& h, uint8_t sv) {
+  int sum = 0, n = 0;
+  for (size_t i = 0; i < h.count; i++) if (h.samples[i].sv == sv) { sum += h.samples[i].cn0; n++; }
+  return n ? sum / n : -1;
+}
+bool cn0_collapse(const Cn0History& h, uint8_t sv) {
+  int m = cn0_mean(h, sv); if (m < 0) return false;
+  for (size_t i = h.count; i-- > 0;) if (h.samples[i].sv == sv) return (m - (int)h.samples[i].cn0) >= 10;
+  return false;
+}
+}  // namespace upgrades

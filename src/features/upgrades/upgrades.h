@@ -174,3 +174,57 @@ struct RkeFingerprint { uint32_t freq_hz; bool ook; uint16_t bit_us; uint8_t rep
 RkeFingerprint rke_from_capture(const uint16_t* pulses, size_t n, uint32_t freq_hz);  // sub-GHz capture features
 
 }  // namespace upgrades
+
+namespace upgrades {
+// ---------- Dec 24 4:36 AM fold-in: logging-for-improvement (both tiers) ----------
+// Structured observation record — STUB against Lane 1B's spec (building off
+// lane/platform-logging; header not yet landed at fold-in time): typed
+// RSSI/channel/peer-ID/score, outcome/label, unknown class KEPT, provenance
+// (source feature) on every record. SD tier = full records; internal tier =
+// ring summaries only. Cardless (no SD) for SD-tier features = NOT LOGGING,
+// and that state is surfaced, never hidden. Dependency logged in
+// BUILD-LOG-2026-12-24.md: swap this stub for Lane 1B's header when it lands.
+struct ObsRecord {
+  char feature[12];      // provenance: source feature id, e.g. "M93"
+  int32_t rssi;          // typed signal (dBm) or -999 when N/A
+  uint32_t channel;      // typed channel/freq context
+  char peer_id[32];      // typed peer/fingerprint identity
+  int32_t score;         // typed score/verdict strength
+  char outcome[16];      // outcome/label, e.g. "unknown", "verdict", "hit"
+  bool unknown_class;    // unknown class kept, never dropped
+  uint32_t ts_s;
+};
+struct ObsStore { ObsRecord ring[32]; size_t head; size_t count; bool sd_present; uint32_t dropped_full; };
+void obs_put(ObsStore& st, const ObsRecord& r);            // ring always; full fidelity only when sd_present (else summary-only + counted)
+const char* obs_logging_label(const ObsStore& st);         // "logging: SD full records" / "not logging: no SD card (ring summaries only)"
+ObsRecord obs_summary(const ObsRecord& r);                 // ring summary form (peer truncated class kept)
+
+// (1) M93 KARR unknown-fingerprint capture — BLE + sub-GHz: unknowns are captured, not dropped.
+struct KarrUnknown { char channel[8]; RkeFingerprint fp; char peer_id[32]; uint32_t ts_s; };
+struct KarrCaptureLog { KarrUnknown items[16]; size_t count; };
+const KarrRecord* karr_observe(KarrCaptureLog& log, const char* fingerprint_id, const char* channel, const RkeFingerprint& fp, uint32_t ts_s);  // verdict or nullptr+captured
+
+// (2) M17 longitudinal sighting series — per-identity; linkages are INFERENCES with confidence, never facts.
+constexpr uint32_t kSeriesRetentionS = 14u * 24u * 3600u;  // build-time cap: 14 days (days-to-weeks range)
+struct Sighting { uint32_t ts_s; int32_t rssi; };
+struct IdentitySeries { char peer_id[32]; Sighting points[24]; size_t count; uint32_t first_s; uint32_t last_s; };
+bool series_add(IdentitySeries& s, uint32_t ts_s, int32_t rssi);   // prunes beyond retention cap
+struct InferredLink { char a[32]; char b[32]; float confidence; bool is_inference; };  // is_inference always true
+InferredLink series_infer_link(const IdentitySeries& a, const IdentitySeries& b);      // co-occurrence -> confidence, flagged inference
+
+// (3) M107 confirmations — POLICE DETECTED requires confirmations, not a single hit.
+struct BlindSpotFilter { uint8_t hits; uint8_t window; uint32_t last_hit_s; };
+BlindSpot blindspot_update(BlindSpotFilter& f, bool hit, uint32_t now_s);  // confirmed at >=2 hits within 10 s window
+
+// (4) M442 per-tower longitudinal log (scanner side; M625 detection side is Lane 4's, same series shape).
+struct TowerSeries { long cell_id; int pci; Sighting points[24]; size_t count; uint32_t first_s; uint32_t last_s; int32_t best_signal; };
+bool tower_log_add(TowerSeries& t, const CellRecord& c, uint32_t ts_s);
+int32_t tower_signal_trend(const TowerSeries& t);  // last-first signal delta dB
+
+// (5) M44 GPS C/N0 history (pairs with Lane 2's M21 noise-floor).
+struct Cn0Sample { uint8_t sv; uint8_t cn0; uint32_t ts_s; };
+struct Cn0History { Cn0Sample samples[32]; size_t count; };
+void cn0_add(Cn0History& h, uint8_t sv, uint8_t cn0, uint32_t ts_s);
+int cn0_mean(const Cn0History& h, uint8_t sv);            // -1 none
+bool cn0_collapse(const Cn0History& h, uint8_t sv);       // latest >=10 dB-Hz below series mean = drop indicator
+}  // namespace upgrades
