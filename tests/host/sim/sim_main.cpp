@@ -47,6 +47,8 @@
 #include "features/scan/fingerprints.h"
 #include "features/red/redrf_adapter.h"
 #include "features/red/redble_adapter.h"
+#include "features/red/redwifi_adapter.h"
+#include "features/red/redlan_adapter.h"
 #include "stubs.h"
 
 namespace {
@@ -672,8 +674,8 @@ void phase_a() {
     lv_obj_t *atm_tile = find_clickable(act, "ATM Wall");
     check(atm_tile != nullptr, "A20 red ATM Wall tile exists");
     lv_obj_t *rgrid = atm_tile ? lv_obj_get_parent(atm_tile) : nullptr;
-    check(rgrid != nullptr && lv_obj_get_child_cnt(rgrid) == 19,
-          "A21 red grid has 19 tiles (13 prior + 6 Red BLE lane)");
+    check(rgrid != nullptr && lv_obj_get_child_cnt(rgrid) == 38,
+          "A21 red grid has 38 tiles (19 prior + 10 Red Wi-Fi + 9 Red LAN)");
 
     // Re-pointed Red tiles (wave-final debt #6, Dec 23, 2026): the
     // Overwatch (M29) and Replay Lab (M52) screens always existed —
@@ -1648,6 +1650,129 @@ void phase_a() {
         check(lv_scr_act() == feature_screen("home"), "B53 red back returns home");
     }
     // === END LANE REDBLE ===
+
+    // === LANE REDWIFI (Red 71 surge, Dec 24, 2026) ===
+    {
+        auto hold_fire = [](const char *needle) {
+            lv_obj_t *h = find_clickable(lv_scr_act(), needle);
+            if (h == nullptr) return false;
+            ensure_visible(h);
+            pump(30);
+            int cx = 0, cy = 0;
+            center_on_screen(h, &cx, &cy);
+            press_at(cx, cy);
+            pump(1500);
+            release();
+            pump(700);
+            return true;
+        };
+        check(tap_labelled(lv_scr_act(), "RED TEAM"), "C01 home RED TEAM tappable (redwifi)");
+        check(lv_scr_act() == feature_screen("red"), "C02 red grid loads (redwifi)");
+        const struct { const char *tile; const char *id; const char *frag; } wifi_screens[] = {
+            {"Karma / Evil Twin", "karma_twin", "M278"},
+            {"Attack Set", "wifi_attack_set", "M452"},
+            {"Evil Portal", "evil_portal", "M191"},
+            {"Deauth", "deauth", "M274"},
+            {"Beacon Spam", "beacon_spam", "M128"},
+            {"More Attacks", "more_attacks", "M130"},
+            {"SkyJack", "skyjack", "M436"},
+            {"PCAP Monitor", "pcap_monitor", "M294"},
+            {"Handshake / PMKID", "handshake_cap", "M581"},
+            {"Serial Capture", "serial_capture", "M295"},
+        };
+        int a = 3;
+        for (const auto &ws : wifi_screens) {
+            char msg[128];
+            std::snprintf(msg, sizeof(msg), "C%02d %s tile tappable", a++, ws.tile);
+            check(tap_labelled(lv_scr_act(), ws.tile), msg);
+            pump(50);
+            std::snprintf(msg, sizeof(msg), "C%02d %s screen loads", a++, ws.tile);
+            check(lv_scr_act() == feature_screen(ws.id), msg);
+            std::snprintf(msg, sizeof(msg), "C%02d %s body renders (%s)", a++, ws.tile, ws.frag);
+            check(subtree_has_label(lv_scr_act(), ws.frag, true), msg);
+            std::snprintf(msg, sizeof(msg), "C%02d %s Back tappable", a++, ws.tile);
+            check(tap_labelled(lv_scr_act(), "Back"), msg);
+            pump(50);
+            std::snprintf(msg, sizeof(msg), "C%02d %s back returns to red", a++, ws.tile);
+            check(lv_scr_act() == feature_screen("red"), msg);
+        }
+        // Deauth hold, Wi-Fi unavailable (default): nothing transmitted.
+        check(tap_labelled(lv_scr_act(), "Deauth"), "C53 deauth tile tappable");
+        check(hold_fire("HOLD: Send deauth"), "C54 deauth hold present");
+        check(subtree_has_label(lv_scr_act(), "nothing transmitted", true),
+              "C55 Wi-Fi unavailable -> nothing transmitted");
+        // Wi-Fi available (sim fake): hold queues for the Wi-Fi task.
+        redwifi_adapter::sim_set_wifi_available(true);
+        check(hold_fire("HOLD: Send deauth"), "C56 deauth hold refires");
+        check(subtree_has_label(lv_scr_act(), "Queued for the Wi-Fi task", true),
+              "C57 Wi-Fi available -> queued for Wi-Fi task");
+        redwifi_adapter::sim_set_wifi_available(false);
+        check(tap_labelled(lv_scr_act(), "Back"), "C58 deauth Back tappable");
+        check(tap_labelled(lv_scr_act(), "Back"), "C59 red Back tappable");
+        check(lv_scr_act() == feature_screen("home"), "C60 red back returns home");
+    }
+    // === END LANE REDWIFI ===
+
+    // === LANE REDLAN (Red 71 surge, Dec 24, 2026) ===
+    {
+        auto hold_fire = [](const char *needle) {
+            lv_obj_t *h = find_clickable(lv_scr_act(), needle);
+            if (h == nullptr) return false;
+            ensure_visible(h);
+            pump(30);
+            int cx = 0, cy = 0;
+            center_on_screen(h, &cx, &cy);
+            press_at(cx, cy);
+            pump(1500);
+            release();
+            pump(700);
+            return true;
+        };
+        check(tap_labelled(lv_scr_act(), "RED TEAM"), "D01 home RED TEAM tappable (redlan)");
+        check(lv_scr_act() == feature_screen("red"), "D02 red grid loads (redlan)");
+        const struct { const char *tile; const char *id; const char *frag; } lan_screens[] = {
+            {"Pocket Shodan", "pocket_shodan", "M34"},
+            {"Responder & Poison", "responder", "M435"},
+            {"SMB Explorer", "smb_explorer", "M289"},
+            {"LAN Recon", "lan_recon", "M441"},
+            {"Hijack Chain", "hijack_chain", "M425"},
+            {"Tunnels & Clients", "tunnels_clients", "M521"},
+            {"HoneyPot", "honeypot", "M607"},
+            {"SIP Toolkit", "sip_toolkit", "M433"},
+            {"MITM Proxy", "mitm_proxy", "M459"},
+        };
+        int a = 3;
+        for (const auto &ls : lan_screens) {
+            char msg[128];
+            std::snprintf(msg, sizeof(msg), "D%02d %s tile tappable", a++, ls.tile);
+            check(tap_labelled(lv_scr_act(), ls.tile), msg);
+            pump(50);
+            std::snprintf(msg, sizeof(msg), "D%02d %s screen loads", a++, ls.tile);
+            check(lv_scr_act() == feature_screen(ls.id), msg);
+            std::snprintf(msg, sizeof(msg), "D%02d %s body renders (%s)", a++, ls.tile, ls.frag);
+            check(subtree_has_label(lv_scr_act(), ls.frag, true), msg);
+            std::snprintf(msg, sizeof(msg), "D%02d %s Back tappable", a++, ls.tile);
+            check(tap_labelled(lv_scr_act(), "Back"), msg);
+            pump(50);
+            std::snprintf(msg, sizeof(msg), "D%02d %s back returns to red", a++, ls.tile);
+            check(lv_scr_act() == feature_screen("red"), msg);
+        }
+        // ARP scan hold, LAN unavailable (default): nothing sent.
+        check(tap_labelled(lv_scr_act(), "LAN Recon"), "D48 recon tile tappable");
+        check(hold_fire("HOLD: Run ARP scan"), "D49 recon hold present");
+        check(subtree_has_label(lv_scr_act(), "nothing sent", true),
+              "D50 LAN unavailable -> nothing sent");
+        // LAN available (sim fake): hold queues for the LAN task.
+        redlan_adapter::sim_set_lan_available(true);
+        check(hold_fire("HOLD: Run ARP scan"), "D51 recon hold refires");
+        check(subtree_has_label(lv_scr_act(), "Queued for the LAN task", true),
+              "D52 LAN available -> queued for LAN task");
+        redlan_adapter::sim_set_lan_available(false);
+        check(tap_labelled(lv_scr_act(), "Back"), "D53 recon Back tappable");
+        check(tap_labelled(lv_scr_act(), "Back"), "D54 red Back tappable");
+        check(lv_scr_act() == feature_screen("home"), "D55 red back returns home");
+    }
+    // === END LANE REDLAN ===
 
     std::printf("PHASE A: %d checks, %d failures\n", g_checks, g_fails);
     // Per-screen visitation table for the Phase-A walk (debt #8).

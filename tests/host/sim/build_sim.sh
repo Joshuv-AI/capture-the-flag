@@ -130,6 +130,11 @@ g++ -O1 -g -std=gnu++17 -Wall -Wextra -Wno-unused-parameter \
     "$REPO/src/features/red/redrf_module.cpp" \
     "$REPO/src/features/red/ble_attacks.cpp" \
     "$REPO/src/features/red/redble_module.cpp" \
+    "$REPO/src/features/red/wifi_frames.cpp" \
+    "$REPO/src/features/red/wifi_attacks.cpp" \
+    "$REPO/src/features/red/redwifi_module.cpp" \
+    "$REPO/src/features/red/lan_attacks.cpp" \
+    "$REPO/src/features/red/redlan_module.cpp" \
     "$REPO/src/features/tools/tools_module.cpp" \
     "$REPO/src/features/tools/ctf_crypto.cpp" \
     "$REPO/src/features/tools/ctf_hashes.cpp" \
