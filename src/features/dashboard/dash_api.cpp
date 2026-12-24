@@ -5,8 +5,11 @@
 #include <cstring>
 
 #include "features/dashboard/dash_assets.h"
+#include "features/dashboard/dash_clock.h"
 #include "features/dashboard/dash_export.h"
 #include "features/dashboard/dash_agent.h"
+#include "features/dashboard/dash_server.h"
+#include "features/dashboard/dash_transport.h"
 #include "features/dashboard/dash_tuning.h"
 
 namespace ctf {
@@ -191,6 +194,38 @@ static HttpResponse route_state(const HttpRequest &) {
     out += ",\"detections_today\":" + std::to_string(st.detections_today);
     out += ",\"agent_control\":" + std::string(agent_control_active() ? "true" : "false");
     out += ",\"agent_paused\":" + std::string(agent_paused() ? "true" : "false");
+    // Multi-transport state (Wave 2-A): which route serves this
+    // dashboard, the address the connect screen shows, and the
+    // clock-sync state (FA-3 — synced or not, never a rewritten time).
+    out += ",\"transport\":" + jstr(dash_transport_name(dash_active_transport()));
+    out += ",\"transport_state\":" + jstr(dash_transport_state());
+    out += ",\"dashboard_url\":" + jstr(dash_dashboard_url());
+    out += ",\"clock_synced\":" + std::string(dash_clock_synced() ? "true" : "false");
+    if (dash_clock_synced()) {
+        out += ",\"clock_last_sync_host_ms\":" +
+               std::to_string(dash_clock_last_sync().host_time_unix_ms);
+    }
+    out += "}";
+    return json_response(200, out);
+}
+
+// Silent clock sync (FA-3 / requirement 9): the dashboard page POSTs
+// {host_time_unix_ms} once on load — no user action, no response the
+// UI surfaces. The reply is a bare acknowledgement for the wire log;
+// the page ignores it. An implausible host time is refused (409) and
+// the clock is left exactly as it was.
+static HttpResponse route_connect(const HttpRequest &req) {
+    uint64_t host_ms = 0;
+    if (!dash_parse_host_time_ms(req.body, host_ms))
+        return error_response(400, "missing host_time_unix_ms");
+    ClockSyncMarker marker;
+    if (!dash_clock_sync_apply(host_ms, marker))
+        return error_response(409, "host time implausible — clock unchanged");
+    std::string out = "{\"ok\":true,\"clock_synced\":true";
+    out += ",\"pre_sync_device_unix_s\":" +
+           std::to_string(marker.pre_sync_device_unix_s);
+    out += ",\"backward_step\":" +
+           std::string(marker.backward_step ? "true" : "false");
     out += "}";
     return json_response(200, out);
 }
@@ -750,6 +785,7 @@ HttpResponse dash_handle_request(const HttpRequest &req) {
         return r;
     }
     if (req.method == "GET" && p == "/api/state") return route_state(req);
+    if (req.method == "POST" && p == "/api/connect") return route_connect(req);
     if (req.method == "GET" && p == "/api/timeline") return route_timeline(req);
     if (req.method == "GET" && p == "/api/record") return route_record(req);
     if (req.method == "GET" && p == "/api/live") return route_live(req);
