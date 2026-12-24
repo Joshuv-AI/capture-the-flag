@@ -16,7 +16,7 @@
 #include <string>
 #include <vector>
 
-#include "tools/tools_residual.h" // SubFile .sub parse/write (M112)
+#include "features/tools/tools_residual.h" // SubFile .sub parse/write (M112)
 
 namespace ctf {
 

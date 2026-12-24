@@ -5,7 +5,7 @@
 #include <cstdlib>
 #include <cstring>
 
-#include "tools/ctf_crypto.h" // sha256 (M635 key-handle wrap)
+#include "features/tools/ctf_crypto.h" // sha256 (M635 key-handle wrap)
 
 namespace ctf {
 

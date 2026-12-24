@@ -84,7 +84,7 @@ void wardrive_summary(char *buf, std::size_t n) {
                   g_slave ? "available" : "needs the slave");
 }
 
-void recon_reset() {
+void recon_mission_reset() {
     g_recon_state = RECON_IDLE;
     g_recon_seen = 0;
 }

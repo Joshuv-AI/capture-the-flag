@@ -3,7 +3,7 @@
 // standard, publicly specified IEEE 802.11 beacon / deauthentication
 // frame formats (ESP32Marauder is the parity winner for M104/M125,
 // MIT; the verbatim port is still owed — docs/PROVENANCE.md).
-#include "red/wifi_frames.h"
+#include "wifi_frames.h"
 
 namespace {
 

@@ -2,6 +2,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <new>
 
 namespace {
 constexpr std::size_t kMaxPacks = 4;
@@ -19,7 +20,20 @@ struct LoadedPack {
     PackEntry entries[kMaxEntries];
     std::size_t entry_count;
 };
-LoadedPack g_packs[kMaxPacks];
+// DRAM budget (integration link fix, Dec 24 2026): the pack table is
+// 4 x 64 entries x ~68 B = 17,072 B of static BSS, yet it holds only
+// runtime-loaded definition packs -- zero packs exist at boot. It is
+// allocated lazily on first pack load and kept for the device's life
+// (pack lifetime is the session's, not a scope's). Allocation failure
+// surfaces as SPACK_REJECT_FULL at load (no slot can be provided) and
+// as "no packs" from every query path -- never a silent fake hit.
+LoadedPack *g_packs = nullptr;
+bool packs_ready() {
+    if (g_packs == nullptr) {
+        g_packs = new (std::nothrow) LoadedPack[kMaxPacks]();
+    }
+    return g_packs != nullptr;
+}
 SentryPackVerifyFn g_verify = nullptr;
 uint8_t g_signer_pub[32];
 bool g_signer_set = false;
@@ -69,8 +83,9 @@ SentryPackResult sentry_pack_load(const uint8_t *pack, std::size_t len) {
     char name[33];
     std::memcpy(name, pack + 8, name_len);
     name[name_len] = 0;
+    if (!packs_ready()) return SPACK_REJECT_FULL;  // allocation failure: no slot exists
     LoadedPack *slot = nullptr;
-    for (auto &p : g_packs) {
+    for (std::size_t pi = 0; pi < kMaxPacks; ++pi) { LoadedPack &p = g_packs[pi];
         if (p.used && std::strcmp(p.name, name) == 0) return SPACK_REJECT_DUPLICATE;
         if (!p.used && slot == nullptr) slot = &p;
     }
@@ -123,7 +138,8 @@ SentryPackResult sentry_pack_load(const uint8_t *pack, std::size_t len) {
 }
 
 bool sentry_pack_unload(const char *name) {
-    for (auto &p : g_packs) {
+    if (g_packs == nullptr) return false;
+    for (std::size_t pi = 0; pi < kMaxPacks; ++pi) { LoadedPack &p = g_packs[pi];
         if (p.used && std::strcmp(p.name, name) == 0) {
             p = LoadedPack{};
             return true;
@@ -133,12 +149,14 @@ bool sentry_pack_unload(const char *name) {
 }
 
 void sentry_packs_unload_all() {
-    for (auto &p : g_packs) p = LoadedPack{};
+    if (g_packs == nullptr) return;
+    for (std::size_t pi = 0; pi < kMaxPacks; ++pi) g_packs[pi] = LoadedPack{};
 }
 
 std::size_t sentry_pack_count() {
     std::size_t n = 0;
-    for (const auto &p : g_packs) {
+    if (g_packs == nullptr) return 0;
+    for (std::size_t pi = 0; pi < kMaxPacks; ++pi) { const LoadedPack &p = g_packs[pi];
         if (p.used) ++n;
     }
     return n;
@@ -146,7 +164,8 @@ std::size_t sentry_pack_count() {
 
 bool sentry_pack_at(std::size_t i, char *name, std::size_t name_n,
                     uint32_t &version, std::size_t &entries) {
-    for (const auto &p : g_packs) {
+    if (g_packs == nullptr) return false;
+    for (std::size_t pi = 0; pi < kMaxPacks; ++pi) { const LoadedPack &p = g_packs[pi];
         if (!p.used) continue;
         if (i-- == 0) {
             std::snprintf(name, name_n, "%s", p.name);
@@ -161,8 +180,8 @@ bool sentry_pack_at(std::size_t i, char *name, std::size_t name_n,
 uint32_t sentry_pack_dropped_entries() { return g_dropped_entries; }
 
 uint8_t sentry_packs_match(const char *id, char *label_out, std::size_t label_n) {
-    if (id == nullptr) return SPACK_NONE;
-    for (const auto &p : g_packs) {
+    if (id == nullptr || g_packs == nullptr) return SPACK_NONE;
+    for (std::size_t pi = 0; pi < kMaxPacks; ++pi) { const LoadedPack &p = g_packs[pi];
         if (!p.used) continue;
         for (std::size_t i = 0; i < p.entry_count; ++i) {
             if (std::strcmp(p.entries[i].key, id) == 0) {

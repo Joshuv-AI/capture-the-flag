@@ -570,7 +570,7 @@ int main() {
         CHECK(std::strstr(wsum, "paired") != nullptr,
               "wardrive: paired rig reported when slave links (M113)");
         // Recon missions M169/M170.
-        recon_reset();
+        recon_mission_reset();
         CHECK(recon_state() == RECON_IDLE, "recon: idle before start (M169)");
         recon_start_wifi();
         for (uint32_t i = 0; i < kReconGoal; ++i) recon_observe(true);
