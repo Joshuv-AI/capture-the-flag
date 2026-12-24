@@ -297,7 +297,9 @@ listed.
 
 **This addendum supersedes the Status label column of every row above
 where they differ.** The full per-row accounting (381 assignment rows,
-§2 states, gate evidence) is `docs/WAVE-FINAL-COVERAGE.md`. Headline:
+§2 states, gate evidence) is `docs/WAVE-FINAL-COVERAGE.md`. Headline
+**(wave-final state, Dec 23, 2026 — superseded as the current figure
+by the correction addendum at the end of this document)**:
 **83/370 testable rows sim-exercised**; CYD build SUCCESS (RAM 34.3% /
 Flash 69.8%); sim gate PASS (256 Phase-A checks ×3 seeds, 0 failures);
 regression 20/20 rounds, 0 fails. **Nothing is hardware-verified —
@@ -452,3 +454,36 @@ half), CAN transceiver listen (M61/M93), USB-OTG enumeration
 (M69), mDNS/SSDP printer scan on a real LAN (M98), Flipper over a
 real expansion board (M184), WebUI over real Wi-Fi (M253 socket
 task is device glue), GPS/map rendering (M570 family).
+
+---
+
+## Correction addendum (Dec 24, 2026, Lane 9 — tests + bookkeeping)
+
+**The 83/370 (22.4%) figure in the wave-final reconciliation above is
+STALE as a statement of current completion.** It was the wave-final
+state at the start of the Dec 23, 2026 completion wave. The current
+accounting of record is `docs/COMPLETION-2026-12-23.md` (completion
+wave + Red Completion Wave addendum, coordinator-run gates at HEAD
+`6e79854`):
+
+- **275/370 sim-exercised (74.3%)** of the old 370-row testable scheme
+  (Blue 84/87 · Red 86/157 · Tools/Platform 77/98 · Shell/Settings
+  28/28), with 7 built-unverified, 84 not-built, 4 blocked. The
+  not-built remainder is named there (71 Red Wi-Fi/LAN rows were still
+  not built at that accounting; the Dec 24 build-out lanes are
+  closing them — see the build log).
+
+**Denominator restated honestly (Dec 24, 2026):** the parity matrix
+is now **671 rows** (M1–M671). The Dec 24, 2026 adoptions added **46
+adopted rows** — Part L M625–M628 + M630–M634 (9; **M629 is CUT**,
+counted in the 671 as a cut row, not an adopted one) and Part M
+M635–M671 (37). Those 46 rows sit **outside** the 275/370 figure:
+they were adopted after that accounting and none of them is counted
+in its numerator or denominator. **No blended percentage is stated**:
+275/370 (74.3%) describes only the old scheme, and completion of the
+46 new rows is tracked separately in
+`~/workspace/esp32-firmware-project/BUILD-LOG-2026-12-24.md` and in
+`docs/FUNCTIONAL-TEST-CASES.md` (FT-76…FT-141, all SPEC until built
+and exercised). Anyone quoting a single project-wide percentage
+without naming which denominator they mean is overstating or
+understating completion.

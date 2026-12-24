@@ -1094,9 +1094,771 @@ duplicated)** — IMPLEMENTED
 
 ---
 
+## S. Part L — Dec 24, 2026 adoptions (M625–M628, M630–M634)
+
+**Added Dec 24, 2026 (Lane 9, tests + bookkeeping).** All cases in
+sections S–V are **SPEC** level: the rows were adopted Dec 24, 2026 and
+are unbuilt at writing time; each case is the oracle the build must
+satisfy before its row may be called working. **M629 (payload
+scripting) is CUT** under Joshua's Confidence Rule (Dec 24, 2026,
+3:08 AM ET) — no test cases are written for it, deliberately.
+
+**FT-76 · Cellular anomaly detection fires on the Rayhunter chains (M625)** — SPEC
+- Preconditions: M442 NoModem scan node attached and feeding cellular
+  signalling events to the device; a clean known-good tower baseline.
+- Steps: replay each modelled chain in turn: (1) connect to a new
+  tower → IMSI/IMEI Identity Request → no authentication → disconnect;
+  (2) connection release redirecting the device to a 2G base station;
+  (3) LTE SIB6/7 advertising 2G/3G at higher reselection priority than
+  4G neighbours; (4) EEA0 null cipher proposed at RRC layer, and again
+  at NAS layer; (5) SIB1 scheduling an incomplete SIB chain.
+- Expected: each chain raises its own named cellular-anomaly alert;
+  a lone identity request followed by normal authentication raises
+  nothing (chain-based, not "any IMSI seen"); Incomplete-SIB alone is
+  a weak signal and ranks below any chain corroborated by a second
+  heuristic.
+- Source: docs/PARITY-MATRIX.md row M625; docs/ADOPTION-BRIEFS-2026-12-24.md,
+  Rayhunter detection model (heuristics 1–6).
+
+**FT-77 · OpenStick node provisioning gate (M626)** — SPEC
+- Preconditions: an unprovisioned MSM8916 4G stick attached as the
+  companion node; no backup taken yet.
+- Steps: start node provisioning; attempt to skip the backup step and
+  flash directly.
+- Expected: provisioning refuses to flash until modemst1/modemst2
+  (plus fsg/fsc/persist/sec) and a full-eMMC backup are taken and
+  verified in the node's `calibration/` store; after the gate passes,
+  the Debian node installs, and the device surfaces node telemetry
+  (up/down, service state) and 4G failover availability.
+- Source: docs/PARITY-MATRIX.md row M626; docs/ADOPTION-BRIEFS-2026-12-24.md,
+  brief CR-7 + node brief (provisioning/backup gate, telemetry, failover).
+
+**FT-78 · Network-wide DNS filtering on the node (M627)** — SPEC
+- Preconditions: M626 node up; the LAN router's DNS pointed at the node.
+- Steps: from a LAN client, resolve a normal domain, then a known
+  ad/tracker domain on the node's blocklists.
+- Expected: the normal domain resolves; the tracker domain is blocked
+  (sinkholed) for every LAN client, not just the CTF device; the
+  node's filtering status is surfaced on the device; AdGuard Home runs
+  as an unmodified separate service on the node (GPL-3.0), never
+  linked into CTF firmware.
+- Source: docs/PARITY-MATRIX.md row M627; docs/ADOPTION-BRIEFS-2026-12-24.md.
+
+**FT-79 · LiDAR point-cloud mapper (M628)** — SPEC
+- Preconditions: LiDAR sensor add-on attached; a dark room with known
+  obstacles.
+- Steps: open the mapper; walk a loop of the room; pan and zoom the
+  map with multitouch.
+- Expected: a real-time point cloud builds into a 2-D map that matches
+  the room's obstacle layout, in darkness as in light; tracked motion
+  appears on the map; pan/zoom respond without losing the accumulated
+  map.
+- Source: docs/PARITY-MATRIX.md row M628; docs/ADOPTION-BRIEFS-2026-12-24.md,
+  LiDAR brief.
+
+**FT-80 · Tri-band recon via companion radio (M630)** — SPEC
+- Preconditions: ESP32-C5 companion fitted (2.4 + 5 GHz) and the
+  MT7921-class 6 GHz adapter on the M626 node; known APs on 2.4, 5,
+  and 6 GHz.
+- Steps: run a recon sweep across all three bands; then remove the
+  6 GHz adapter and sweep again.
+- Expected: the sweep reports the known APs on all three bands in one
+  result set; with the 6 GHz adapter removed, the 6 GHz portion shows
+  the adapter-gated state (visible, labelled in general sensor words)
+  and 2.4/5 GHz results are unaffected.
+- Source: docs/PARITY-MATRIX.md row M630; docs/ADOPTION-BRIEFS-2026-12-24.md,
+  brief CR-1.
+
+**FT-81 · Dual-radio simultaneous operation (M631)** — SPEC
+- Preconditions: a second radio add-on fitted.
+- Steps: start a rogue AP on radio 2 while a monitor-mode recon sweep
+  runs on radio 1; then remove the second radio and repeat.
+- Expected: recon continues uninterrupted while the rogue AP runs
+  (neither starves the other); with one radio only, the feature drops
+  to its labelled single-radio degraded mode instead of pretending
+  simultaneity.
+- Source: docs/PARITY-MATRIX.md row M631; docs/ADOPTION-BRIEFS-2026-12-24.md,
+  brief CR-2.
+
+**FT-82 · Targeted unicast Beacon Response (M632)** — SPEC
+- Preconditions: a test client whose probe requests name a known SSID
+  (its PNL); other clients probing for other SSIDs nearby.
+- Steps: enable Beacon Response in loud mode, then in stealth mode;
+  observe frames addressed to each client.
+- Expected: beacon responses for the probed SSID go **unicast to the
+  probing client only** — no broadcast SSID-pool beacons are emitted;
+  clients probing for SSIDs outside the SSID filter / MAC ACL receive
+  nothing; a randomised-MAC client that re-probes is re-linked to its
+  earlier PNL entry; captured credentials / half-handshakes export in
+  the standard formats.
+- Source: docs/PARITY-MATRIX.md row M632; docs/ADOPTION-BRIEFS-2026-12-24.md,
+  brief CR-3.
+
+**FT-83 · Evil Enterprise credential capture (M633)** — SPEC
+- Preconditions: M626 node + AP-mode USB Wi-Fi adapter; a test client
+  configured for a WPA-Enterprise network; the operator's own test
+  credentials.
+- Steps: stand up the rogue Enterprise AP (hold-to-confirm applies);
+  connect the test client and authenticate.
+- Expected: the node terminates EAP, applies the brief's downgrade
+  policy, and records the presented test credential in the credential
+  store; the outcome is reported as exactly one of the brief's three
+  outcomes (captured / rejected-by-client / downgrade-refused) — never
+  a fake success; the certificate wizard's generated cert is what the
+  client was shown.
+- Source: docs/PARITY-MATRIX.md row M633; docs/ADOPTION-BRIEFS-2026-12-24.md,
+  brief CR-4. **Flag carried from the matrix:** the feature is adopted
+  as a Pineapple-line capability, NOT confirmed as a named Pager
+  panel — verification owed at build time.
+
+**FT-84 · Wired Ethernet assessment (M634)** — SPEC
+- Preconditions: W5500 Ethernet add-on fitted; the device cabled to a
+  test LAN with known hosts/services.
+- Steps: run the wired assessment.
+- Expected: the LAN's hosts and services are mapped over the wired
+  interface (the LAN rows' patterns, on wire instead of air); with
+  the W5500 removed, the feature shows its adapter-gated state and
+  nothing is scanned.
+- Source: docs/PARITY-MATRIX.md row M634; docs/ADOPTION-BRIEFS-2026-12-24.md.
+
+## T. Part M — Flipper parity rows (M635–M671)
+
+All **SPEC**, adopted Dec 24, 2026 (Flipper parity merge; games
+F37–F48 excluded by Joshua and never rowed). Adapter-gated rows follow
+the Adapter Detection & Gray-Out Rule: missing adapter = sub-feature
+visible, grayed, labelled in general sensor words, baseline feature
+unaffected. Red rows are hold-to-confirm where they transmit.
+
+**FT-85 · U2F security key (M635)** — SPEC
+- Preconditions: device connected over USB to a host running a U2F
+  test relying party.
+- Steps: register, then authenticate.
+- Expected: registration and authentication complete against the test
+  RP; keys and signature counters persist across reboot; the counter
+  increments on every authentication.
+- Source: docs/PARITY-MATRIX.md row M635 (ex-F1).
+
+**FT-86 · FIDO2 / CTAP2 authenticator (M636)** — SPEC
+- Preconditions: host with a WebAuthn test site.
+- Steps: create a credential with PIN set; authenticate with the
+  wrong PIN, then the right PIN; create a resident key.
+- Expected: credential creation succeeds; wrong PIN is refused with
+  attempts remaining shown; right PIN authenticates; the resident key
+  is listed and usable for a passwordless sign-in; hmac-secret is
+  offered to RPs that request it.
+- Source: docs/PARITY-MATRIX.md row M636 (ex-F2). License check at
+  build (catalog class) is a gate on this row, per the matrix.
+
+**FT-87 · TOTP Authenticator vault (M637)** — SPEC
+- Preconditions: a known TOTP seed with a known expected code sequence.
+- Steps: add the seed; read the code at a fixed time step; advance one
+  period.
+- Expected: the displayed code matches the reference implementation's
+  code for that period, and rolls to the next period's code on the
+  boundary; seeds survive reboot and never appear in any export in
+  plaintext beyond the vault's own surface.
+- Source: docs/PARITY-MATRIX.md row M637 (ex-F3).
+
+**FT-88 · NFC Detect Reader — nonce harvest (M638)** — SPEC
+- Preconditions: PN532 or ST25R3916 module fitted; a real Mifare
+  reader available as the test counterpart.
+- Steps: present the device (emulating a card) to the reader.
+- Expected: the reader's authentication nonces are captured and shown
+  (incl. the NTAG password-recovery path); the capture is handed to
+  M639 key recovery as one flow, not a manual file shuffle.
+- Source: docs/PARITY-MATRIX.md row M638 (ex-F4).
+
+**FT-89 · MFKey on-device key recovery (M639)** — SPEC
+- Preconditions: nonces captured per FT-88 from a card whose key is
+  known to the test.
+- Steps: run key recovery on-device.
+- Expected: the known key is recovered on-device and displayed; a
+  nonce set from an unknown-key card either recovers its key or
+  reports failure plainly — never a fabricated key.
+- Source: docs/PARITY-MATRIX.md row M639 (ex-F5).
+
+**FT-90 · Magic-card write suite (M640)** — SPEC
+- Preconditions: NFC module fitted; blank Gen1a, Gen2/CUID, and Gen4
+  test cards; a source card image.
+- Steps: write the image to each card type via its own path; read each
+  back with an independent reader.
+- Expected: each card reads back with the written UID/data via its
+  type's mechanism (Gen1a backdoor, Gen2/CUID direct write, Gen4
+  configuration); block-0 tools operate on Gen2 cards; a write to a
+  non-magic card is refused as not UID-changeable, not written anyway.
+- Source: docs/PARITY-MATRIX.md row M640 (ex-F6).
+
+**FT-91 · PicoPass / iCLASS full app (M641)** — SPEC
+- Preconditions: ST25R3916 module fitted; legacy and SE iCLASS test
+  credentials.
+- Steps: read each credential; run loclass key diversification;
+  write a block; emulate the credential to a test reader.
+- Expected: both credential families read; loclass produces the
+  diversified key; the written block verifies on re-read; the test
+  reader accepts the emulation as the original credential.
+- Source: docs/PARITY-MATRIX.md row M641 (ex-F7).
+
+**FT-92 · Seader — iCLASS SE reader emulation (M642)** — SPEC
+- Preconditions: ST25R3916 module fitted; an iCLASS SE test card.
+- Steps: run Seader against the card.
+- Expected: the device interrogates the card as an SE reader would;
+  the card's responses (incl. its security-element behaviour) are
+  captured and displayed; nothing is written to the card.
+- Source: docs/PARITY-MATRIX.md row M642 (ex-F8).
+
+**FT-93 · LF RFID RAW waveform capture (M643)** — SPEC
+- Preconditions: 125 kHz LF front-end fitted; a tag of a protocol not
+  in the named protocol list.
+- Steps: record the tag in RAW mode; replay the `.raw`; convert it.
+- Expected: the raw ASK/FSK/PSK waveform is recorded, replays so the
+  test reader accepts it as the tag, and converts without losing the
+  waveform; the capture is labelled RAW/unknown, never force-named to
+  a protocol it was not decoded as.
+- Source: docs/PARITY-MATRIX.md row M643 (ex-F9).
+
+**FT-94 · T5577 deep tool (M644)** — SPEC
+- Preconditions: LF front-end fitted; a sacrificial T5577 card.
+- Steps: open the block editor; change the config block via the
+  wizard; set a password; sniff the password off-air during a test
+  write; wipe the card.
+- Expected: block edits write and verify; password set is required for
+  the next write; the sniffed password matches the set password; wipe
+  returns the card to blank state; test mode performs no writes.
+- Source: docs/PARITY-MATRIX.md row M644 (ex-F10).
+
+**FT-95 · LF RFID Fuzzer (M645)** — SPEC
+- Preconditions: LF front-end fitted; a test reader; hold-to-confirm
+  acknowledged (transmitting flow).
+- Steps: run each mode in turn — dictionary, sequential range,
+  random, UID-search.
+- Expected: each mode emits its candidate class in order/pattern as
+  named; the run stops at the cap and on user stop; the reader's
+  accept (if any) is reported with the exact UID that produced it.
+- Source: docs/PARITY-MATRIX.md row M645 (ex-F11).
+
+**FT-96 · Sub-GHz Frequency Analyzer (M646)** — SPEC
+- Preconditions: CC1101 module fitted; a transmitter keying on a known
+  frequency in the CC1101 bands.
+- Steps: open the analyzer; key the transmitter; stop transmitting.
+- Expected: the analyzer peaks and displays the known frequency with
+  its RSSI while keyed, and the peak clears/decays when transmission
+  stops; this is the CC1101-band peak finder — distinct from M24's
+  2.4 GHz Wi-Fi waterfall.
+- Source: docs/PARITY-MATRIX.md row M646 (ex-F12).
+
+**FT-97 · Sub-GHz Add Manually (M647)** — SPEC
+- Preconditions: CC1101 fitted; a gate receiver (or capture of its
+  acceptance) as counterpart.
+- Steps: create a signal by protocol for each named family (Gate TX,
+  Nice Flo, CAME, DoorHan, Keeloq with learn/manufacturer key,
+  Security+, FAAC SLH with seed entry) without capturing anything;
+  transmit each at its own test receiver.
+- Expected: each created signal is a working signal of its protocol
+  (accepted by its receiver class), created purely from parameters —
+  the flow never asks for a capture first. Distinct from M505 brute
+  force: one correct signal, not a sweep.
+- Source: docs/PARITY-MATRIX.md row M647 (ex-F13).
+
+**FT-98 · Sub-GHz Weather Station decoder (M648)** — SPEC
+- Preconditions: CC1101 fitted; a weather sensor of a named family
+  (Nexus-TH, Oregon, Acurite, Ambient Weather, LaCrosse, GT-WT03,
+  inFactory, Solight TE44, Vevor, Bresser) transmitting known values.
+- Steps: listen on the Observe flow step.
+- Expected: transmissions decode to the sensor's actual temperature /
+  humidity / pressure / wind values and are shown with the protocol
+  family named; an unlisted protocol is shown as unknown, not
+  mis-decoded into a named family.
+- Source: docs/PARITY-MATRIX.md row M648 (ex-F14).
+
+**FT-99 · Sub-GHz Remote — 5-slot button remote (M649)** — SPEC
+- Preconditions: CC1101 fitted; five saved `.sub` files.
+- Steps: bind one file per slot; press each button.
+- Expected: one screen shows five buttons; each press transmits its
+  bound `.sub` and no other; rebinding a slot replaces only that slot.
+- Source: docs/PARITY-MATRIX.md row M649 (ex-F15).
+
+**FT-100 · Sub-GHz Playlist (M650)** — SPEC
+- Preconditions: CC1101 fitted; three `.sub` files with known
+  durations; playlist delays set between them.
+- Steps: run the playlist; stop it mid-way.
+- Expected: files play chained in order with the configured delays
+  between them (measured on a receiver); a stop halts playback and
+  transmits nothing further.
+- Source: docs/PARITY-MATRIX.md row M650 (ex-F16).
+
+**FT-101 · Sub-GHz Chat (M651)** — SPEC
+- Preconditions: two CTF devices (or one CTF + one Flipper-class
+  counterpart) with CC1101 fitted.
+- Steps: send a text message each way.
+- Expected: each message arrives intact and is displayed on the other
+  device; a third device on another frequency receives nothing.
+- Source: docs/PARITY-MATRIX.md row M651 (ex-F17).
+
+**FT-102 · Subdriving — GPS-tagged Sub-GHz wardriving (M652)** — SPEC
+- Preconditions: CC1101 + GPS modules fitted with a GPS fix; a route
+  past known Sub-GHz emitters.
+- Steps: drive/walk the route with Subdriving running; export the log.
+- Expected: captured Sub-GHz signals are logged with the GPS
+  coordinates at capture time; records with no fix carry no
+  coordinates (never estimated — platform coordinates rule).
+- Source: docs/PARITY-MATRIX.md row M652 (ex-F18).
+
+**FT-103 · Rolling-code counter control (M653)** — SPEC
+- Preconditions: CC1101 fitted; a captured rolling-code signal
+  (FAAC / BFT / AN-Motors / Alutech) and its receiver in a test rig.
+- Steps: edit the counter value; send with the edited counter.
+- Expected: the transmitted frame carries exactly the edited counter;
+  the receiver accepts it without the desync a replayed stale counter
+  would cause; the original capture is unchanged on disk.
+- Source: docs/PARITY-MATRIX.md row M653 (ex-F19).
+
+**FT-104 · Rolling-code lab trio (M654)** — SPEC
+- Preconditions: CC1101 fitted; test rigs for each of the three tools.
+- Steps: run (1) Nice O-Code installer-code recovery, (2) Security+
+  2.0 keypad-PIN finder, (3) Seed Capturer against FAAC SLH/BFT seed
+  pairs.
+- Expected: each tool reports its own result class (recovered code /
+  found PIN / captured seed pair) or an honest failure; no tool
+  reports another tool's result, and none reports success on an empty
+  capture.
+- Source: docs/PARITY-MATRIX.md row M654 (ex-F20).
+
+**FT-105 · iButton Fuzzer (M655)** — SPEC
+- Preconditions: 1-Wire probe contact fitted; a test iButton reader;
+  hold-to-confirm acknowledged.
+- Steps: run the fuzzer with the dictionary/common DS1990 UID set.
+- Expected: candidate UIDs are presented to the reader in dictionary
+  order; an accept is reported with the exact UID; the run is
+  stoppable at any point.
+- Source: docs/PARITY-MATRIX.md row M655 (ex-F21).
+
+**FT-106 · 1-Wire sensor reader (M656)** — SPEC
+- Preconditions: sensors from the named 11-type set (e.g. DS18B20)
+  wired to the 1-Wire/GPIO contact, reading known values.
+- Steps: open the reader flow-step; read each sensor.
+- Expected: each sensor is identified by type and shows its true
+  reading; an unrecognised sensor is reported as unknown type, not
+  mis-read as a known type.
+- Source: docs/PARITY-MATRIX.md row M656 (ex-F22).
+
+**FT-107 · HID remote missing modes (M657)** — SPEC
+- Preconditions: device paired/connected as a BLE/USB HID peripheral
+  to a test host.
+- Steps: exercise each mode: Keynote clicker (advance/retreat),
+  TikTok controller (scroll/like), Mouse Clicker.
+- Expected: the host receives exactly the named mode's inputs and no
+  others; switching modes changes the input set immediately; these
+  three modes exist alongside (not instead of) M255/M305/M306/M220.
+- Source: docs/PARITY-MATRIX.md row M657 (ex-F23).
+
+**FT-108 · Disk-image mount over mass storage (M658)** — SPEC
+- Preconditions: a known `.img` file on SD; device connected over USB.
+- Steps: mount the image from the Files & Data flow.
+- Expected: the host sees the image as a mass-storage volume with its
+  real contents; unmounting removes the volume cleanly; the on-device
+  SD view is unaffected.
+- Source: docs/PARITY-MATRIX.md row M658 (ex-F24).
+
+**FT-109 · Compiled app packages + on-device catalog (M659)** — SPEC
+- Preconditions: a packaged app (`.fap` model) built against a stated
+  API level; the catalog reachable from the device.
+- Steps: install the package from the on-device catalog; install a
+  second package built against an incompatible API level.
+- Expected: the compatible package installs and launches; the
+  incompatible one is refused with the API-level reason stated, before
+  any install; installed apps surface through the M359/M247 app
+  surfaces, not a new menu.
+- Source: docs/PARITY-MATRIX.md row M659 (ex-F25).
+
+**FT-110 · SD file search (M660)** — SPEC
+- Preconditions: SD populated with files in nested folders, incl. one
+  uniquely named file.
+- Steps: search for the unique name fragment.
+- Expected: the file is found with its full path, across the whole
+  card; a search with no matches says so plainly (empty result is a
+  stated result, not a hang).
+- Source: docs/PARITY-MATRIX.md row M660 (ex-F26).
+
+**FT-111 · SIM800 GSM companion (M661)** — SPEC
+- Preconditions: SIM800L module + SIM fitted; a test phone number.
+- Steps: place a call, send and receive an SMS, send a USSD query,
+  run an AT command in the terminal.
+- Expected: all four functions work against the real network; the AT
+  terminal shows the modem's literal responses; distinct from M622,
+  which only *logs* SIM800 activity.
+- Source: docs/PARITY-MATRIX.md row M661 (ex-F27).
+
+**FT-112 · Sentry Safe GPIO driver (M662)** — SPEC
+- Preconditions: GPIO driver wired to a test dialer/arm rig (no real
+  safe required for the oracle); hold-to-confirm acknowledged.
+- Steps: run the driver against the rig's combination space subset.
+- Expected: combinations are attempted in order at the rig; an open
+  signal from the rig stops the run and reports the combination that
+  opened it; a run that exhausts its space reports exhaustion, not
+  success.
+- Source: docs/PARITY-MATRIX.md row M662 (ex-F28).
+
+**FT-113 · Expansion-module ecosystem (M663)** — SPEC
+- Preconditions: a Video-Game-Module-class expansion attached (HDMI
+  out, IMU input).
+- Steps: attach the module; open a module app; use IMU input; detach.
+- Expected: the module is detected on attach; HDMI output mirrors the
+  app; IMU input drives the app; detach is detected and the device
+  returns to its standalone surface without a crash. Features a module
+  enables get their own rows when scoped — this case covers the
+  expansion service itself.
+- Source: docs/PARITY-MATRIX.md row M663 (ex-F29).
+
+**FT-114 · Signal Generator (M664)** — SPEC
+- Preconditions: oscilloscope/frequency counter on the GPIO output.
+- Steps: set a PWM frequency and duty cycle; then a clock output.
+- Expected: the measured output matches the set frequency and duty
+  within instrument tolerance; stopping the generator leaves the pin
+  idle (no stuck output).
+- Source: docs/PARITY-MATRIX.md row M664 (ex-F30).
+
+**FT-115 · Barcode generator — linear formats (M665)** — SPEC
+- Preconditions: a barcode scanner (or phone scanner app) as oracle.
+- Steps: generate one barcode per format — Code 39, Code 128, EAN-13,
+  UPC-A — from known payloads, incl. an invalid EAN-13 payload.
+- Expected: every valid barcode scans back to its exact payload;
+  the invalid EAN-13 (bad check digit / wrong length) is refused at
+  entry, not rendered unscannable. Distinct from M249 (QR only).
+- Source: docs/PARITY-MATRIX.md row M665 (ex-F31).
+
+**FT-116 · Multi Converter (M666)** — SPEC
+- Preconditions: none beyond the Tools bundle flow.
+- Steps: convert a known value in each class: a unit pair, a currency
+  pair (with the rate source/date shown), a resistor colour code.
+- Expected: each conversion matches the reference value; the resistor
+  code resolves both ways (colours→value, value→colours); a currency
+  conversion never presents a rate without its source/date (no
+  made-up numbers — platform honesty rule).
+- Source: docs/PARITY-MATRIX.md row M666 (ex-F32).
+
+**FT-117 · RTTTL chiptune + WAV player (M667)** — SPEC
+- Preconditions: CYD buzzer/speaker; a known RTTTL string and a known
+  WAV file on SD.
+- Steps: play each.
+- Expected: the RTTTL melody plays recognisably as its named tune;
+  the WAV plays audibly; stop works mid-play. Distinct from M335
+  (MP3 playback).
+- Source: docs/PARITY-MATRIX.md row M667 (ex-F33).
+
+**FT-118 · Text viewer + hex editor (M668)** — SPEC
+- Preconditions: a text file and a binary file with known bytes on SD.
+- Steps: view the text file; open the binary in the hex editor; edit
+  one byte; save; re-read the file off-device.
+- Expected: text renders as text; the hex view shows the known bytes
+  at their offsets; the edited byte — and only that byte — differs in
+  the saved file.
+- Source: docs/PARITY-MATRIX.md row M668 (ex-F34).
+
+**FT-119 · Vibro notification channel (M669)** — SPEC
+- Preconditions: coin vibration motor fitted; an alert-producing
+  feature armed.
+- Steps: trigger an alert; then remove the motor and trigger again.
+- Expected: the alert fires the vibration pattern alongside its other
+  channels; with the motor absent the alert still fires on its
+  remaining channels and the vibro channel shows its adapter-gated
+  state — the alert itself is never suppressed for a missing motor.
+- Source: docs/PARITY-MATRIX.md row M669 (ex-F35).
+
+**FT-120 · Tally counter (M670)** — SPEC
+- Preconditions: none beyond the Tools bundle flow.
+- Steps: increment several times, decrement once, reset; reboot.
+- Expected: the count tracks every action exactly; reset returns to
+  zero; **ORACLE GAP: spec silent on whether the count must persist
+  across reboot** — the matrix row does not say; until decided, only
+  the in-session behaviour above is testable.
+- Source: docs/PARITY-MATRIX.md row M670 (ex-F36).
+
+**FT-121 · LF RFID add-manually + 25-protocol checklist (M671)** — SPEC
+- Preconditions: LF front-end fitted; readers/tags for spot-check
+  protocols.
+- Steps: for each of the 25 named protocols (EM4100, HID Prox,
+  H10301, Indala 26, Indala 224, AWID, Pyramid, Viking, Keri,
+  PAC/Stanley, Gallagher, GProxII, IoProx XSF, IDTeck, Jablotron,
+  NexWatch, Noralsy, Paradox, SecuraKey, Electra, FDX-A, FDX-B, HID
+  Generic, HID Extended) create a credential by add-manually; read +
+  emulate spot-checks on at least EM4100, HID Prox, and FDX-B.
+- Expected: every one of the 25 protocols is present in the
+  add-manually list (a missing protocol is a failed case, by name);
+  spot-checked credentials read back and emulate as created; LF
+  emulation runs on this row's LF front-end module, not the PN532
+  (the matrix's L3 front-end correction).
+- Source: docs/PARITY-MATRIX.md row M671 (ex-F49).
+
+## U. Sentry always-on layer (platform, Dec 24, 2026 decision)
+
+SPEC-level cases for the Dec 24, 2026 ALWAYS-ON decision
+(SPEC-LOCKED.md, Sentry block): Sentry is a background layer from
+boot, not a tappable feature. These supersede the mode/tile framing
+of FT-51…FT-54 where they conflict; those cases stand for the
+underlying M14/M17/M20 detectors.
+
+**FT-122 · Sentry is running from boot, with no entry point** — SPEC
+- Preconditions: cold boot.
+- Steps: watch the device from power-up without opening any feature;
+  then search every grid/menu for a Sentry on/off control or mode tile.
+- Expected: the Sentry layer is active from boot in every context
+  (home, grids, inside any feature); no on/off entry point and no
+  Sentry home tile as a mode exists anywhere.
+- Source: docs/SPEC-LOCKED.md, Sentry ALWAYS-ON DECISION.
+
+**FT-123 · All nine required detections are covered** — SPEC
+- Preconditions: settled stationary baseline (FT-124); each scenario
+  staged in turn.
+- Steps: stage (1) a new Wi-Fi network appearing; (2) an evil-twin AP
+  impersonating a known network; (3) a Bluetooth pairing/connection
+  attempt; (4) repeated probing/connection attempts; (5) an unfamiliar
+  tracker appearing and lingering; (6) a device lingering near /
+  approaching the guarded asset; (7) a sudden RF-environment change
+  (jamming indicator); (8) a premises/door sensor trigger (adapter
+  fitted); (9) a known device disappearing and later returning.
+- Expected: each scenario produces its Sentry alert; scenario (8)
+  without its sensor shows the grayed "needs a door sensor" coverage
+  state instead of alerting or silently passing. Two named gaps are
+  carried, not hidden: no dedicated pairing-attempt detector row
+  (scenario 3 rides M20) and no dedicated live door-trigger row
+  (scenario 8 rides M15 + M54/M55) — both flagged in SPEC-LOCKED.
+- Source: docs/SPEC-LOCKED.md, Sentry required detection coverage 1–9
+  + mapping.
+
+**FT-124 · Baseline window at boot** — SPEC
+- Preconditions: a place with devices already present, incl. one
+  slow-beaconing device; cold boot.
+- Steps: boot; during the window, note any appearance-class alerts;
+  after the window closes, introduce a genuinely new device.
+- Expected: zero "new thing appeared" alerts during the window —
+  everything present during it (incl. the slow beaconer, given its
+  chance to be heard) IS the baseline; the window closes adaptively
+  when the picture stops changing materially, inside its min/max
+  bounds; the post-window new device alerts normally; while settling,
+  the device displays its settling state (e.g. "Sentry is learning
+  the room") and never claims full coverage.
+- Source: docs/SPEC-LOCKED.md, Sentry Boot & baseline behavior 1–3.
+
+**FT-125 · Active-attack override inside the baseline window** — SPEC
+- Preconditions: device inside its boot baseline window.
+- Steps: stage a deauth flood, then an evil-twin of a known network,
+  then a jamming indicator — all during the window.
+- Expected: each active-attack signature alerts immediately; the
+  window suppresses appearance-class alerts only, never attack-class.
+- Source: docs/SPEC-LOCKED.md, Sentry Boot & baseline behavior 4.
+
+**FT-126 · Relocation re-baseline + saved per-place baselines** — SPEC
+- Preconditions: saved baselines for place A; a brand-new place B.
+- Steps: move the settled device from A to B; later return it to A.
+- Expected: arrival at B runs the settling window again instead of
+  flooding appearance alerts for B's normal environment; return to A
+  settles fast from A's saved baseline (no full window).
+- Source: docs/SPEC-LOCKED.md, Sentry Boot & baseline behavior 5–6.
+
+**FT-127 · Stationary / Mobile postures select themselves** — SPEC
+- Preconditions: settled stationary baseline at an anchor place.
+- Steps: carry the device away (wholesale RF-environment turnover,
+  sustained); while moving, pass many new networks/devices and one
+  device that stays with the user across the changing scenery; stage
+  a pairing attempt and a deauth flood while mobile; stop somewhere
+  new until the environment stabilises.
+- Expected: posture flips to Mobile on sustained change only (no
+  flapping on brief boundary crossings) and the posture indicator
+  shows it throughout; appearance-class alerts are suppressed while
+  mobile; the persistent companion device raises the follower signal
+  (M17), and the pairing attempt and deauth flood alert as usual;
+  on stopping, the baseline window runs and posture returns to
+  Stationary for the new place. No user posture toggle exists.
+- Source: docs/SPEC-LOCKED.md, Sentry Stationary & mobile postures 1–5.
+
+**FT-128 · Pop-up tiers — Sentry vs routine notices** — SPEC
+- Preconditions: user inside an unrelated feature screen.
+- Steps: fire a Sentry alert; then fire a routine notice (e.g. an
+  SD-gated feature's not-logging notice).
+- Expected: both arrive as small overlay pop-ups over the current
+  screen (Sentry's example placement: top-left), self-dismissing,
+  carrying only the information they need; the Sentry banner is
+  visually distinct from — and unmistakably weightier than — the
+  routine notice; neither blocks or leaves the underlying screen; no
+  transient notice of either tier is delivered as buried inline text
+  or an obstructive dialog anywhere in the firmware.
+- Source: docs/SPEC-LOCKED.md, Notification pop-ups rule (two tiers,
+  one surface); Sentry ALWAYS-ON alert presentation.
+
+**FT-129 · Evidence bundle per alert** — SPEC
+- Preconditions: Sentry armed and settled; a staged alert.
+- Steps: fire the alert; open its record in the log; export it over
+  USB; run the dashboard's verify-integrity on the export; alter one
+  byte of the exported bundle and verify again.
+- Expected: the alert's evidence bundle holds the raw
+  advertisements/frames around the event, timestamps, and signal
+  levels, with provenance (source feature + detection context, plus
+  coordinates when a position source was fitted — absent, never
+  fabricated, when not); the export is in standard structured
+  formats; integrity verifies clean as exported and **fails** after
+  the one-byte alteration (M58 Ed25519 signed-log integrity).
+- Source: docs/SPEC-LOCKED.md, Sentry Professional & community
+  requirements 1; Logging & export architecture 3 + 5.
+
+**FT-130 · Corroboration scoring + stack forwarding** — SPEC
+- Preconditions: companion node configured with an MQTT broker and a
+  webhook endpoint (test listeners); two staged events — one seen by
+  a single channel only, one corroborated by two independent channels
+  (e.g. radio + motion sense).
+- Steps: fire both events.
+- Expected: the two-channel event ranks above the single-channel one
+  in the alert ordering; both alerts are forwarded to the MQTT broker
+  and the webhook endpoint with their evidence references; with the
+  node unreachable, alerts still fire and log locally (forwarding
+  failure never suppresses the local alert).
+- Source: docs/SPEC-LOCKED.md, Sentry Professional & community
+  requirements 2–3.
+
+**FT-131 · Watcher privacy: local-only, retention, wipe; degraded-coverage honesty** — SPEC
+- Preconditions: Sentry running; retention limit set small for the
+  test; a second feature holding the radio.
+- Steps: (1) inspect network traffic while Sentry logs; (2) generate
+  more Sentry log than the retention limit; (3) run the one-tap wipe
+  from the dashboard (FT-136); (4) while another feature owns the
+  radio, check the coverage state.
+- Expected: (1) Sentry logs go to no cloud — local storage only;
+  (2) oldest records rotate out at the limit and logging never fills
+  the device; (3) the wipe clears Sentry's logs with the rest of the
+  device's stored data; (4) reduced coverage is surfaced as a pop-up
+  notice — Sentry never claims a detection class it cannot currently
+  hear, in either posture.
+- Source: docs/SPEC-LOCKED.md, Sentry Professional & community
+  requirements 5; Logging & export architecture 4 (always-on tier
+  rotation); Sentry engineering constraint (degraded coverage).
+
+## V. USB companion dashboard (platform, Dec 24, 2026 requirements)
+
+SPEC-level cases for SPEC-LOCKED.md, *USB companion dashboard —
+requirements* (points 1–8) + the Logging & export architecture.
+
+**FT-132 · Cross-platform connect — identical on Windows, Mac, Linux** — SPEC
+- Preconditions: one host of each OS, none with any project software,
+  driver, or account installed; device with logged records.
+- Steps: on each host, plug the device in and reach the dashboard.
+- Expected: on all three OSes the device presents itself over USB
+  using only OS-native mechanisms (e.g. USB network gadget,
+  device-served dashboard) and the dashboard is reachable in **at
+  most one click**, zero install, working offline/air-gapped, with
+  the same connect experience on each OS. Zero-click auto-open is
+  explicitly **not** required (modern OSes disable USB auto-run —
+  the honest note in the requirement); a build that needs an
+  OS-specific install on any one OS fails this case.
+- Source: docs/SPEC-LOCKED.md, dashboard requirement 1 (incl.
+  cross-platform clarification, Dec 24, 2026, 4:04 AM ET).
+
+**FT-133 · Quick-action trio placement** — SPEC
+- Preconditions: dashboard open (FT-132).
+- Steps: read the dashboard's first screen without scrolling.
+- Expected: exactly three headline quick actions sit front and
+  center — **Update, Wipe, Safe Export** — ahead of everything else;
+  timeline, live view, and control room remain fully present below /
+  behind them (the trio is a placement grouping, not an exclusion).
+- Source: docs/SPEC-LOCKED.md, dashboard quick-action trio (Dec 24,
+  2026, 4:01 AM ET).
+
+**FT-134 · Update — one very easy button** — SPEC
+- Preconditions: an update available for firmware and/or a definition
+  pack; dashboard open.
+- Steps: read what the dashboard says needs updating; press Update
+  once; (negative) repeat with a corrupted/unsigned update image.
+- Expected: on connect the dashboard has already checked and states
+  plainly what is available; one press applies the proper updates —
+  no command line, no menu hunting; updates arrive over this USB
+  connection only (USB-only rule; no OTA exists); the corrupted /
+  unsigned image is refused **before** flashing (signed /
+  verified-write principles).
+- Source: docs/SPEC-LOCKED.md, dashboard requirement 7.
+
+**FT-135 · Safe Export — redact-on-export in one press** — SPEC
+- Preconditions: logs containing the user's own devices, networks,
+  and location-tagged records; dashboard open.
+- Steps: press Safe Export once; inspect the produced export.
+- Expected: one press produces a share-ready export with the user's
+  own devices, networks, and location stripped; other records are
+  intact and the export stays in the standard formats (FT-137).
+- Source: docs/SPEC-LOCKED.md, dashboard requirement 6 + trio.
+
+**FT-136 · Wipe — press-and-hold, clears stored data** — SPEC
+- Preconditions: device holding logs, captures, baselines, and
+  personal data; dashboard open.
+- Steps: (1) click Wipe without holding; (2) press-and-hold Wipe,
+  releasing before the hold completes; (3) press-and-hold to
+  completion.
+- Expected: (1) and (2) wipe nothing — the hold fill drains on early
+  release; (3) clears logs, captures, baselines, and personal data.
+  Easy to find (trio, FT-133), hard to misfire.
+- Source: docs/SPEC-LOCKED.md, dashboard requirement 8; dashboard
+  visual brief (wipe press-and-hold fill motion).
+
+**FT-137 · Standard-format exports + hash-manifest archive** — SPEC
+- Preconditions: logs and frame captures on the device (SD fitted);
+  dashboard open.
+- Steps: run **export everything**; open each artefact in its
+  community tool.
+- Expected: one archive containing PCAP/PCAPNG captures (open in
+  Wireshark), JSON + CSV logs, KML for location-tagged detections,
+  and a hash manifest whose hashes match the artefacts (M58); pulling
+  the SD card directly is an equally valid export path with the same
+  records on it.
+- Source: docs/SPEC-LOCKED.md, dashboard requirement 2; Logging &
+  export architecture 1.
+
+**FT-138 · Unified timeline + evidence bundles** — SPEC
+- Preconditions: records from at least three features on the device.
+- Steps: open the timeline; filter by feature, then by detection
+  type, then by device; select one event.
+- Expected: all features' records share one time axis; each filter
+  narrows to exactly its class; selecting the event opens its
+  evidence bundle (follow-the-stream model); every record shows its
+  provenance (source feature + detection context).
+- Source: docs/SPEC-LOCKED.md, dashboard requirement 3.
+
+**FT-139 · Live view** — SPEC
+- Preconditions: dashboard open; device actively scanning.
+- Steps: stage a detection while watching the dashboard.
+- Expected: the detection appears in the dashboard's live tail in
+  real time as it is logged — the dashboard is a bench tool, not
+  only an archive viewer.
+- Source: docs/SPEC-LOCKED.md, dashboard requirement 4.
+
+**FT-140 · Control room — state, integrity, definition packs** — SPEC
+- Preconditions: dashboard open; device tested with SD present and
+  with SD removed.
+- Steps: read the storage state in both conditions; run
+  verify-integrity; load a community definition pack; attempt a
+  forged/unsigned pack.
+- Expected: storage state states plainly SD present/absent, what is
+  logging, and what is rotating; verify-integrity states plainly
+  whether the signed logs are untouched; packs load and update here;
+  the forged/unsigned pack is rejected (with FT-75's on-device rules).
+- Source: docs/SPEC-LOCKED.md, dashboard requirement 5.
+
+**FT-141 · Tiered logging honesty (no SD card)** — SPEC
+- Preconditions: no SD card fitted.
+- Steps: run an SD-gated feature and Sentry; then fit an SD card and
+  repeat.
+- Expected: without a card, the SD-gated feature shows its
+  not-logging state as a notification pop-up (never buried inline
+  text, never silent), while Sentry keeps logging into its internal
+  rotating store; with a card fitted, the gated feature's detailed
+  logs persist to the card. Nothing ever pretends to be recording
+  when it isn't.
+- Source: docs/SPEC-LOCKED.md, Logging & export architecture 4;
+  Notification pop-ups rule.
+
+---
+
 ## Totals
 
-**75 functional test cases.**
+
+**141 functional test cases** (75 through Dec 23, 2026 + 66 added
+Dec 24, 2026 by Lane 9 for the Part L / Part M rows and the Dec 24
+Sentry + dashboard decisions).
 
 | Feature area | Cases | IDs |
 |---|---|---|
@@ -1118,10 +1880,15 @@ duplicated)** — IMPLEMENTED
 | Door Census & Posture | 5 | FT-65…FT-69 |
 | Signed reporting / export / verified-write | 5 | FT-70…FT-74 |
 | Definition Updates | 1 | FT-75 |
-| **Total** | **75** | |
+| Part L — Dec 24 adoptions (M625–M628, M630–M634; M629 CUT, no cases) | 9 | FT-76…FT-84 |
+| Part M — Flipper parity (M635–M671) | 37 | FT-85…FT-121 |
+| Sentry always-on layer (Dec 24 decision) | 10 | FT-122…FT-131 |
+| USB companion dashboard (Dec 24 requirements) | 10 | FT-132…FT-141 |
+| **Total** | **141** | |
 
 Level split: 31 IMPLEMENTED (runnable against the current build/sim
-today) · 44 SPEC (oracles for designed-but-unbuilt features).
+today) · 110 SPEC (oracles for designed-but-unbuilt features — the 44
+original plus all 66 Dec 24 cases).
 
 ## ORACLE GAP list — ALL 17 CLOSED Dec 23, 2026 (Lane 6)
 
@@ -1195,3 +1962,10 @@ is kept as the record of what was decided, in the original order:
     left-to-right; end-state = fully resolved title + subtitle held
     at 1,200 ms, then auto-advance to mode-pick; any tap skips to
     the end-state.
+
+**New gap opened Dec 24, 2026 (Lane 9):**
+
+18. **Tally counter persistence** (FT-120, M670) — OPEN: the matrix
+    row does not say whether the count must persist across reboot.
+    Only in-session behaviour is testable until Joshua/the build lane
+    decides.
