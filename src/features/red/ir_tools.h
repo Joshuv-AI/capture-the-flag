@@ -41,6 +41,17 @@ Timings ir_encode_samsung32(uint8_t address, uint8_t command);
 Timings ir_encode_sirc(uint32_t address, uint8_t command, int bits = 12);
 // Philips RC5: Manchester, 14 bits (2 start, toggle, 5 addr, 6 cmd).
 Timings ir_encode_rc5(uint8_t address, uint8_t command, bool toggle = false);
+// NECext: 16-bit address (LSB first, no complement), command + complement.
+// (The 8-bit ir_encode_nec ext flag cannot carry a 16-bit address; this
+// is the encoder the `.ir` NECext form dispatches to.)
+Timings ir_encode_nec_ext(uint16_t address, uint8_t command);
+// Philips RC5X: like RC5, but command bit 6 rides inverted in the S2
+// start-bit position (7-bit command total).
+Timings ir_encode_rc5x(uint8_t address, uint8_t command, bool toggle = false);
+// Philips RC6 mode 0: 2666/889 leader, Manchester half-bit 444 us,
+// start + 3 mode bits (000) + double-width toggle + 8 addr + 8 cmd,
+// MSB first. Timings per the Flipper in-pool RC6 protocol spec.
+Timings ir_encode_rc6(uint8_t address, uint8_t command, bool toggle = false);
 
 // ------------------------------------------------------------ decode --
 // M237/M311 learn mode: identify a captured train and, for NEC /

@@ -70,6 +70,19 @@ bool IbuttonFuzzer::next_dictionary(IbuttonKey &out) {
     ++cursor;
     return true;
 }
+bool IbuttonFuzzer::next_random(IbuttonKey &out) {
+    // Numerical Recipes LCG; `seed` was declared for this mode and
+    // previously unused. Deterministic per seed so a bench run can be
+    // replayed exactly.
+    out = IbuttonKey{};
+    for (int i = 0; i < 6; ++i) {
+        seed = seed * 1664525u + 1013904223u;
+        out.serial[i] = (uint8_t)(seed >> 24);
+    }
+    out.finalize();
+    ++cursor;
+    return true;
+}
 bool IbuttonFuzzer::next_sequential(IbuttonKey &out) {
     out = IbuttonKey{};
     uint64_t v = cursor;
@@ -103,6 +116,23 @@ bool ds18x20_decode(const uint8_t scratch[9], TempReading &out) {
     out.valid = true;
     return true;
 }
+bool ds18x20_decode_family(const uint8_t scratch[9], uint8_t family,
+                           TempReading &out) {
+    if (family != 0x10) return ds18x20_decode(scratch, out);
+    if (crc8_maxim(scratch, 8) != scratch[8]) return false;
+    // DS18S20 datasheet: the plain reading is in 0.5 C steps (raw/2);
+    // the extended-resolution form for non-negative readings is
+    // (raw/2 - 0.25) + (COUNT_PER_C - COUNT_REMAIN) / COUNT_PER_C with
+    // scratch[6]=COUNT_REMAIN, scratch[7]=COUNT_PER_C.
+    int16_t raw = (int16_t)(scratch[0] | (scratch[1] << 8));
+    if (raw >= 0 && scratch[7] != 0)
+        out.temp_c = (raw >> 1) - 0.25 +
+                     (double)(scratch[7] - scratch[6]) / (double)scratch[7];
+    else
+        out.temp_c = raw / 2.0;
+    out.valid = true;
+    return true;
+}
 bool dht_decode(const uint8_t frame[5], bool is_dht22, TempReading &out) {
     uint8_t sum = (uint8_t)(frame[0] + frame[1] + frame[2] + frame[3]);
     if (sum != frame[4]) return false;
@@ -130,6 +160,11 @@ HidReportKb hid_keynote_report(const std::string &action) {
     else if (action == "stop") r.keys[0] = 0x29;
     else if (action == "black") r.keys[0] = 0x05;
     return r;
+}
+HidReportMouse hid_tiktok_like(bool press) {
+    HidReportMouse m;
+    m.buttons = press ? 1 : 0; // caller sends press/release twice (double-click)
+    return m;
 }
 HidReportMouse hid_tiktok_scroll(int dir) {
     HidReportMouse m;

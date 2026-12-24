@@ -94,6 +94,66 @@ Timings ir_encode_rc5(uint8_t address, uint8_t command, bool toggle) {
     return t;
 }
 
+Timings ir_encode_nec_ext(uint16_t address, uint8_t command) {
+    Timings t;
+    t.push_back(9000);
+    t.push_back(4500);
+    const uint8_t bytes[4] = {static_cast<uint8_t>(address & 0xFF),
+                              static_cast<uint8_t>(address >> 8), command,
+                              static_cast<uint8_t>(~command)};
+    for (uint8_t b : bytes)
+        for (int i = 0; i < 8; ++i) push_bit_nec(t, (b >> i) & 1);
+    t.push_back(560);  // stop mark
+    return t;
+}
+
+Timings ir_encode_rc5x(uint8_t address, uint8_t command, bool toggle) {
+    // S2 carries command bit 6 inverted; the low 6 bits stay in place.
+    const uint16_t frame = static_cast<uint16_t>(
+        (1 << 13) | (((command & 0x40) ? 0 : 1) << 12) |
+        ((toggle ? 1 : 0) << 11) | ((address & 0x1F) << 6) | (command & 0x3F));
+    Timings halves;
+    for (int i = 13; i >= 0; --i) {
+        const int bit = (frame >> i) & 1;
+        halves.push_back(bit ? 1 : 0);
+        halves.push_back(bit ? 0 : 1);
+    }
+    Timings t;
+    for (std::size_t i = 0; i < halves.size();) {
+        std::size_t run = 1;
+        while (i + run < halves.size() && halves[i + run] == halves[i]) ++run;
+        t.push_back(static_cast<uint32_t>(889 * run));
+        i += run;
+    }
+    return t;
+}
+
+Timings ir_encode_rc6(uint8_t address, uint8_t command, bool toggle) {
+    // Bits MSB first: start(1), mode(000), toggle, address(8), command(8).
+    // Manchester half-bit 444 us, bit 1 = mark-then-space (same convention
+    // as ir_encode_rc5); the toggle bit is double width (4 half-bits).
+    std::vector<int> halves;
+    auto push_bit = [&halves](int bit, int width) {
+        for (int i = 0; i < width; ++i) halves.push_back(bit ? 1 : 0);
+        for (int i = 0; i < width; ++i) halves.push_back(bit ? 0 : 1);
+    };
+    push_bit(1, 1);                    // start
+    for (int i = 0; i < 3; ++i) push_bit(0, 1);  // mode 0
+    push_bit(toggle ? 1 : 0, 2);       // toggle, double width
+    for (int i = 7; i >= 0; --i) push_bit((address >> i) & 1, 1);
+    for (int i = 7; i >= 0; --i) push_bit((command >> i) & 1, 1);
+    Timings t;
+    t.push_back(2666);  // leader mark
+    t.push_back(889);   // leader space
+    for (std::size_t i = 0; i < halves.size();) {
+        std::size_t run = 1;
+        while (i + run < halves.size() && halves[i + run] == halves[i]) ++run;
+        t.push_back(static_cast<uint32_t>(444 * run));
+        i += run;
+    }
+    return t;
+}
+
 IrDecode ir_identify(const Timings &t) {
     IrDecode d;
     if (t.size() < 4) return d;

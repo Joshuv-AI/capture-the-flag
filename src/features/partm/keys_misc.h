@@ -31,6 +31,7 @@ struct IbuttonFuzzer {
     uint32_t seed = 1;
     bool next_dictionary(IbuttonKey &out);
     bool next_sequential(IbuttonKey &out); // serial walk from cursor
+    bool next_random(IbuttonKey &out);     // LCG walk from `seed`
 };
 int ibutton_dictionary_count();
 
@@ -45,6 +46,11 @@ const OneWireSensorType &onewire_sensor_at(int i);
 struct TempReading { double temp_c = 0; double humidity = -1; bool valid = false; };
 // DS18B20/DS18S20/DS1822 scratchpad (9 bytes, CRC-checked).
 bool ds18x20_decode(const uint8_t scratch[9], TempReading &out);
+// Family-aware variant: DS18S20 (family 0x10) counts in 0.5 C steps
+// with the count-remain correction; the /16 families (0x28 DS18B20,
+// 0x22 DS1822, 0x3B DS1825, 0x42 MAX31820) use the plain form above.
+bool ds18x20_decode_family(const uint8_t scratch[9], uint8_t family,
+                           TempReading &out);
 // DHT11/DHT22 40-bit frame: [hum_hi, hum_lo, temp_hi, temp_lo, cksum].
 bool dht_decode(const uint8_t frame[5], bool is_dht22, TempReading &out);
 
@@ -55,6 +61,7 @@ struct HidReportConsumer { uint16_t usage = 0; };
 // Keynote clicker mode: next/prev slide, start/stop presentation.
 HidReportKb hid_keynote_report(const std::string &action);
 // TikTok controller mode: like (double-click), scroll (wheel), volume.
+HidReportMouse hid_tiktok_like(bool press); // press/release pair x2 = like
 HidReportMouse hid_tiktok_scroll(int dir);
 HidReportConsumer hid_tiktok_volume(bool up);
 // Mouse Clicker mode: click schedule (interval walk).
