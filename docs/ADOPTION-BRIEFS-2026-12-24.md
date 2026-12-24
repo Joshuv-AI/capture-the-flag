@@ -2036,3 +2036,287 @@ described that way wherever its coverage is stated.
 *Phase 1 written Dec 24, 2026. Research was read as text only; nothing
 was captured, transmitted, or executed against any vehicle. Dataset:
 `repo/data/karr_verdicts.json`.*
+
+---
+
+# Tuning catalog — per-family knob lists (approved in full, Joshua, Dec 24, 2026, 4:46 AM ET)
+
+**Canonical home for the per-family knob lists.** The binding requirement set (fourth headline surface, declaration system, profiles + real-apply acceptance gate, revert-to-recommended, NOT-a-knob rules, config export/import, API) lives in `SPEC-LOCKED.md`, "Tuning — the dashboard's fourth headline surface". This catalog is what builders implement panel by panel. Source: the tuning catalog analysis in `BUILD-LOG-2026-12-24.md` (Dec 24, 4:37 AM ET), approved in full at 4:46 AM ET — "Literally everything you said is fantastic. Continue with everything." Bounds/defaults stated in the analysis are the concrete starting values; the firmware declaration is the final source of bounds (SPEC-LOCKED tuning §, declaration system).
+
+Legend: **HV** = high-value (this community will look for it and judge its absence) · **NTH** = nice-to-have · **NOT** = deliberately not a knob, with reason. Cross-cutting principles (from the approved catalog): (1) the on-device/dashboard split — set-once-and-forget = knob, do-it-in-a-parking-lot = on-device feature; (2) every knob bounded, defaulted, resettable (per-knob reset, per-feature reset, global reset-all; no out-of-range values expressible); (3) honesty is not tunable; (4) apply semantics stated per knob (live default; restart-needed labelled on the knob, pending changes listed in one place, revertible before restart); (5) config is a shareable file (see SPEC-LOCKED); (6) profiles ≥3 user-named, on-device, active name always visible, factory "Default" profile; (7) tuning writes verified by device read-back; (8) panels generated from the one firmware-side declaration.
+
+## Sentry layer & detectors (M16 layer; M14, M15, M17, M20, M21, M44, M54/M55, M672, M673)
+- **HV** Baseline window min/max duration (defaults 120 s / 600 s per spec) + stability-quiet period (30 s).
+- **HV** Per-detection-class alert thresholds, one slider per class (the 9 required classes + M672 pairing + M673 door + probing): score floor per class, bounded so a class can be made quieter but never *disabled* — disabling a required detection class is NOT (quieter ≠ off, and the panel says so).
+- **HV** Corroboration minimum (default ≥2 channels).
+- **HV** Near-miss sampling: band width (default 70–99% of trigger) + daily cap (default ~200/day, per the adopted logging).
+- **HV** Label-on-dismiss prompt on/off + which classes ask (the outcome-label tap from the logging adoption).
+- **HV** Follower/persistence window for M17 + wrong-hour sensitivity for M14 (per-place quiet hours are place data; the *sensitivity* is the knob).
+- **HV** Posture hysteresis (sustained-change cycles before a posture flip, default 3) + GPS anchor distance when a GPS adapter is fitted.
+- **NTH** Jam-detect sensitivity per band (M21 2.4 GHz / sub-GHz; M44 GPS C/N0 collapse delta, default 10 dB-Hz).
+- **NTH** Per-place baseline management: list saved places, delete a place's baseline, force re-baseline on next boot (data actions on the Sentry panel).
+- **NOT** Sentry on/off or per-class off; the active-attack override (a delay knob on that is a safety cut); the reduced-coverage notice.
+
+## Radio & scan behavior (platform; improvement-list #7 time-sharing)
+- **HV** Wi-Fi/BLE time-share ratio for background scanning, bounded so neither side reaches 0 while Sentry is expected to hear it (coverage honesty shows the result).
+- **HV** Scan dwell per channel (ms) + channel set for sweeps (1/6/11 quick-set, full 1–13/14 per country plan, custom subset).
+- **HV** BLE scan window/interval + active-vs-passive scan default per context (as a *tuning default*; the per-run choice stays in the flow on-device).
+- **NTH** Promiscuous/monitor-mode capture buffer size (frames kept in RAM before SD flush) — bounded tightly by the firmware.
+- **NOT** Country/channel plan *bypass* (the plan itself is settable in S4 on-device; no knob may let a scan transmit outside the selected plan's legal set). TX power above the board/region legal cap (at-or-below-cap power steps are NTH).
+
+## Wi-Fi attacks (Red; M104, M121, M123, M125, M632, M633 families)
+- **HV** Deauth/beacon flood rates (frames/sec, bounded) + burst/rest cadence. Hold-to-confirm stays on-device and is NOT tunable away.
+- **HV** Beacon spam list behavior: clone count per AP, SSID-list source (built-in / SD file / generated), channel rotation order.
+- **HV** Probe/PNL capture (M632): session corpus retention is FIXED by the logging adoption (session-scoped, hashed, auto-expiring) — the knob is only the in-session display/record detail level; making the corpus persistent is NOT.
+- **NTH** Evil-twin (M633) lure defaults: which known-network names to watch for cloning, credential-page variant selection where the build offers more than one.
+- **NOT** Any knob that logs MORE of M632/M633 credential material than the features already keep; a "stealth mode" that suppresses the device's own logging of Red actions.
+
+## BLE (M5 feed, M17, M73, M87 + Part M BLE rows)
+- **HV** Tracker-fingerprint sensitivity per tracker family (Find My, Samsung, Tile, generic).
+- **HV** BLE spam (M73-class) payload rotation set + rate where the Red pair offers it.
+- **NTH** Advertisement-watch list size / watchlist storage budget (entries kept on-device).
+- **NOT** Identity-resolution claims: no knob may present an inferred rotation linkage as a confirmed identity.
+
+## Sub-GHz & RF (CC1101 family; M105, M646–M654, M648, M671-adjacent)
+- **HV** Frequency plan: favorite bands list, per-band default modulation/deviation presets, hop set for sweeps.
+- **HV** RAW capture replay count / gap thresholds for capture trimming (what counts as signal vs gap when a `.sub` is recorded).
+- **HV** Weather/protocol decoder toggles per protocol (M648) + LF protocol checklist defaults (M671's protocols: which are attempted first).
+- **NTH** RSSI floor for capture start (auto-record threshold).
+- **NOT** Transmit on frequencies outside the regional sub-GHz plan; any knob that exports raw key-fob captures (decoders ship, captures don't).
+
+## Keys & locks (PN532/NFC/RFID/iButton; M54/M55, M638–M645, M655, M657, Part F)
+- **HV** Door Census posture-grade weights (M54/M55).
+- **HV** Census-diff sensitivity (what change between snapshots is worth surfacing: new fob, changed lock, signal drift band).
+- **NTH** Reader poll rate / field-on duty cycle; dictionary/wordlist file selection for the key-recovery rows (files from SD; the solvers themselves are owed code, not knobs).
+- **NOT** Anything that weakens the census report's signing (M58) or backdates a snapshot.
+
+## Cameras (M107, M141, camera census & posture rows)
+- **HV** M107 warning distance calibration (default ~800 ft first warning) + trend-arrow smoothing (closer/steady/away over how many sightings).
+- **HV** Confirmation prompt behavior (ask "camera seen?" at stop: always / only on first encounter / never) — feeds the label corpus.
+- **NTH** Blind Spot car-mode screen thresholds (what RSSI trend flips ALL CLEAR → POLICE DETECTED beyond the adopted ≥2-hits rule).
+- **NOT** A knob to include unverified fingerprints in the warning DB as confirmed (labels prune, they don't promote).
+
+## Wardrive & KARR (M86/M113/M136, M141, M622–M624, M652; M93)
+- **HV** Corpus retention per corpus (days; build-time defaults from the logging adoption — M17 series + wardrive tracks days-to-weeks): the dashboard is where the user reviews/adjusts them within the allowed range; setting a corpus to "forever" is NOT.
+- **HV** KARR unknown-fingerprint capture: on/off per channel (BLE / sub-GHz) + minimum sightings before an unknown is kept + prevalence display preferences.
+- **HV** Wardrive dedup window + best-RSSI position rule (position at best RSSI is the adopted rule; the knob is the RSSI improvement margin required to move the stored position).
+- **NTH** M623 temperature context on/off on wardrive records; WiGLE upload prep defaults (dashboard mirrors the on-device T2 surface, doesn't duplicate).
+- **NOT** Corpus export contents (patterns/hashes/counts only, coordinates dropped, peer IDs hashed — a "full export" toggle is NOT).
+
+## Cellular (M442, M625)
+- **HV** Per-tower anomaly sensitivity (how much SIB/timing/downgrade deviation from the tower's own longitudinal baseline alerts).
+- **NTH** Tower log series depth (sightings kept per tower before summarization).
+- **NOT** Anything transmit-side — the row is receive-only by scope; there is no TX knob because there is no TX.
+
+## Mesh & comms (M65 Meshtastic, M626/M627 node, ESP-NOW rows)
+- **HV** Node DNS policy feed selection (M627: which blocklist feeds, update cadence).
+- **HV** Mesh relay behavior defaults (hop limit, rebroadcast mode) for the Meshtastic client.
+- **NTH** MQTT/webhook forwarding endpoints for Sentry stack integration (URLs/tokens are config, entered once at a keyboard — dashboard-only by nature; stored on-device, shown masked).
+- **NOT** Forwarding that sends logs off-device automatically *without* the forwarding state being visible on-device (it lives in the control room, plainly).
+
+## Logging itself (Lane 1 store + the adopted logging tiers)
+- **HV** Per-corpus retention caps — one home: the Logging panel lists every corpus with its cap, current size, and oldest record; caps adjustable within adopted bounds (also listed under Wardrive & KARR; this panel is the single surface).
+- **HV** Near-miss cap + observation-record detail level per tier (SD present: full; cardless: ring summaries — the *sizes* are tunable, the honesty display of which mode is active is NOT).
+- **HV** GPS stamping default (stamp when a fix exists, with a per-feature opt-out list; opting out drops the field, it never fakes one).
+- **NTH** Export defaults (preferred format order, manifest always/on-request, corpus-export as the default share action).
+- **NOT** Disabling the internal Sentry rotation tier or the verified-write check; backfilling timestamps.
+
+## LED, notifications & display (M96 themes, pop-up surface, GPIO17 LED)
+- **HV** Pop-up behavior: Sentry-tier banner dwell (default 12 s) and notice-tier dwell (6 s), queue depth before drop-oldest, quiet placement corner. Content discipline (clean, uncrowded) is NOT tunable away.
+- **HV** LED: brightness cap + night dimming window are the knobs; semantic color mapping is NOT remappable (colour = category, pattern = urgency is a shared language; per-user remaps break the definition-pack/report ecosystem's shared vocabulary — NTH at most, default no).
+- **NTH** Alert theme selection (M96) mirrored from S3 — dashboard is the better preview surface.
+- **NOT** Making Sentry banners look like routine notices or vice versa (the two tiers must stay unmistakable).
+
+## Platform & dashboard itself
+- **HV** Update channel: stable / community (definition packs and firmware candidates) + check-on-connect on/off. Verified-only offering is NOT tunable (an "allow unverified images" knob repeals the signed-update rule — never).
+- **HV** Definition pack auto-update on connect (on/off) + pack source list (official + community sources the user adds).
+- **NTH** Dashboard live-view tail rate / timeline page size (bench comfort knobs).
+- **NOT** A dashboard password that locks the owner out of their own device's data exports (threat model is the watcher's privacy, handled by wipe + local-only defaults; an auth wall is a product decision for Joshua, not a default knob — flagged in the catalog, not included).
+
+---
+
+# Script upload & community formats (Joshua, Dec 24, 2026, 4:43–4:44 AM ET)
+
+The binding requirement set lives in `SPEC-LOCKED.md`, "Script & file upload per feature": per-feature scriptable declaration (same system as the knobs), drag-and-drop on the feature's tuning panel, drop → validate (size cap, syntax check) → verified-write → listed (name/size/run/remove) → honest deploy/run state, feature-scoped execution via the M246 engine seam, sharing via the config/pack file flow, and the **M629 distinction** (user-supplied scripts on the existing interpreter do NOT revive M629, cut under the Confidence Rule).
+
+**OPEN ITEM — community format survey + feature → formats map (separate lane's deliverable, lands here).** Joshua's refinement (4:44 AM ET, stressed twice): accepted formats are designed around **this community and what they actually use**, not around what's convenient for us — per feature, the file types that community already works in; native community formats first-class; any conversion on the dashboard side and stated; a format that can't be honored with code-level confidence is marked so in the map, never silently accepted-and-mangled. **Status: LANDED during the Dec 24 spec consolidation** — the survey + map follow directly below this section ("Community format survey + feature → accepted-formats map"); the per-feature accepted types in the tuning declarations are filled from its §C map, its §D NOT-HONORED list carries Confidence-Rule force, and formats marked *(repo-doc evidence)* there must be re-verified against a Marauder/Bruce clone before a parser is built from them. The earlier consolidation draft of this paragraph (written before the survey landed) recorded it as the one open spec item; that flag is now closed by the section below. Original text, retained for the record: Expected territory to verify, not assume (from the coordinator entry): Flipper-native files (`.sub`, `.ir`, `.nfc`, `.rfid`/`.ibtn`), DuckyScript/BadUSB payload text files, Bruce-style `.js` (matches the M246 engine), wordlists + SSID lists (`.txt`), definition/signature data files. When the survey lane delivers, its map is appended in this section as the per-feature accepted-types source for the tuning declarations; until then the declarations carry scriptable yes/no + the pipeline, with accepted types unfilled — **this is the one open spec item from the Dec 24 consolidation**.
+
+---
+
+## Community format survey + feature → accepted-formats map (Dec 24, 2026)
+
+*Lane: format survey (Joshua, Dec 24, 2026, 4:44 AM ET — upload formats
+designed around what this community actually uses). Survey method:
+read-only inspection of the pooled sources and of this repo at
+`a0be31a`. Nothing in the pool was executed, built, or run.*
+
+### A. Survey — what was actually found, and where
+
+**A1. Flipper Zero firmware — CLONED in the pool, code-level evidence.**
+`sources/flipperzero-firmware/` is a full clone. Its
+`documentation/file_formats/` directory carries a written spec for
+every native format below, and `lib/` + `applications/main/` carry the
+parsers that implement them. This is the strongest evidence class in
+this survey: spec + parser + sample files, all in-pool.
+
+| Format | In-pool evidence (path in the clone) | Real sizes in-pool |
+|---|---|---|
+| `.sub` (Sub-GHz Key / RAW / BinRAW) | `documentation/file_formats/SubGhzFileFormats.md`; `lib/subghz/`; `applications/main/subghz/` | 87 `.sub` files: median 5,913 B, max 432,951 B |
+| `.ir` (IR remote + universal library) | `documentation/file_formats/InfraredFileFormats.md`; `lib/infrared/`; universal libraries in `applications/main/infrared/resources/infrared/assets/` | `tv.ir` 170,570 B · `audio.ir` 72,512 B · `projector.ir` 37,365 B · `ac.ir` 321,081 B |
+| `.nfc` (Flipper NFC device, v4) | `documentation/file_formats/NfcFileFormats.md`; `lib/nfc/`; dictionaries in `applications/main/nfc/resources/` | card files median ≈2,528 B; `mf_classic_dict.nfc` 38,847 B; `mf_ultralight_c_dict.nfc` 1,818 B |
+| `.rfid` (LF RFID key) | `documentation/file_formats/LfRfidFileFormat.md`; `lib/lfrfid/` — 19 named key types (EM4100, H10301, Indala26, HIDProx, FDX-A/B, Keri, Gallagher, …) | single-key text files, ≈100 B class |
+| `.ibtn` (iButton key, v2) | `documentation/file_formats/iButtonFileFormat.md`; `lib/ibutton/` — Dallas DS1990/DS1992/DS1996/DS1971/DSGeneric + Cyfral + Metakom | single-key text files, ≤≈1 KB class (DS1996 SRAM example) |
+| BadUSB `.txt` (DuckyScript, Flipper dialect) | `documentation/file_formats/BadUsbScriptFormat.md`; parser `applications/main/bad_usb/helpers/ducky_script*.c`; 8 demo scripts + 32 keyboard-layout `.kl` files (256 B each) in `applications/main/bad_usb/resources/badusb/` | demos 628–2,125 B |
+| `.js` (Flipper mJS apps/scripts) | `applications/system/js_app/` (24 example `.js`, 50 B–10,622 B) + `documentation/js/` — Flipper's own module API (`badusb`, `gui`, `storage`, …) | see left |
+| `.fap` (compiled Flipper apps) | `applications/` loader + catalog model; referenced by our M659 | ARM/Flipper binaries — see §D |
+| Extensionless Sub-GHz assets | `applications/main/subghz/resources/subghz/assets/`: `keeloq_mfcodes` (4,499 B), `keeloq_mfcodes_user.example` (576 B), `setting_user.example` (1,261 B), protocol asset files (`came_atomo`, `alutech_at_4n`, `nice_flor_s`, 202–650 B) | see left |
+| `.irtest`, TarHeatshrink `.tar` | `documentation/file_formats/InfraredFileFormats.md` (test format), `TarHeatshrinkFormat.md` (Flipper OTA/asset packaging) | test/packaging only — see §D |
+
+**A2. ESP32 Marauder — NOT cloned in `sources/`; repo-internal evidence
+only.** As of this survey `sources/` contains no Marauder and no Bruce
+clone (directory listing verified: AdGuardHome, HLK-LD245X, NoModem,
+OpenStick/openstick-installer, rayhunter, tagtinker, openhaystack,
+Flipper, and the radar/LiDAR repos only). Marauder formats are
+evidenced by this repo's own verified pool research —
+`docs/MERGE-POOL.md` (Marauder = MIT, MERGE; format-interop section),
+`docs/COMMUNITY-RESEARCH.md` (Marauder issue evidence), `docs/SPEC-LOCKED.md`,
+and the matrix winner attributions (M125/M161/M166/M168/M172) — not by
+a source tree this lane could re-read. Formats attributed on that
+basis are marked *(repo-doc evidence)* in §C and must be re-verified
+against a Marauder clone before a parser is built from them.
+
+**A3. Bruce — NOT cloned in `sources/`; repo-internal evidence only.**
+Same status as Marauder. Bruce formats rest on matrix winner
+attributions (M238 Custom IR winner, M246 JavaScript interpreter
+winner — AGPL-3.0) and on this repo's own code comments
+(`src/features/tools/tools_scripts.h`: "winner: Bruce's JavaScript
+interpreter"; `src/features/red/ir_tools.h`: the Flipper `.ir` / Bruce
+raw timing shape). Marked *(repo-doc evidence)* in §C.
+
+**A4. TagTinker — CLONED in the pool.** `sources/tagtinker/` (Flipper
+app + web tool; IR transport in `ir/`, NFC in `nfc/`). Its ESL output
+is an IR pulse train generated from a label image — the image side is
+a BMP in the M446 flow (barcode ID → BMP → IR), per the matrix row.
+
+**A5. Formats this repo already parses / produces at `a0be31a`
+(verified in `src/` + `data/`).**
+
+- `.sub` — a real parser/writer exists: `redrf::parse_sub` /
+  `write_sub` (`src/features/red/rf_toolkit.{h,cpp}`) handling
+  Filetype / Version / Frequency / Preset / Protocol / Bit / Key / TE
+  + `RAW_Data`. **It does not handle BinRAW (`Data_RAW`) or
+  `Custom_preset_data`** — see §D.
+- `.js` — listing + header parsing exists:
+  `src/features/tools/tools_scripts.{h,cpp}` lists `*.js`, parses
+  `// @name / @version / @author` from the first 2 KiB. The Bruce
+  engine itself is **not vendored**: `script_run` returns
+  `kRuntimeNotInstalled` honestly. Listing is real; running is not yet.
+- Signed definition packs — our own binary format exists:
+  `CTFPACK1` magic, Ed25519 signature over the body
+  (`src/features/tools/tools_files.h`, M57/FT-75). Config backups are
+  the separate checksummed `CTFBK1` blob (M180).
+- JSON data files shipped in-repo: `data/karr_verdicts.json`
+  (20,977 B, M93) and `data/atm_malware_wall.json` (5,678 B, M30).
+- `.ir` — **no file parser exists yet** in `src/`: `redir` works on
+  in-memory timing trains and states "the full code library ships as
+  files on SD (Flipper `.ir` format)" (`ir_tools.h`). Target format,
+  not yet a working parser.
+- `.nfc` / `.rfid` / `.ibtn` — **no file parsers exist yet** in
+  `src/`: `rednfc` implements NDEF, MIFARE sector logic, the embedded
+  dictionary and EM4100 frame logic, not the Flipper file containers.
+  Target formats, not yet working parsers.
+- Exports (device → world, SPEC-LOCKED / M112): WigleWifi-1.6 CSV,
+  pcap (LINKTYPE_IEEE802_11), JSON + CSV logs, KML. These are output
+  contracts first; §C says which, if any, are also upload inputs.
+
+**A6. The community's downstream formats (not device formats).**
+`docs/MERGE-POOL.md` format-interop + `docs/COMMUNITY-RESEARCH.md`:
+wardrive files are judged by WiGLE accepting the exact WigleWifi-1.6
+CSV; handshake captures are judged by `hcxpcapngtool` converting pcap
+→ **hashcat mode 22000** on a host. Mode 22000 is a host/dashboard
+artifact, never a device upload format.
+
+### B. Rules the map follows
+
+1. **Native first-class.** A community format the device honors is
+   accepted in its native form, byte-for-byte — never transcoded on
+   upload.
+2. **Conversion is dashboard-side, and is named as such** wherever it
+   appears (pcap → 22000, playlist assembly, pack signing).
+3. **Confidence Rule.** A format with no code-level basis in the pool
+   or in this repo is named **NOT HONORED** in §D — the upload must
+   reject it with that reason, never accept-and-mangle it.
+4. **Caps are grounded** in the in-pool sizes in §A where a sample
+   exists; a cap with no in-pool sample is labelled *(design cap)*.
+5. **Run / Load-as-data / Deploy** is stated per format: *run* =
+   executed/transmitted by the feature; *load as data* = parsed into
+   tables the feature consults; *deploy* = placed/served (portal
+   templates, files for transfer) without being executed on-device.
+
+### C. Feature → accepted-formats map
+
+| Feature (matrix rows) | Accepted native formats | Device does | Cap (grounding) |
+|---|---|---|---|
+| Sub-GHz capture & replay, saved signals, remote, playlist, broadcast library (M105, M330, M331, M592, M594, M647–M652) | `.sub` Key files (protocol-named: Princeton, KeeLoq, CAME, Nice, … per `lib/subghz` registry) | **Run** (replay/transmit via CC1101) + device also writes this format | 512 KiB (pool max 432,951 B) |
+| — same | `.sub` RAW files (`Protocol: RAW`, `RAW_Data:` lines, ≤512 values/line per spec) | **Run** (raw replay) | 512 KiB (same pool) |
+| — same | Sub-GHz asset files, extensionless, exact Flipper names: `keeloq_mfcodes_user`, `setting_user` | **Load as data** (decoder keys / extra frequencies+presets at app start, per Flipper spec) | 64 KiB (pool: 4,499 B / 1,261 B) |
+| Sub-GHz Playlist (M650) | A playlist is **our own** `.txt`: one `.sub` path + delay per line — *not* a community format and not claimed as one; the darmiel catalog app's own playlist format has no source in the pool (see §D) | **Run** (chains the listed `.sub` files) — assembly/conversion is dashboard-side if built there | 16 KiB *(design cap)* |
+| IR remote, custom IR, saved profiles, universal remote (M238, M310–M317, M457, M506–M508, M609) | `.ir` — `type: parsed` (NEC, NECext, NEC42(ext), Samsung32, RC5, RC5X, RC6, SIRC/15/20, Kaseikyo, RCA per Flipper spec) and `type: raw` (frequency / duty_cycle / data, ≤1,024 timings per signal per spec) | **Run** (transmit selected button) + **load as data** for universal libraries | 512 KiB (pool max: `ac.ir` 321,081 B — a 64 KiB cap would silently break the community's own universal libraries) |
+| NFC toolkit, parser set, magic-card / PicoPass / Seader surfaces (M318–M324, M638–M642, M448, M509–M513) | `.nfc` Flipper NFC device v4 — device types ISO14443-3A/3B/4A, NTAG/Ultralight, Mifare Classic, Mifare DESFire (per Flipper spec) | **Load as data** (parse/inspect) + **deploy** to emulation/write flows on the bench radio path | 128 KiB (pool card/dict max 38,847 B; DESFire dumps are the large end) |
+| MIFARE Classic dictionary attack (M321, M322) | Dictionary `.txt` / Flipper dictionary files (`mf_classic_dict.nfc`, `mf_ultralight_c_dict.nfc` shape): one hex key per line, `#` comments and blank lines ignored (per Flipper spec) | **Load as data** (key candidates) | 256 KiB (pool: 38,847 B) |
+| LF RFID read/save/load/emulate, fuzzer, add-manually (M226, M233, M234, M327, M643–M645, M671) | `.rfid` Flipper RFID key v1 (`Key type:` one of the 19 spec types + hex `Data:`) | **Run** (emulate/replay) + device also writes this format | 4 KiB *(design cap; spec files are ≈100 B)* |
+| LF RFID RAW capture (M643) | Flipper LF RAW waveform files (Flipper `lfrfid` raw mode + `documentation/LFRFIDRaw.md` in the clone) | **Run** (replay) / convert to `.rfid` where a protocol decodes — conversion stated on the feature, never silent | 512 KiB *(design cap; no sample file in the clone)* |
+| iButton (M256, M655) | `.ibtn` Flipper iButton key v2 (DS1990/DS1992/DS1996/DS1971/DSGeneric, Cyfral, Metakom; v1 files are converted by Flipper on save — we accept v2 natively, v1 is dashboard-side conversion) | **Run** (emulate) + device also writes v2 | 4 KiB *(design cap; spec example ≤≈1 KB)* |
+| BadUSB (M103, M304–M309, M213, M255) | DuckyScript `.txt`, **Flipper dialect** (spec in §A1): REM, DELAY / DEFAULT_DELAY, STRING / STRINGLN, STRING_DELAY family, REPEAT, SYSRQ, ALTCHAR / ALTSTRING / ALTCODE, HOLD / RELEASE, MEDIA, GLOBE, MOUSEMOVE / MOUSESCROLL, WAIT_FOR_BUTTON_PRESS, `ID` / `BLE_ID` / `BT_ID` first-line device ID, modifier + special keys | **Run** (HID execution; S3-class native-USB boards only — impossible on CYD, per M103) | 64 KiB (pool demos ≤2,125 B) |
+| — same | Keyboard layouts `.kl` (256 B binary, Flipper BadUSB assets) | **Load as data** (layout for STRING rendering) | exactly 256 B per file (all 32 pool layouts are 256 B) |
+| JavaScript scripts & JS App Store (M246, M247, M359) | Bruce-style `.js` *(repo-doc evidence)*: plain `.js` source, optional store header `// @name / @version / @author` in the first 2 KiB (parsed today by `tools_scripts`) | **Load as data** (list / store metadata) today; **run** only when the Bruce engine is vendored — until then the device says `kRuntimeNotInstalled`, per `tools_scripts.h`. Upload must show that state, not imply runnability | 256 KiB *(design cap; Flipper's own `.js` examples max 10,622 B)* |
+| Evil Portal (M101, M166) | Portal template `.html` *(repo-doc evidence: Marauder winner for M166; the template library is the asset per M101)* + static assets the template references (`.css` / `.js` / images) as a template folder | **Deploy** (served by the portal; not executed on-device) | 128 KiB per template folder *(design cap; no template sample in the pool)* |
+| Beacon spam list / SSID & AP lists (M125–M127, M158–M161, M275, M406, M491, M520, M549) | SSID list `.txt` *(repo-doc evidence: Marauder M125/M161)* — one SSID per line, plain text | **Load as data** (the list the spam/beacon features transmit from) + device also writes this format (M161 save/load) | 64 KiB *(design cap)* |
+| Saved Wi-Fi profiles (M168, M487, M539) | No community interchange format exists for these in the pool — profiles are device state, exported/imported only inside our signed/checksummed backup (`CTFBK1`, M180) | **Load as data** (via config backup/restore only) | per M180 backup rules |
+| Wordlist / dictionary bench (tools dictionary iteration; `tools_intel.h` M-class bench) | Wordlist `.txt` — one candidate per line, plain text | **Load as data** (candidates tried by the bench) | 1 MiB *(design cap; the on-device bench list is "small by design" per `tools_intel.h` — larger lists belong on the dashboard)* |
+| Handshake / packet capture (M90, M91, M106, M582) | `.pcap` (LINKTYPE_IEEE802_11) — the device **writes** this; upload accepts it for storage/forwarding only | **Deploy** (store/forward). **Conversion is dashboard-side:** pcap → hashcat mode 22000 via hcxpcapngtool happens on the dashboard/host, never on-device, and a `.22000` file is not a device input | no upload cap below SD size; empty (0-byte) captures are failures, never successes (FT-73) |
+| Wardriving (M86, M113, M114, M136, M141, M172, M271) | WigleWifi-1.6 CSV (14 columns + metadata line) — the device **writes** this exact format or WiGLE rejects it | **Deploy** (export / on-device WiGLE upload, M172/M271). Re-import of a wardrive CSV is not a device feature; dashboard-side only | n/a (export contract) |
+| Definition / signature packs (M10, M51, M57) + KARR verdicts (M93) + ATM Malware Wall data (M30) + OUI/signature data (M562, M563) | **Our own signed pack only:** `CTFPACK1` binary (Ed25519-signed body, `tools_files.h`). The JSON datasets in `data/` (`karr_verdicts.json`, `atm_malware_wall.json`) are pack *sources*: they are packed + signed dashboard-side, then uploaded as a pack | **Load as data** (verified first; an unsigned or bad-signature pack applies nothing, FT-75) | 1 MiB *(design cap; in-repo JSON sources are 5,678–20,977 B)* |
+| TagTinker ESL (M446) | Label image `.bmp` (the M446 IR flow: barcode ID → BMP → IR pulse train; TagTinker clone in-pool) + the device's own IR output (no file input) | **Load as data** (image rendered to the ESL IR transmission) | 256 KiB *(design cap)* |
+| File browser / ESP-NOW file transfer (M181, M259, M260, M431, M528, M660) | **Any file, as an opaque file** — these features store/move bytes; accepting a file here confers no claim that any feature can run or parse it | **Deploy** (store / transfer verbatim) | SD capacity |
+| Firmware / config (platform) | Our own firmware image + `CTFBK1` config backup (M180) only | **Deploy** (update / restore, checksum-verified before anything applies) | per build |
+
+### D. Named NOT HONORED — with the reason (Confidence Rule)
+
+Upload must reject each of these by name with the reason shown; none
+may be silently accepted, transcoded, or half-parsed.
+
+| Format | Why it is not honored |
+|---|---|
+| `.sub` **BinRAW** (`Protocol: BinRAW`, `Data_RAW:` blocks) | Flipper documents it, but this repo's only `.sub` parser (`parse_sub`) ignores `Data_RAW` entirely — accepting a BinRAW file today would silently drop its payload and replay nothing/wrong data. Not honored until a BinRAW parser + host tests land; the upload rejects BinRAW and says so. (Key and RAW `.sub` are honored, §C.) |
+| `.sub` with `Custom_preset_data` | Same parser gap: `parse_sub` reads the `Preset` name but not the custom CC1101 register/PA-table data, so a custom-preset file would transmit with the wrong radio configuration. Rejected by name until the parser carries it. |
+| **Hak5 DuckyScript 3.0** payloads (variables, `WHILE`/`FUNCTION`, extensions, Pager payload classes) | No source-level material exists in the pool — the same basis on which M629 was cut under the Confidence Rule (Dec 24, 2026, 3:08 AM ET). Only the Flipper DuckyScript 1.0-derived dialect (§C) is honored; a script using 3.0-only constructs is rejected, not approximated. |
+| **Flipper `.js`** (mJS apps using Flipper module APIs) | A different runtime/API surface from the Bruce `.js` engine that is this project's one scripting runtime (M246, CR-5). No Flipper-API compatibility layer exists in the pool code we merge. Flipper `.js` files are rejected by name; Bruce-style `.js` is the honored dialect. |
+| **Lua `.lua`** (GhostESP GhostScript, M364) | Deduped into M246 by CR-5: one runtime ships and JS won. No Lua interpreter is vendored or planned; `.lua` uploads are rejected, not run under JS. |
+| **Python `.py`** as an on-device script (M618) | M618 is *host* automation over serial for the bus tools — there is no on-device Python runtime. A `.py` file may be stored/transferred as an opaque file (§C, file browser) but is never listed as a runnable script. |
+| **`.fap`** compiled Flipper apps (M659's model, not its binaries) | Flipper binaries are compiled for Flipper's ARM/STM32 target and loader; an ESP32 cannot load them and no loader basis exists. M659 adopts the *packaged-app + catalog model* for our own packages — it does not make Flipper binaries runnable. `.fap` uploads are rejected by name. |
+| **Unsigned definition/signature data** (raw `.json`, raw key/SSID/verdict lists offered *as* a definition pack) | Definition packs change what the device believes (M57). The only honored container is the Ed25519-signed `CTFPACK1` pack (FT-75). Raw JSON is a pack *source* for dashboard-side packing + signing, never a directly trusted upload. |
+| **Proxmark3 / Chameleon-native dumps** (`.bin` / `.eml` / `.json` PM3 shapes) as NFC/RFID inputs | No parser or format spec for them exists in the pool or this repo; the community interchange format in this ecosystem is Flipper `.nfc` / `.rfid`. PM3-shape files are rejected by name rather than guessed at. (A PM3 `.bin` may still be stored as an opaque file.) |
+| **Flipper `.irtest`** and **TarHeatshrink `.tar`** | `.irtest` is Flipper's unit-test data format and `.tar`/heatshrink is its firmware/asset packaging — neither is a user asset format for any feature here. Rejected by name instead of being mistaken for `.ir` / an asset pack. |
+| **GhostESP custom asset-pack format** (M340) | M340 was deduped into the theming system (M3, CR-5); no asset-pack format spec or parser exists in the pool. No pack format is honored until one is specified from code; theme uploads are not accepted under a guessed format. |
+| **The darmiel Sub-GHz playlist app's own playlist format** (M650) | The catalog app is adopted with "license check at build" and no source in the pool, so its playlist file shape cannot be honored with code-level confidence. M650 instead uses our own plainly-labelled `.txt` playlist (§C). |
+
+### E. Coverage summary
+
+- Asset-accepting features mapped in §C: **18 feature groups**
+  covering 60+ matrix rows.
+- Community formats honored natively: **`.sub` (Key + RAW), `.ir`,
+  `.nfc`, `.rfid`, `.ibtn`, DuckyScript `.txt` (Flipper dialect),
+  `.kl` layouts, Bruce-style `.js`, portal `.html` templates, SSID
+  list `.txt`, wordlist/dictionary `.txt`, Flipper Sub-GHz asset
+  files, `.bmp` (ESL only)** — plus our own signed `CTFPACK1` packs
+  and `CTFBK1` backups, and the export contracts (WigleWifi-1.6 CSV,
+  pcap) stated as exports, not inputs.
+- Formats named not honored in §D: **12 entries**, each with its
+  reason — including two *partial* `.sub` gaps (BinRAW, custom
+  presets) where the rest of the format is honored.
+- Evidence honesty: Flipper + TagTinker formats rest on cloned
+  sources in `sources/`; Marauder + Bruce formats rest on this repo's
+  verified pool research and winner attributions only — no Marauder or
+  Bruce clone was in `sources/` at survey time, and §C marks every
+  row that depends on that basis.

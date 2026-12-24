@@ -81,6 +81,10 @@ remains unbuilt.)
   built. `lane/redlan` has no commits beyond the wave base.
 - **M366 / M489 emulators:** not built (no vendored core; flash
   headroom). Tiles stay "planned".
+  **Update (Dec 24, 2026, 4:31 AM ET): M366 is closed DECIDED-NOT-BUILT
+  by Joshua's decision — the emulator core will not be built; the
+  cartridge load layer built by Lane 7 stays as-is. M489 is unchanged
+  (still not built / planned).**
 - **9 non-CYD board envs:** still config-only (Lane 7 state unchanged).
 
 ## Final gates (this tree, coordinator-run, Dec 23, 2026)
