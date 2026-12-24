@@ -37,7 +37,7 @@ namespace {
 
 using namespace ctf;
 
-lv_obj_t *scr_lf, *scr_nfc, *scr_sub, *scr_keys, *scr_apps;
+lv_obj_t *scr_lf, *scr_nfc, *scr_sub, *scr_keys, *scr_apps, *scr_files;
 lv_obj_t *gate_labels[8];
 int gate_label_count = 0;
 
@@ -88,6 +88,7 @@ void nfc_cb(lv_event_t *) { go_screen("partm_nfc"); }
 void sub_cb(lv_event_t *) { go_screen("partm_sub"); }
 void keys_cb(lv_event_t *) { go_screen("partm_keys"); }
 void apps_cb(lv_event_t *) { go_screen("partm_apps"); }
+void files_cb(lv_event_t *) { go_screen("partm_files"); }
 
 void build_lf() {
     scr_lf = lv_obj_create(nullptr);
@@ -147,25 +148,138 @@ void build_keys() {
     add_gated_row(scr_keys, "M656 1-Wire sensor reader (11 types)", AdapterKind::kOneWire, 68);
     add_label(scr_keys, "M657 HID modes: Keynote clicker, TikTok controller, Mouse Clicker (USB/BLE HID, no adapter).", 96);
     add_label(scr_keys, "M662 Sentry Safe GPIO driver: dial plan + brute-force walk computed; motor drive is bench hardware.", 140);
-    add_label(scr_keys, "M664 Signal Generator: PWM/clock-out plans computed; GPIO output is the bench half.", 184);
+    char kbuf[200];
+    PwmPlan pp = pwm_plan(1000, 50);
+    std::snprintf(kbuf, sizeof kbuf,
+                  "M664 Signal Generator: 1 kHz / 50%% plan = %d-bit LEDC, feasible %s; "
+                  "1 MHz clock-out divider %u. GPIO output is the bench half.",
+                  pp.resolution_bits, pp.feasible ? "yes" : "no",
+                  (unsigned)clockout_divider(1000000));
+    add_label(scr_keys, kbuf, 184);
+}
+
+// Scrollable body under a screen title: this cluster has the most
+// rows of any Part M family, so each row gets its own label (never a
+// lumped "also here" line) inside a vertically scrolling container.
+lv_obj_t *add_scroll_body(lv_obj_t *scr) {
+    lv_obj_t *body = lv_obj_create(scr);
+    lv_obj_set_size(body, 240, 284);
+    lv_obj_set_pos(body, 0, 36);
+    lv_obj_set_style_bg_opa(body, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(body, 0, 0);
+    lv_obj_set_style_pad_all(body, 0, 0);
+    lv_obj_set_scroll_dir(body, LV_DIR_VER);
+    return body;
 }
 
 void build_apps() {
     scr_apps = lv_obj_create(nullptr);
     style_scr(scr_apps);
     add_title(scr_apps, "Apps & Utilities (Part M)");
+    lv_obj_t *body = add_scroll_body(scr_apps);
     const char *secret = "12345678901234567890";
-    char buf[320];
-    std::snprintf(buf, sizeof buf,
-                  "M637 TOTP vault live: RFC 6238 entry at T=59 reads %08u.\n"
-                  "M635 U2F / M636 FIDO2: message + key-handle layers ready; "
-                  "device signer is platform crypto glue.",
+    char buf[384];
+    // M637 (Tile): live RFC 6238 code, computed at build time.
+    std::snprintf(buf, sizeof buf, "M637 TOTP Vault: RFC 6238 entry at T=59 reads %08u.",
                   totp_at((const uint8_t *)secret, 20, 59, 30, 8));
-    add_label(scr_apps, buf, 44);
-    add_gated_row(scr_apps, "M661 SIM800 GSM companion", AdapterKind::kGsm, 132);
-    add_gated_row(scr_apps, "M669 Vibro notifications", AdapterKind::kVibro, 156);
-    add_gated_row(scr_apps, "M663 Expansion modules", AdapterKind::kExpansion, 180);
-    add_label(scr_apps, "Also here: M658 disk-image mount, M659 app catalog, M660 SD search, M665 barcodes, M666 converter, M667 RTTTL/WAV, M668 text/hex editor, M670 tally.", 208);
+    add_label(body, buf, 8);
+    // M635 (Tile): key-handle layer is real; signing is injectable
+    // platform glue and reports kSignerUnavailable until a signer is
+    // installed — the status below is the logic layer's own answer.
+    uint8_t appid[32] = {};
+    U2fKeyHandle kh;
+    U2fStatus ust = u2f_register_handle(appid, kh);
+    std::snprintf(buf, sizeof buf,
+                  "M635 U2F Key: APDU + key-handle wrap live; signer %s "
+                  "(ECDSA is platform crypto glue; USB transport is S3-class only).",
+                  ust == U2fStatus::kSignerUnavailable ? "unavailable — no fake signatures"
+                                                       : "installed");
+    add_label(body, buf, 56);
+    // M636 (Tile): GetInfo CBOR built by the real codec.
+    Fido2Info info;
+    auto info_enc = cbor_encode(fido2_get_info(info));
+    std::snprintf(buf, sizeof buf,
+                  "M636 FIDO2 Auth: CTAP2 GetInfo encodes to %u CBOR bytes; "
+                  "resident-key store ready; signer glue as M635.",
+                  (unsigned)info_enc.size());
+    add_label(body, buf, 128);
+    // M667 (Tile): RTTTL sample parsed by the real parser.
+    std::vector<RtttlNote> notes;
+    std::string rerr;
+    bool rok = rtttl_parse("Scale:d=4,o=5,b=120:c,e,g", notes, rerr);
+    std::snprintf(buf, sizeof buf,
+                  "M667 Music Player: RTTTL sample parses to %u notes (first %d Hz); "
+                  "WAV header parser live. Buzzer/speaker output is the bench half.",
+                  rok ? (unsigned)notes.size() : 0, rok && !notes.empty() ? notes[0].freq_hz : 0);
+    add_label(body, buf, 184);
+    // M665 (flow-step of M249 QR Codes): real EAN-13 module string.
+    std::string berr;
+    std::string ean = barcode_ean13("590123412345", berr);
+    std::snprintf(buf, sizeof buf,
+                  "M665 Barcodes: EAN-13 sample renders %u modules (check digit %d); "
+                  "Code 39 / UPC-A live too.",
+                  (unsigned)ean.size(), ean13_check_digit("590123412345"));
+    add_label(body, buf, 248);
+    // M666 (flow-step of M613 Tools bundle): real conversions.
+    double km = 0;
+    convert_units("length", 1, "mi", "km", km);
+    std::snprintf(buf, sizeof buf,
+                  "M666 Converter: 1 mi = %.3f km; 4700 ohm 5%% = %s. "
+                  "Currency is a labeled offline snapshot.",
+                  km, resistor_colors(4700, 5).c_str());
+    add_label(body, buf, 296);
+    // M670 (flow-step of M613 Tools bundle): real tally state.
+    Tally ty;
+    ty.target = 3;
+    ty.inc(); ty.inc(); ty.inc();
+    std::snprintf(buf, sizeof buf, "M670 Tally: sample count %d/%d, at target %s; state persists via save/load.",
+                  ty.count, ty.target, ty.at_target() ? "yes" : "no");
+    add_label(body, buf, 344);
+}
+
+void build_files() {
+    scr_files = lv_obj_create(nullptr);
+    style_scr(scr_files);
+    add_title(scr_files, "Files, Data & Platform (Part M)");
+    lv_obj_t *body = add_scroll_body(scr_files);
+    char buf[384];
+    // M661 (Tile, Comms & Mesh): gated on the GSM modem adapter.
+    add_gated_row(body, "M661 SIM800 GSM companion", AdapterKind::kGsm, 8);
+    std::snprintf(buf, sizeof buf,
+                  "AT layer live: call prelude \"%s\" SMS/USSD builders + CSQ/CREG/CMGR parsers ready.",
+                  sim800_cmd_call("+15551234").c_str());
+    add_label(body, buf, 32);
+    // M658 (flow-step of M181): FAT12/16 data layer; the USB
+    // mass-storage serving half is platform glue (S3-class USB).
+    add_label(body, "M658 Disk-image mount: FAT12/16 boot + root-directory layer live; USB mass-storage serving is platform glue (S3-class only).", 88);
+    // M660 (flow-step of M181): real search over a sample listing.
+    auto hits = sd_search({"/sub/Gate.sub", "/nfc/card.nfc", "/sub/door.sub"}, "gate");
+    std::snprintf(buf, sizeof buf,
+                  "M660 SD search: substring + glob live (sample query \"gate\" hits %u of 3 paths).",
+                  (unsigned)hits.size());
+    add_label(body, buf, 152);
+    // M668 (flow-step of M181): real hex dump of a sample buffer.
+    std::string dump = hex_dump((const uint8_t *)"CTF!", 4, 0);
+    std::snprintf(buf, sizeof buf, "M668 Text/hex editor: pager + hex editor live. Sample: %s",
+                  dump.c_str());
+    add_label(body, buf, 200);
+    // M659 (Platform, no tile by assignment): real manifest parse +
+    // API-compat check on a sample manifest.
+    FapManifest fm;
+    std::string ferr;
+    bool fok = fap_manifest_parse("appid=demo\nname=Demo\nfap_version=1.0\napi_version=87.1\n", fm, ferr);
+    std::snprintf(buf, sizeof buf,
+                  "M659 App catalog (.fap model): sample manifest %s, compat vs API 87.1 = %s; "
+                  "surfaces via M359/M247.",
+                  fok ? "parses" : "rejected",
+                  fok && fap_check(fm, 87, 1) == FapCompat::kCompatible ? "compatible" : "incompatible");
+    add_label(body, buf, 264);
+    // M663 (Platform, no tile): gated on the expansion bus.
+    add_gated_row(body, "M663 Expansion modules", AdapterKind::kExpansion, 328);
+    add_label(body, "Identify step live: 'EX' descriptor parse (HDMI / IMU / module-apps caps).", 352);
+    // M669 (Platform, no tile): gated on the vibro motor adapter.
+    add_gated_row(body, "M669 Vibro notifications", AdapterKind::kVibro, 392);
+    add_label(body, "Pattern table live (alert/warn/info pulse trains); enqueue refuses without the motor.", 416);
 }
 
 void partm_poll_cb(lv_timer_t *) {
@@ -184,7 +298,7 @@ const FeatureTile kPartmTiles[] = {
     {"FIDO2 Auth", "signer glue owed", apps_cb, false, FEATURE_GRID_TOOLS, 6360},
     {"TOTP Vault", "working", apps_cb, false, FEATURE_GRID_TOOLS, 6370},
     {"Sub-GHz Chat", "needs a sub-GHz sensor", sub_cb, false, FEATURE_GRID_TOOLS, 6510},
-    {"SIM800 GSM", "needs a GSM modem", apps_cb, false, FEATURE_GRID_TOOLS, 6610},
+    {"SIM800 GSM", "needs a GSM modem", files_cb, false, FEATURE_GRID_TOOLS, 6610},
     {"Signal Generator", "working", keys_cb, false, FEATURE_GRID_TOOLS, 6640},
     {"Music Player", "working", apps_cb, false, FEATURE_GRID_TOOLS, 6670},
     {"NFC Parity", "needs an NFC sensor", nfc_cb, false, FEATURE_GRID_RED, 6380},
@@ -195,6 +309,7 @@ const ScreenDef kPartmScreens[] = {
     {"partm_sub", &scr_sub, build_sub},
     {"partm_keys", &scr_keys, build_keys},
     {"partm_apps", &scr_apps, build_apps},
+    {"partm_files", &scr_files, build_files},
 };
 const PollDef kPartmPolls[] = {
     {"partm_gates", partm_poll_cb, 2000},
