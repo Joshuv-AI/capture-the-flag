@@ -21,6 +21,10 @@ g++ -O1 -g -std=c++17 -Wall -Wextra -Wno-unused-parameter \
     "$REPO/src/features/tools/tools_scripts.cpp" \
     "$REPO/src/features/dashboard/dash_update.cpp" \
     "$REPO/src/features/dashboard/dash_api.cpp" \
+    "$REPO/src/features/dashboard/dash_packs.cpp" \
+    "$REPO/src/features/dashboard/dash_agent_labels.cpp" \
+    "$REPO/src/features/dashboard/dash_bugreport.cpp" \
+    "$REPO/src/features/tools/tools_files.cpp" \
     "$REPO/src/features/dashboard/dash_http.cpp" \
     "$REPO/src/features/dashboard/dash_server.cpp" \
     "$REPO/src/features/dashboard/dash_transport.cpp" \

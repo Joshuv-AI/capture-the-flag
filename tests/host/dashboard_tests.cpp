@@ -1098,6 +1098,23 @@ static void test_w2_clock() {
 }
 
 
+static void test_bugreport_route() {
+    // FA-T12/T14 via the router: Bug-Report Bundle is its own route,
+    // distinct from Safe Export (/api/archive?safe=1) and Corpus.
+    HttpResponse r = dash_handle_request(req("GET", "/api/export/bug-report"));
+    CHECK(r.status == 200);
+    CHECK(r.content_type == "application/zip");
+    CHECK(r.body.find("manifest.json") != std::string::npos);
+    CHECK(r.body.find("state.json") != std::string::npos);
+    CHECK(r.body.find("versions.txt") != std::string::npos);
+    CHECK(r.body.find("screenshot.png") != std::string::npos); // named (missing) in manifest
+    // FA-T2 via the router: an unverifiable verdict pack is refused plainly.
+    HttpRequest bad = req("POST", "/api/packs/verdict/apply");
+    bad.body = "not-a-pack";
+    HttpResponse br = dash_handle_request(bad);
+    CHECK(br.status == 409);
+}
+
 int main() {
     test_log_source();
     test_timeline_filter();
@@ -1108,6 +1125,7 @@ int main() {
     test_update_verify();
     test_router();
     test_corpus();
+    test_bugreport_route();
     test_tuning();
     test_agent();
     test_http_wire();
