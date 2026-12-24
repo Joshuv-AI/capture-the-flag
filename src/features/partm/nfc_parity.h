@@ -61,9 +61,10 @@ bool mfkey_job_prepare(const DetectReaderSession &s, uint32_t uid,
                        std::vector<MfkeyJob> &jobs_out);
 // Solver state: kNotRun until run; the crapto1 core is the verbatim
 // port owed at integration (see header). Dictionary verification of
-// already-known keys against a job is fully implemented: a candidate
-// key is checked for parity consistency using the job's extracted
-// parity bits and the documented keystream-parity relation.
+// a candidate key against a job ALSO needs that core (scoring a key
+// means running its Crypto1 keystream against the extracted parity
+// bits), so mfkey_run_dictionary honestly reports kNeedsSolverCore
+// until the port lands - it never fabricates a found/not-found.
 enum class MfkeyState : uint8_t { kNotRun, kNeedsSolverCore, kKeyFound, kExhausted };
 struct MfkeyResult {
     MfkeyState state = MfkeyState::kNotRun;

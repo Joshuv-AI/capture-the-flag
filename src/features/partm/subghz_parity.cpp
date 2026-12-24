@@ -352,10 +352,20 @@ bool chat_frame_decode(const std::vector<uint8_t> &frame, ChatPacket &out) {
     return true;
 }
 bool ChatAssembler::feed(const ChatPacket &p, std::string &complete_out) {
+    if (have_seq && p.seq != expected_seq) {
+        // Lost or duplicated fragment: drop the partial message
+        // rather than deliver silently corrupted text.
+        partial.clear();
+        have_seq = false;
+        return false;
+    }
     partial += p.text;
+    expected_seq = (uint8_t)((p.seq + 1) & 0x3F);
+    have_seq = true;
     if (p.more) return false;
     complete_out = partial;
     partial.clear();
+    have_seq = false;
     return true;
 }
 
@@ -389,6 +399,13 @@ const char *counter_protocol_at(int i) {
 bool counter_edit_apply(SubFile &sub, uint16_t new_counter, CounterEdit &report,
                         std::string &err) {
     report.protocol = sub.protocol;
+    // Only the registered counter-mode protocols carry their counter
+    // in the low 16 bits of the saved key; editing any other saved
+    // key with this layout would corrupt it, so refuse.
+    bool known = false;
+    for (int i = 0; i < counter_protocol_count(); ++i)
+        if (sub.protocol == counter_protocol_at(i)) known = true;
+    if (!known) { err = "protocol not counter-editable"; return false; }
     // The counter rides the low 16 bits of the saved key for the
     // SLH/BFT-class layouts this tool edits (documented on the rows).
     uint64_t key = 0;
@@ -411,18 +428,18 @@ bool counter_edit_apply(SubFile &sub, uint16_t new_counter, CounterEdit &report,
 // ---------------------------------------------------------------- M654
 bool nice_ocode_feed(uint64_t frame_key, uint16_t counter, NiceOcodeResult &r) {
     // O-Code frames carry the installer code in the fixed half of the
-    // frame; two frames with the same fixed half and advancing
-    // counters confirm it (single-frame sightings stay unconfirmed).
-    static uint64_t last_fixed = 0;
-    static bool have_last = false;
+    // frame; two frames with the same fixed half and an advancing
+    // counter confirm it (single-frame sightings, replays of the same
+    // counter, and frames from another session stay unconfirmed).
     uint32_t fixed = (uint32_t)(frame_key & 0xFFFFFFFFu);
     r.frames_used += 1;
-    if (have_last && (uint32_t)last_fixed == fixed && counter > 0) {
+    if (r.have_last && r.last_fixed == fixed && counter != r.last_counter) {
         r.found = true;
         r.installer_code = (fixed >> 8) & 0xFFFFFF;
     }
-    last_fixed = fixed;
-    have_last = true;
+    r.last_fixed = fixed;
+    r.last_counter = counter;
+    r.have_last = true;
     return r.found;
 }
 bool SecurityPinFinder::next(uint32_t &pin_out) {
