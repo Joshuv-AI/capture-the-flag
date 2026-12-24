@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Capture The Flag — USB Companion Dashboard</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    background:#151b25; color:#e8ecf1; min-height:100vh;
+    font-family:'Segoe UI', Roboto, 'Liberation Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .mono { font-family:ui-monospace, 'Liberation Mono', 'DejaVu Sans Mono', monospace; }
+
+  /* top bar */
+  .topbar {
+    min-height:62px; display:flex; align-items:center; gap:18px; flex-wrap:wrap;
+    padding:8px 28px; background:#10141b; border-bottom:1px solid #232a36;
+  }
+  .mark {
+    width:34px; height:34px; border-radius:9px; background:#232a36; border:1px solid #2c3646;
+    display:flex; align-items:center; justify-content:center; flex:none;
+  }
+  .brand-name { font-size:17px; font-weight:700; letter-spacing:.2px; line-height:1.1; }
+  .brand-sub { font-size:11.5px; color:#8b94a3; margin-top:2px; }
+  .top-right { margin-left:auto; display:flex; align-items:center; }
+  .tstat { padding:0 18px; border-left:1px solid #232a36; min-width:150px; }
+  .tstat:first-child { border-left:none; }
+  .tstat .k { font-size:10px; letter-spacing:1.1px; color:#8b94a3; font-weight:700; }
+  .tstat .v { font-size:13px; font-weight:600; color:#e8ecf1; margin-top:2px; display:flex; align-items:center; gap:7px; }
+  .cdot { width:8px; height:8px; border-radius:50%; background:#3d9bff; flex:none; }
+
+  main { padding:22px 28px 28px; max-width:1440px; margin:0 auto; }
+
+  /* quick-action trio. Radius math (reel #7): panel outer 16, border 1,
+     padding >= 7 -> inner floor is 8; buttons use 8. */
+  .trio { display:grid; grid-template-columns:repeat(3, 1fr); gap:16px; }
+  @media (max-width:900px) { .trio { grid-template-columns:1fr; } .lower { grid-template-columns:1fr !important; } }
+  .qa {
+    background:#232a36; border:1px solid #2c3646; border-radius:16px;
+    padding:20px 22px 18px; min-height:188px; display:flex; flex-direction:column;
+  }
+  .qa-head { display:flex; align-items:center; gap:10px; min-height:24px; }
+  .qa-title { font-size:19px; font-weight:700; }
+  .badge {
+    font-size:10.5px; font-weight:700; letter-spacing:.6px; padding:3px 8px; border-radius:6px;
+    background:#3a2b07; color:#fbbf24; border:1px solid #92600a; white-space:nowrap;
+  }
+  .badge.plain { background:#151b25; color:#c8d2e0; border-color:#2c3646; }
+  .badge:empty { display:none; }
+  .qa-body { font-size:13px; color:#c8d2e0; line-height:1.45; margin-top:9px; min-height:57px; }
+  .qa-body .dim { color:#8b94a3; }
+  .qa-foot { margin-top:auto; }
+  .btn {
+    display:block; width:100%; text-align:center; padding:12px 0; border-radius:8px;
+    font-size:14.5px; font-weight:700; cursor:pointer; border:1px solid transparent;
+    font-family:inherit; position:relative; overflow:hidden;
+    transition:background-color 160ms ease, color 160ms ease;
+  }
+  .btn.primary { background:#1d6fd1; color:#ffffff; }
+  .btn.primary:hover { background:#2a7cd6; }
+  .btn.line { background:#151b25; border-color:#3d9bff; color:#3d9bff; }
+  .btn.line:hover { background:#12283f; }
+  .btn:disabled { opacity:.55; cursor:default; }
+  /* button-to-progress: the button's own fill is the progress bar */
+  .btn .prog { position:absolute; left:0; top:0; bottom:0; width:0%; background:rgba(255,255,255,.22); transition:width 120ms linear; }
+  .btn .lbl { position:relative; }
+  .btn.wipe { background:#2a1218; border-color:#7f1d2d; color:#fb7185; user-select:none; -webkit-user-select:none; touch-action:none; }
+  .btn.wipe .fill { position:absolute; left:0; top:0; bottom:0; width:0%; background:#7f1d2d; }
+  .btn.wipe .lbl { color:#fecdd3; }
+  .qa-note { font-size:11.5px; color:#8b94a3; margin-top:9px; text-align:center; min-height:14px; }
+  /* checkmark-draw */
+  .check { width:18px; height:18px; vertical-align:-3px; margin-right:7px; }
+  .check path { stroke:#ffffff; stroke-width:2.6; fill:none; stroke-linecap:round; stroke-linejoin:round;
+    stroke-dasharray:26; stroke-dashoffset:26; animation:draw 480ms ease forwards; }
+  @keyframes draw { to { stroke-dashoffset:0; } }
+
+  /* lower grid */
+  .lower { display:grid; grid-template-columns:1fr 408px; gap:16px; margin-top:16px; align-items:start; }
+  .panel { background:#232a36; border:1px solid #2c3646; border-radius:16px; }
+  .panel-head { display:flex; align-items:center; gap:12px; padding:16px 22px 12px; flex-wrap:wrap; }
+  .panel-title { font-size:15px; font-weight:700; }
+  .panel-head .count { font-size:12.5px; color:#8b94a3; }
+  .filters { margin-left:auto; display:flex; gap:6px; flex-wrap:wrap; }
+  .fchip {
+    font-size:11.5px; font-weight:600; color:#8b94a3; padding:4px 10px; border-radius:6px;
+    border:1px solid #2c3646; background:#151b25; cursor:pointer; font-family:inherit;
+  }
+  .fchip.on { color:#e8ecf1; border-color:#3d9bff; background:#12283f; }
+  .subfilters { display:flex; gap:8px; padding:0 22px 10px; }
+  .subfilters select, .subfilters input {
+    background:#151b25; color:#e8ecf1; border:1px solid #2c3646; border-radius:6px;
+    font-size:12px; padding:5px 8px; font-family:inherit;
+  }
+  .subfilters input { flex:1; }
+
+  /* timeline */
+  .tl { padding:2px 22px 10px; }
+  .ev { display:flex; align-items:baseline; gap:14px; padding:11px 0; border-top:1px solid #2c3646; cursor:pointer; }
+  .ev:first-child { border-top:none; }
+  .ev-time { width:62px; flex:none; font-size:12.5px; color:#8b94a3; }
+  .ev-src { width:118px; flex:none; font-size:10.5px; font-weight:700; letter-spacing:.7px; color:#3d9bff; padding-top:1px; text-transform:uppercase; }
+  .ev-src.amber { color:#fbbf24; }
+  .ev-src.rose { color:#fb7185; }
+  .ev-src.mut { color:#8b94a3; }
+  .ev-desc { font-size:13.5px; color:#e8ecf1; line-height:1.4; flex:1; }
+  .ev-desc .dim { color:#8b94a3; }
+  .ev-coord { flex:none; font-size:11.5px; color:#8b94a3; }
+  /* skeleton handoff: placeholder rows morph into records, no hard swap */
+  .skl { height:15px; border-radius:4px; background:#2c3646; margin:13px 0; animation:sklpulse 1100ms ease-in-out infinite alternate; }
+  @keyframes sklpulse { from { opacity:.45; } to { opacity:.9; } }
+  .ev-detail { border-top:1px dashed #2c3646; padding:10px 0 12px 194px; font-size:12.5px; color:#c8d2e0; }
+  .ev-detail .k { color:#8b94a3; font-size:10.5px; font-weight:700; letter-spacing:.7px; }
+  .ev-detail a { color:#3d9bff; }
+  .empty { padding:18px 0 22px; font-size:13px; color:#8b94a3; }
+
+  /* live view */
+  .live { background:#10141b; border:1px solid #2c3646; border-radius:16px; min-height:262px; display:flex; flex-direction:column; }
+  .live-head { display:flex; align-items:center; padding:14px 18px 10px; }
+  .live-title { font-size:13px; font-weight:700; letter-spacing:1px; }
+  .live-head .now { margin-left:auto; font-size:11.5px; color:#8b94a3; }
+  .live-lines { padding:2px 18px 12px; font-size:12px; line-height:1.95; overflow:hidden; }
+  .ll .t { color:#5f6b7d; }
+  .ll .s { color:#3d9bff; font-weight:700; text-transform:uppercase; }
+  .ll .s.amber { color:#fbbf24; }
+  .ll .s.rose { color:#fb7185; }
+  .ll .x { color:#c8d2e0; }
+  .ll { animation:llin 220ms ease; }
+  @keyframes llin { from { opacity:0; } to { opacity:1; } }
+
+  /* control room */
+  .ctrl { margin-top:16px; padding:16px 20px 10px; }
+  .ctrl-title { font-size:13px; font-weight:700; letter-spacing:1px; margin-bottom:6px; }
+  .crow { display:flex; align-items:baseline; gap:10px; padding:9px 0; border-top:1px solid #2c3646; }
+  .crow:first-of-type { border-top:none; }
+  .crow .k { width:118px; flex:none; font-size:11px; font-weight:700; letter-spacing:.7px; color:#8b94a3; }
+  .crow .v { font-size:13px; font-weight:600; color:#e8ecf1; }
+  .crow .d { margin-left:auto; font-size:12px; color:#8b94a3; text-align:right; }
+  .mini {
+    font-size:11.5px; font-weight:700; padding:5px 10px; border-radius:6px; cursor:pointer;
+    background:#151b25; border:1px solid #3d9bff; color:#3d9bff; font-family:inherit; margin-left:auto;
+  }
+  .ok { color:#3d9bff; }
+  .bad { color:#fb7185; }
+
+  /* toast queue: one at a time, never a pile */
+  #toasts { position:fixed; right:20px; bottom:20px; width:320px; z-index:50; }
+  .toast {
+    background:#232a36; border:1px solid #2c3646; border-radius:8px; padding:12px 14px;
+    font-size:13px; color:#e8ecf1; margin-top:8px; box-shadow:0 8px 24px rgba(0,0,0,.4);
+    animation:llin 200ms ease;
+  }
+  .toast .tk { font-size:10px; font-weight:700; letter-spacing:1px; color:#8b94a3; }
+</style>
+</head>
+<body>
+
+  <div class="topbar">
+    <div class="mark">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+        <path d="M5 21V4" stroke="#e8ecf1" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="M5 4.8c3.2-1.9 5.4 1.7 9.5 0v8.6c-4.1 1.7-6.3-1.9-9.5 0" fill="#3d9bff"/>
+      </svg>
+    </div>
+    <div>
+      <div class="brand-name">Capture The Flag</div>
+      <div class="brand-sub">USB companion dashboard · served from this device</div>
+    </div>
+    <div class="top-right">
+      <div class="tstat">
+        <div class="k">CONNECTION</div>
+        <div class="v"><span class="cdot"></span><span id="st-conn">Connected · USB</span></div>
+      </div>
+      <div class="tstat">
+        <div class="k">SENTRY POSTURE</div>
+        <div class="v" id="st-posture">—</div>
+      </div>
+      <div class="tstat">
+        <div class="k">LOGGING</div>
+        <div class="v" id="st-logging">—</div>
+      </div>
+    </div>
+  </div>
+
+  <main>
+    <div class="trio">
+
+      <div class="qa">
+        <div class="qa-head">
+          <div class="qa-title">Update</div>
+          <span class="badge" id="upd-badge"></span>
+        </div>
+        <div class="qa-body" id="upd-body">Checking this device for updates…</div>
+        <div class="qa-foot">
+          <button class="btn primary" id="upd-btn" disabled><span class="prog"></span><span class="lbl">Check for updates</span></button>
+        </div>
+      </div>
+
+      <div class="qa">
+        <div class="qa-head">
+          <div class="qa-title">Safe Export</div>
+          <span class="badge plain">SHARE-READY</span>
+        </div>
+        <div class="qa-body">
+          One archive of everything logged — PCAP references, JSON, CSV and KML with a hash manifest.
+          <span class="dim">Your own devices, networks and location are stripped out.</span>
+        </div>
+        <div class="qa-foot">
+          <button class="btn line" id="exp-btn"><span class="prog"></span><span class="lbl">Export safe copy</span></button>
+        </div>
+      </div>
+
+      <div class="qa">
+        <div class="qa-head">
+          <div class="qa-title">Wipe</div>
+        </div>
+        <div class="qa-body">
+          Clears everything stored on the device — logs, captures, baselines and personal data.
+          <span class="dim">Firmware stays installed.</span>
+        </div>
+        <div class="qa-foot">
+          <button class="btn wipe" id="wipe-btn"><span class="fill"></span><span class="lbl">Press and hold to wipe</span></button>
+          <div class="qa-note">Hold for 3 seconds. Releasing early cancels.</div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="lower">
+
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">Timeline</div>
+          <div class="count" id="tl-count">Loading records…</div>
+          <div class="filters" id="tl-chips">
+            <button class="fchip on" data-feature="">All</button>
+            <button class="fchip" data-feature="sentry">Sentry</button>
+            <button class="fchip" data-feature="wifi">Wi-Fi</button>
+            <button class="fchip" data-feature="ble">Bluetooth</button>
+            <button class="fchip" data-feature="tracker">Trackers</button>
+          </div>
+        </div>
+        <div class="subfilters">
+          <select id="tl-type" aria-label="Detection type">
+            <option value="">All types</option>
+            <option value="detection">Detections</option>
+            <option value="sighting">Sightings</option>
+            <option value="capture">Captures</option>
+            <option value="sentry-alert">Sentry alerts</option>
+            <option value="log-sealed">Sealed log segments</option>
+            <option value="state">State changes</option>
+          </select>
+          <input id="tl-subject" type="text" placeholder="Filter by device or network">
+        </div>
+        <div class="tl" id="tl">
+          <div class="skl" style="width:92%"></div>
+          <div class="skl" style="width:78%"></div>
+          <div class="skl" style="width:85%"></div>
+          <div class="skl" style="width:64%"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="live">
+          <div class="live-head">
+            <div class="live-title">LIVE VIEW</div>
+            <div class="now mono" id="live-clock"></div>
+          </div>
+          <div class="live-lines mono" id="live"></div>
+        </div>
+
+        <div class="panel ctrl">
+          <div class="ctrl-title">DEVICE STATE</div>
+          <div class="crow">
+            <div class="k">STORAGE</div>
+            <div class="v" id="cs-storage">—</div>
+            <div class="d" id="cs-storage-d"></div>
+          </div>
+          <div class="crow">
+            <div class="k">LOG INTEGRITY</div>
+            <div class="v" id="cs-integrity">Not checked yet</div>
+            <button class="mini" id="verify-btn">Verify</button>
+          </div>
+          <div class="crow">
+            <div class="k">DEFINITION PACKS</div>
+            <div class="v" id="cs-packs">—</div>
+            <button class="mini" id="packs-btn">Update packs</button>
+          </div>
+          <div class="crow">
+            <div class="k">FULL EXPORT</div>
+            <div class="v">Everything, unredacted</div>
+            <button class="mini" id="exp-full-btn">Export all</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <div id="toasts"></div>
+
+<script>
+"use strict";
+var $ = function(id){ return document.getElementById(id); };
+var state = { filterFeature:"", lastLiveId:0, recordsTotal:0 };
+
+/* ---------- toast queue ---------- */
+var toastQ = [], toastBusy = false;
+function toast(kind, text){
+  toastQ.push({kind:kind, text:text});
+  if (!toastBusy) nextToast();
+}
+function nextToast(){
+  var t = toastQ.shift();
+  if (!t) { toastBusy = false; return; }
+  toastBusy = true;
+  var el = document.createElement("div");
+  el.className = "toast";
+  var k = document.createElement("div"); k.className = "tk"; k.textContent = t.kind;
+  var b = document.createElement("div"); b.textContent = t.text;
+  el.appendChild(k); el.appendChild(b);
+  $("toasts").appendChild(el);
+  setTimeout(function(){ el.remove(); nextToast(); }, 4200);
+}
+
+/* ---------- helpers ---------- */
+function fmtTime12(ts){
+  var d = new Date(ts * 1000);
+  var h = d.getHours(), m = d.getMinutes();
+  var ap = h >= 12 ? "PM" : "AM"; h = h % 12; if (h === 0) h = 12;
+  return h + ":" + (m < 10 ? "0" : "") + m + " " + ap;
+}
+function fmtClock(ts){
+  var d = new Date(ts * 1000);
+  function p(n){ return (n < 10 ? "0" : "") + n; }
+  return p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+}
+function fmtBytes(n){
+  if (n >= 1073741824) return (n / 1073741824).toFixed(1) + " GB";
+  if (n >= 1048576) return (n / 1048576).toFixed(1) + " MB";
+  if (n >= 1024) return (n / 1024).toFixed(1) + " KB";
+  return n + " B";
+}
+function getJSON(url, cb){
+  fetch(url).then(function(r){ return r.json(); }).then(cb).catch(function(){
+    toast("CONNECTION", "The device did not answer. Check the USB connection.");
+  });
+}
+function postJSON(url, body, headers, cb){
+  var opts = { method:"POST", headers: headers || {}, body: body || "" };
+  fetch(url, opts).then(function(r){ return r.json(); }).then(cb).catch(function(){
+    toast("CONNECTION", "The device did not answer. Check the USB connection.");
+  });
+}
+/* counter odometer: rolls the displayed number toward the target */
+function odometer(el, target){
+  var cur = parseInt(el.getAttribute("data-v") || "0", 10);
+  if (cur === target) { el.textContent = target.toLocaleString("en-US"); return; }
+  var step = Math.max(1, Math.round(Math.abs(target - cur) / 12));
+  var dir = target > cur ? 1 : -1;
+  clearInterval(el._odo);
+  el._odo = setInterval(function(){
+    cur += dir * step;
+    if ((dir > 0 && cur >= target) || (dir < 0 && cur <= target)) { cur = target; clearInterval(el._odo); }
+    el.setAttribute("data-v", cur);
+    el.textContent = cur.toLocaleString("en-US");
+  }, 30);
+}
+var CHECK = '<svg class="check" viewBox="0 0 18 18"><path d="M3 9.5 L7.2 13.5 L15 4.5"/></svg>';
+function buttonDone(btn, label){
+  btn.querySelector(".lbl").innerHTML = CHECK + label;
+  btn.querySelector(".prog").style.width = "0%";
+}
+
+/* ---------- device state ---------- */
+function loadState(){
+  getJSON("/api/state", function(s){
+    state.recordsTotal = s.records_total;
+    $("st-posture").textContent = s.sentry_posture === "unknown" ? "—" :
+      s.sentry_posture.charAt(0).toUpperCase() + s.sentry_posture.slice(1) +
+      (s.sentry_coverage === "reduced" ? " · reduced coverage" : "");
+    $("st-logging").textContent = s.sd_present
+      ? "SD card present" + (s.sd_logging ? " · Logging" : " · Not logging")
+      : (s.internal_rotating ? "No SD card · Sentry rotating internally" : "No SD card");
+    $("cs-storage").textContent = s.sd_present
+      ? "SD card · " + fmtBytes(s.sd_free_bytes) + " free of " + fmtBytes(s.sd_total_bytes)
+      : "No SD card";
+    $("cs-storage-d").textContent = s.internal_rotating ? "Sentry rotating internally" : "";
+    var c = $("tl-count");
+    c.innerHTML = "";
+    var n = document.createElement("span"); n.id = "tl-count-n"; n.setAttribute("data-v", "0");
+    c.appendChild(n);
+    c.appendChild(document.createTextNode(" records on device · " + s.detections_today + " detections today"));
+    odometer(n, s.records_total);
+  });
+}
+
+/* ---------- update ---------- */
+var updateKinds = [];
+function loadUpdate(){
+  getJSON("/api/update", function(u){
+    var badge = $("upd-badge"), body = $("upd-body"), btn = $("upd-btn");
+    updateKinds = u.available.map(function(c){ return c.kind; });
+    if (u.available.length) {
+      var c0 = u.available[0];
+      badge.textContent = (c0.kind === "firmware" ? "FIRMWARE " : "DEFINITIONS ") + c0.version + " AVAILABLE";
+      badge.className = "badge";
+      body.textContent = c0.notes || "An update is available for this device.";
+      btn.disabled = false;
+      btn.querySelector(".lbl").textContent = "Update now";
+    } else {
+      badge.textContent = "";
+      body.innerHTML = "This device is up to date." +
+        (u.unverified_count ? ' <span class="dim">' + u.unverified_count +
+          " update candidate(s) were rejected — signature check failed.</span>" : "");
+      btn.disabled = false;
+      btn.querySelector(".lbl").textContent = "Check again";
+    }
+  });
+}
+$("upd-btn").addEventListener("click", function(){
+  var btn = this;
+  if (!updateKinds.length) { loadUpdate(); return; }
+  btn.disabled = true;
+  var kind = updateKinds[0];
+  btn.querySelector(".prog").style.width = "45%";
+  btn.querySelector(".lbl").textContent = "Applying update…";
+  postJSON("/api/update/apply", JSON.stringify({kind: kind}), {"content-type":"application/json"}, function(r){
+    if (r.ok) {
+      btn.querySelector(".prog").style.width = "100%";
+      setTimeout(function(){ buttonDone(btn, "Updated"); loadUpdate(); loadState(); }, 200);
+      toast("UPDATE", r.message);
+    } else {
+      btn.querySelector(".prog").style.width = "0%";
+      btn.querySelector(".lbl").textContent = "Update now";
+      btn.disabled = false;
+      toast("UPDATE", r.message);
+    }
+  });
+});
+
+/* ---------- exports ---------- */
+function runExport(safe, btn){
+  var lbl = btn.querySelector(".lbl"), prog = btn.querySelector(".prog");
+  var old = lbl.textContent;
+  btn.disabled = true; lbl.textContent = "Preparing archive…";
+  fetch("/api/archive?safe=" + (safe ? "1" : "0")).then(function(r){
+    var total = parseInt(r.headers.get("content-length") || "0", 10);
+    var reader = r.body.getReader(), got = 0, chunks = [];
+    function pump(){
+      return reader.read().then(function(res){
+        if (res.done) {
+          var blob = new Blob(chunks, {type:"application/zip"});
+          var a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = safe ? "ctf-safe-export.zip" : "ctf-export.zip";
+          a.click();
+          setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+          buttonDone(btn, "Exported");
+          toast(safe ? "SAFE EXPORT" : "EXPORT", "Archive downloaded with its hash manifest.");
+          setTimeout(function(){ lbl.textContent = old; btn.disabled = false; }, 2600);
+          return;
+        }
+        chunks.push(res.value); got += res.value.length;
+        if (total > 0) prog.style.width = Math.round(got * 100 / total) + "%";
+        lbl.textContent = "Downloading… " + fmtBytes(got);
+        return pump();
+      });
+    }
+    return pump();
+  }).catch(function(){
+    btn.disabled = false; lbl.textContent = old; prog.style.width = "0%";
+    toast("EXPORT", "The export failed. Check the USB connection and try again.");
+  });
+}
+$("exp-btn").addEventListener("click", function(){ runExport(true, this); });
+$("exp-full-btn").addEventListener("click", function(){
+  var b = $("exp-btn"); runExport(false, b);
+});
+
+/* ---------- wipe: press-and-hold, fill drains on early release ---------- */
+(function(){
+  var btn = $("wipe-btn"), fill = btn.querySelector(".fill"), lbl = btn.querySelector(".lbl");
+  var HOLD_MS = 3000, raf = 0, t0 = 0, fired = false;
+  function frame(){
+    var held = performance.now() - t0;
+    var pct = Math.min(100, held * 100 / HOLD_MS);
+    fill.style.width = pct + "%";
+    if (held >= HOLD_MS) { fire(); return; }
+    raf = requestAnimationFrame(frame);
+  }
+  function drain(){
+    var w = parseFloat(fill.style.width) || 0;
+    if (w <= 0) { fill.style.width = "0%"; return; }
+    fill.style.width = Math.max(0, w - 4) + "%";
+    raf = requestAnimationFrame(drain);
+  }
+  function fire(){
+    fired = true;
+    lbl.textContent = "Wiping…";
+    postJSON("/api/wipe", "", {"x-ctf-hold-ms": String(HOLD_MS)}, function(r){
+      fill.style.width = "0%";
+      lbl.textContent = "Press and hold to wipe";
+      fired = false;
+      toast("WIPE", r.message);
+      if (r.ok) { loadState(); loadTimeline(); }
+    });
+  }
+  btn.addEventListener("pointerdown", function(e){
+    if (fired) return;
+    e.preventDefault();
+    btn.setPointerCapture(e.pointerId);
+    cancelAnimationFrame(raf);
+    t0 = performance.now();
+    raf = requestAnimationFrame(frame);
+  });
+  function release(){
+    if (fired) return;
+    cancelAnimationFrame(raf);
+    drain();
+  }
+  btn.addEventListener("pointerup", release);
+  btn.addEventListener("pointercancel", release);
+})();
+
+/* ---------- timeline ---------- */
+function srcClass(r){
+  if (r.type === "sentry-alert") return "amber";
+  if (r.feature === "signed-logs" || r.type === "log-sealed") return "mut";
+  return "";
+}
+function renderTimeline(records){
+  var tl = $("tl");
+  tl.innerHTML = "";
+  if (!records.length) {
+    var d = document.createElement("div");
+    d.className = "empty";
+    d.textContent = "No records match. When a feature logs something, it appears here with its source.";
+    tl.appendChild(d);
+    return;
+  }
+  records.forEach(function(r){
+    var ev = document.createElement("div");
+    ev.className = "ev";
+    var t = document.createElement("div"); t.className = "ev-time mono"; t.textContent = fmtTime12(r.ts);
+    var s = document.createElement("div"); s.className = "ev-src " + srcClass(r); s.textContent = r.feature.replace(/-/g, " ");
+    var desc = document.createElement("div"); desc.className = "ev-desc"; desc.textContent = r.summary || r.subject;
+    ev.appendChild(t); ev.appendChild(s); ev.appendChild(desc);
+    if (r.lat !== undefined && r.lon !== undefined) {
+      var c = document.createElement("div"); c.className = "ev-coord mono";
+      c.textContent = Math.abs(r.lat).toFixed(4) + "° " + (r.lat >= 0 ? "N" : "S") + ", " +
+                      Math.abs(r.lon).toFixed(4) + "° " + (r.lon >= 0 ? "E" : "W");
+      ev.appendChild(c);
+    }
+    ev.addEventListener("click", function(){ toggleDetail(ev, r); });
+    tl.appendChild(ev);
+  });
+}
+function toggleDetail(ev, r){
+  var next = ev.nextSibling;
+  if (next && next.className === "ev-detail") { next.remove(); return; }
+  getJSON("/api/record?id=" + r.id, function(res){
+    var d = document.createElement("div");
+    d.className = "ev-detail";
+    var rec = res.record;
+    var lines = [];
+    lines.push('<span class="k">SUBJECT</span> ' + rec.subject);
+    lines.push('<span class="k">TYPE</span> ' + rec.type + ' · <span class="k">SOURCE</span> ' + rec.feature);
+    if (rec.evidence && rec.evidence.length) {
+      lines.push('<span class="k">EVIDENCE BUNDLE</span> ' + rec.evidence.map(function(e){
+        return '<a href="/api/export?format=json" download>' + e + "</a>";
+      }).join(" · "));
+    } else {
+      lines.push('<span class="k">EVIDENCE BUNDLE</span> none attached to this record');
+    }
+    d.innerHTML = lines.join("<br>");
+    ev.parentNode.insertBefore(d, ev.nextSibling);
+  });
+}
+function loadTimeline(){
+  var q = "/api/timeline?count=100";
+  if (state.filterFeature) q += "&feature=" + encodeURIComponent(state.filterFeature);
+  var ty = $("tl-type").value;
+  if (ty) q += "&type=" + encodeURIComponent(ty);
+  var subj = $("tl-subject").value.trim();
+  if (subj) q += "&subject=" + encodeURIComponent(subj);
+  getJSON(q, function(res){ renderTimeline(res.records); });
+}
+$("tl-chips").addEventListener("click", function(e){
+  var b = e.target.closest(".fchip"); if (!b) return;
+  var chips = this.querySelectorAll(".fchip");
+  for (var i = 0; i < chips.length; i++) chips[i].classList.remove("on");
+  b.classList.add("on");
+  state.filterFeature = b.getAttribute("data-feature");
+  loadTimeline();
+});
+$("tl-type").addEventListener("change", loadTimeline);
+var subjTimer = 0;
+$("tl-subject").addEventListener("input", function(){
+  clearTimeout(subjTimer);
+  subjTimer = setTimeout(loadTimeline, 300);
+});
+
+/* ---------- live view ---------- */
+function pushLive(r){
+  var box = $("live");
+  var line = document.createElement("div");
+  line.className = "ll";
+  var cls = r.type === "sentry-alert" ? "amber" : "";
+  line.innerHTML = "";
+  var t = document.createElement("span"); t.className = "t"; t.textContent = fmtClock(r.ts) + " ";
+  var s = document.createElement("span"); s.className = "s " + cls; s.textContent = r.feature + " ";
+  var x = document.createElement("span"); x.className = "x"; x.textContent = r.summary || r.subject;
+  line.appendChild(t); line.appendChild(s); line.appendChild(x);
+  box.appendChild(line);
+  while (box.children.length > 9) box.removeChild(box.firstChild);
+  if (r.id > state.lastLiveId) state.lastLiveId = r.id;
+}
+function pollLive(){
+  getJSON("/api/live?after=" + state.lastLiveId, function(res){
+    res.records.forEach(pushLive);
+  });
+}
+setInterval(function(){ $("live-clock").textContent = fmtClock(Math.floor(Date.now() / 1000)); }, 1000);
+setInterval(pollLive, 2000);
+
+/* ---------- control room ---------- */
+$("verify-btn").addEventListener("click", function(){
+  var v = $("cs-integrity");
+  v.textContent = "Checking signed segments…";
+  postJSON("/api/verify", "", {}, function(r){
+    v.innerHTML = r.ok ? 'Signed · <span class="ok">Verified</span>' : '<span class="bad">' + r.message + "</span>";
+    toast("LOG INTEGRITY", r.message);
+  });
+});
+function loadPacks(){
+  getJSON("/api/packs", function(res){
+    var v = $("cs-packs");
+    if (!res.packs.length) { v.textContent = "No packs loaded"; return; }
+    v.textContent = res.packs.map(function(p){ return p.name + " " + p.version; }).join(" · ");
+  });
+}
+$("packs-btn").addEventListener("click", function(){
+  postJSON("/api/packs/update", "", {}, function(r){
+    toast("DEFINITION PACKS", r.message);
+    if (r.ok) loadPacks();
+  });
+});
+
+/* ---------- boot ---------- */
+loadState();
+loadUpdate();
+loadTimeline();
+loadPacks();
+pollLive();
+</script>
+</body>
+</html>
