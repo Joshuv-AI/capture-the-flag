@@ -45,9 +45,20 @@ struct LfTag {
 };
 
 // Encode a tag to its on-air bit frame (one byte per bit, 0/1).
+// Raw-only protocols take raw_hex in right-aligned numeric form:
+// frames whose length is not a multiple of 4 (26/37-bit) are entered
+// padded to a whole nibble with leading zeros.
 bool lf_encode(const LfTag &tag, std::vector<uint8_t> &bits_out, std::string &err);
 // Decode: tries every parsed protocol whose length matches and whose
 // parity/CRC validates; raw-only protocols match on exact length.
+// Two honest ambiguities at this layer: (1) the 26-bit Wiegand family
+// (H10301/AWID/Pyramid) shares one frame + parity scheme, so decode
+// resolves to the canonical H10301 entry - AWID/Pyramid remain
+// distinct encode/add-manually entries; (2) FDX-A is not a decode
+// candidate - its frame is bit-identical to FDX-B here and only the
+// front-end's on-air coding can tell them apart, so decode reports
+// FDX-B. The first raw-only protocol at a given length is the raw
+// fallback for frames no parsed protocol validates.
 bool lf_decode(const std::vector<uint8_t> &bits, LfTag &out);
 // Human one-liner, e.g. "EM4100 ID: 0102030405".
 std::string lf_describe(const LfTag &tag);

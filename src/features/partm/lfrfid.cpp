@@ -77,13 +77,20 @@ bool hex_to_bits(const std::string &hex, std::vector<uint8_t> &bits) {
     return true;
 }
 std::string bits_to_hex(const std::vector<uint8_t> &bits) {
+    // Right-aligned numeric form: pad with leading zero bits to a
+    // whole nibble, so the hex reads as the frame's integer value and
+    // lf_encode's raw path (which drops leading zero padding) round-
+    // trips frames whose length is not a multiple of 4 (26/37-bit).
     std::string s;
     char buf[2];
-    for (size_t i = 0; i < bits.size(); i += 4) {
+    size_t lead = (4 - bits.size() % 4) % 4;
+    std::vector<uint8_t> padded(lead, 0);
+    padded.insert(padded.end(), bits.begin(), bits.end());
+    for (size_t i = 0; i < padded.size(); i += 4) {
         int v = 0;
         for (int k = 0; k < 4; ++k) {
             v <<= 1;
-            if (i + k < bits.size()) v |= bits[i + k] & 1;
+            v |= padded[i + k] & 1;
         }
         std::snprintf(buf, sizeof buf, "%X", v);
         s += buf[0];
@@ -216,10 +223,17 @@ bool lf_encode(const LfTag &tag, std::vector<uint8_t> &bits_out, std::string &er
     } else if (p.parsed) ok = encode_wiegand26(tag, bits_out);
     else {
         // Raw-only: add-manually raw bit string, sized to the frame.
+        // Hex is right-aligned numeric form: frames whose length is
+        // not a multiple of 4 (26/37-bit) are entered padded to a
+        // whole nibble with leading zeros; non-zero leading bits
+        // beyond the frame length are a real length mismatch.
         std::vector<uint8_t> raw;
         if (!hex_to_bits(tag.raw_hex, raw)) { err = "raw frame must be hex"; return false; }
-        if ((int)raw.size() != p.bits) { err = "raw frame length mismatch"; return false; }
-        bits_out = raw;
+        if ((int)raw.size() < p.bits) { err = "raw frame length mismatch"; return false; }
+        size_t excess = raw.size() - (size_t)p.bits;
+        for (size_t i = 0; i < excess; ++i)
+            if (raw[i]) { err = "raw frame length mismatch"; return false; }
+        bits_out.assign(raw.begin() + (long)excess, raw.end());
         ok = true;
     }
     if (!ok) err = "encode failed";
@@ -230,11 +244,19 @@ bool lf_decode(const std::vector<uint8_t> &bits, LfTag &out) {
     for (int i = 0; i < lf_protocol_count(); ++i) {
         const LfProtocol &p = kProtocols[i];
         if ((int)bits.size() != p.bits) continue;
+        // FDX-A is NOT a decode candidate: at this bit layer its frame
+        // is indistinguishable from FDX-B (the on-air coding differs,
+        // a front-end concern), and it sorts before FDX-B in the
+        // table, so accepting it here would mislabel every real
+        // FDX-B frame as FDX-A. Decode identifies FDX-B; FDX-A stays
+        // encode/add-manually only until the front-end can tell the
+        // two apart on air.
+        if (std::strcmp(p.name, "FDX-A") == 0) continue;
         LfTag t;
         t.proto = i;
         bool ok = false;
         if (std::strcmp(p.name, "EM4100") == 0) ok = decode_em4100(bits, t);
-        else if (std::strcmp(p.name, "FDX-B") == 0 || std::strcmp(p.name, "FDX-A") == 0) ok = decode_fdxb(bits, t);
+        else if (std::strcmp(p.name, "FDX-B") == 0) ok = decode_fdxb(bits, t);
         else if (p.parsed) ok = decode_wiegand26(bits, t);
         else { t.raw_hex = bits_to_hex(bits); ok = true; }
         if (ok) { out = t; return true; }
@@ -247,7 +269,8 @@ std::string lf_describe(const LfTag &tag) {
     const LfProtocol &p = kProtocols[tag.proto];
     char buf[96];
     if (p.parsed && p.has_facility)
-        std::snprintf(buf, sizeof buf, "%s FC: %u Card: %u", p.name, tag.facility, tag.card);
+        std::snprintf(buf, sizeof buf, "%s FC: %u Card: %llu", p.name, tag.facility,
+                      (unsigned long long)tag.card);
     else if (p.parsed)
         std::snprintf(buf, sizeof buf, "%s ID: %llu", p.name, (unsigned long long)tag.card);
     else
@@ -330,8 +353,13 @@ LfRaw lfraw_from_manchester(const std::vector<uint8_t> &bits, int half_bit_us) {
 bool T5577::locked(int pg, int blk) const {
     if (pg < 0 || pg > 1 || blk < 0 || blk > 7) return true;
     // Block lock bits ride the top byte of the page config block in
-    // the editor model: bit (24+blk) of page-config locks block blk.
-    return (page[pg][0] >> (24 + blk)) & 1u;
+    // the editor model: bit (24+blk) of page-config locks block blk,
+    // EXCEPT block 4: bit 28 is the config word's password-mode flag
+    // (t5577_config_encode), so block 4's lock bit sits at bit 23
+    // (the one spare bit above the max-block field). Without this,
+    // t5577_set_password() would silently lock block 4.
+    int bit = (blk == 4) ? 23 : 24 + blk;
+    return (page[pg][0] >> bit) & 1u;
 }
 uint32_t t5577_config_encode(const T5577Config &c) {
     uint32_t v = 0;
@@ -471,7 +499,10 @@ uint32_t LfFuzzer::remaining() const {
         case LfFuzzMode::kSequential:
             return range_hi >= range_lo + cursor ? (range_hi - (range_lo + cursor)) + 1 : 0;
         case LfFuzzMode::kRandom: return 0xFFFFFFFFu; // unbounded until stopped
-        case LfFuzzMode::kUidSearch: return range_hi > range_lo ? 32 - cursor : 0;
+        case LfFuzzMode::kUidSearch:
+            // Clamp: cursor can pass 32 on wide ranges; the unsigned
+            // subtraction would wrap to ~4 billion "remaining".
+            return (range_hi > range_lo && cursor < 32) ? 32 - cursor : 0;
     }
     return 0;
 }
