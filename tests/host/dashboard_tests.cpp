@@ -1113,6 +1113,8 @@ static void test_bugreport_route() {
     bad.body = "not-a-pack";
     HttpResponse br = dash_handle_request(bad);
     CHECK(br.status == 409);
+}
+
 // DC-3 (G4) API: label stats ride alongside the sentry knob
 // declarations; absent when the corpus is empty.
 static ctf::ObservationRecord label_rec(const char *cls, const char *lab) {
