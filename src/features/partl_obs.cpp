@@ -3,6 +3,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <new>
 
 #include "features/tools/ctf_crypto.h"
 
@@ -111,7 +112,14 @@ ctf::ObservationRecord obs_from_tower_point(const TowerLogSeries &t,
 // ---------------- (2) M632 probe corpus (scoped) ----------------
 namespace {
 constexpr std::size_t kMaxProbeEntries = 256;
-ProbeCorpusEntry g_probe[kMaxProbeEntries];
+// DRAM budget (integration link fix, Dec 24 2026): this corpus is
+// SESSION-SCOPED by its own spec -- it exists only between
+// probe_corpus_begin() and end/TTL-expiry -- yet it held 256 x 136 B =
+// 34,816 B of static BSS permanently. The store is now allocated at
+// begin and freed at wipe (end/expiry), which is exactly its stated
+// lifecycle. If allocation fails, begin leaves the corpus unbegun:
+// record/count/at honestly report an inactive corpus.
+ProbeCorpusEntry *g_probe = nullptr;
 std::size_t g_probe_count = 0;
 bool g_probe_begun = false;
 uint32_t g_probe_begin_s = 0;
@@ -119,7 +127,8 @@ uint32_t g_probe_ttl_s = 0;
 std::size_t g_br_drained = 0;
 
 void probe_wipe() {
-    for (std::size_t i = 0; i < kMaxProbeEntries; i++) g_probe[i] = ProbeCorpusEntry{};
+    delete[] g_probe;
+    g_probe = nullptr;
     g_probe_count = 0;
     g_probe_begun = false;
 }
@@ -127,6 +136,8 @@ void probe_wipe() {
 
 void probe_corpus_begin(uint32_t now_s, uint32_t ttl_s) {
     probe_wipe();
+    g_probe = new (std::nothrow) ProbeCorpusEntry[kMaxProbeEntries]();
+    if (g_probe == nullptr) return;  // no store: session honestly not begun
     g_probe_begun = true;
     g_probe_begin_s = now_s;
     g_probe_ttl_s = ttl_s ? ttl_s : kProbeCorpusDefaultTtlS;
@@ -160,7 +171,7 @@ std::size_t probe_corpus_count(uint32_t now_s) {
 }
 
 const ProbeCorpusEntry *probe_corpus_at(std::size_t i) {
-    return i < g_probe_count ? &g_probe[i] : nullptr;
+    return (g_probe != nullptr && i < g_probe_count) ? &g_probe[i] : nullptr;
 }
 
 std::size_t probe_corpus_drain_br_log(uint32_t now_s) {

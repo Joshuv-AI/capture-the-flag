@@ -17,21 +17,36 @@ namespace {
 // build, so each detector keeps the 16 most relevant distinct ids.
 constexpr std::size_t kMaxIds = 16;
 
+// DRAM budget (integration link fix, Dec 24 2026): these sets are only
+// ever added to, membership-tested, and counted -- the id strings are
+// never read back -- so each entry stores a 64-bit FNV-1a hash of the
+// id instead of the 18-char string: 292 B -> 136 B per set, 11 sets.
+uint64_t id_hash(const char *id) {
+    uint64_t h = 1469598103934665603ULL;
+    for (const unsigned char *p = reinterpret_cast<const unsigned char *>(id);
+         *p != 0; ++p) {
+        h ^= *p;
+        h *= 1099511628211ULL;
+    }
+    return h;
+}
 struct IdSet {
-    char ids[kMaxIds][18];
+    uint64_t ids[kMaxIds];
     std::size_t count = 0;
     bool add(const char *id) {  // true when newly added
+        const uint64_t h = id_hash(id);
         for (std::size_t i = 0; i < count; ++i)
-            if (std::strcmp(ids[i], id) == 0) return false;
+            if (ids[i] == h) return false;
         if (count < kMaxIds) {
-            std::snprintf(ids[count], sizeof(ids[count]), "%s", id);
+            ids[count] = h;
             ++count;
         }
         return true;
     }
     bool has(const char *id) const {
+        const uint64_t h = id_hash(id);
         for (std::size_t i = 0; i < count; ++i)
-            if (std::strcmp(ids[i], id) == 0) return true;
+            if (ids[i] == h) return true;
         return false;
     }
 };

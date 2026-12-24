@@ -7,10 +7,23 @@ namespace {
 
 constexpr std::size_t kUniqCap = 64;
 
+// DRAM budget (integration link fix, Dec 24 2026): a Uniq entry is used
+// only for identity matching + last-seen recency (the id string is never
+// read back), so it stores a 64-bit FNV-1a hash of the id instead of the
+// 18-char string: 24 B -> 16 B per entry, 64 entries x 2 sets.
 struct Uniq {
-    char id[18];
+    uint64_t id_hash;
     uint32_t last_seen_s;
 };
+uint64_t uniq_hash(const char *id) {
+    uint64_t h = 1469598103934665603ULL;
+    for (const unsigned char *p = reinterpret_cast<const unsigned char *>(id);
+         *p != 0; ++p) {
+        h ^= *p;
+        h *= 1099511628211ULL;
+    }
+    return h;
+}
 Uniq g_wifi[kUniqCap];
 std::size_t g_wifi_count = 0;
 Uniq g_ble[kUniqCap];
@@ -23,16 +36,17 @@ uint32_t g_last_redraw_s = 0;
 bool g_sweep_pending = false;
 
 void uniq_touch(Uniq *set, std::size_t &count, const char *id, uint32_t now_s) {
+    const uint64_t h = uniq_hash(id);
     std::size_t oldest = 0;
     for (std::size_t i = 0; i < count; ++i) {
-        if (std::strcmp(set[i].id, id) == 0) {
+        if (set[i].id_hash == h) {
             set[i].last_seen_s = now_s;
             return;
         }
         if (set[i].last_seen_s < set[oldest].last_seen_s) oldest = i;
     }
     const std::size_t slot = count < kUniqCap ? count++ : oldest;
-    std::snprintf(set[slot].id, 18, "%s", id);
+    set[slot].id_hash = h;
     set[slot].last_seen_s = now_s;
 }
 

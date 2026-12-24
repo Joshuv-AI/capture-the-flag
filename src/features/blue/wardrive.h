@@ -62,7 +62,7 @@ enum ReconState : uint8_t {
 };
 constexpr uint32_t kReconGoal = 20;  // classified observations to complete
 
-void recon_reset();
+void recon_mission_reset();  // renamed: companion_radio owns recon_reset() (M630 recon DB)
 void recon_start_wifi();  // M169
 void recon_start_ble();   // M170
 uint8_t recon_state();
