@@ -652,6 +652,7 @@ itself.
 | M54 | Door Census | Blue | Premises & Doors | Tile | — |
 | M55 | Door Posture | Blue | Premises & Doors | Flow-step | M54 Door Census |
 | M56 | Threshold Lab (Red pair to Door Census) | Blue | Premises & Doors | Flow-step | M54 Door Census (buttons live on M55 Door Posture screens; model §3 rule 8) |
+| M674 | Register / POS Census (cash register & POS terminal detection) | Blue | Premises & Doors | Tile | — (DETECTION ONLY — Joshua, Dec 24, 2026, 5:22 AM ET: identify + log registers/POS terminals only; NO interaction, NO Red pair; beside the M54 Door Census in the Blue census family — see docs/POS-CENSUS.md) |
 | M57 | Definition Updates | Settings | Updates | Settings entry | — |
 | M58 | Signed plain-language reporting (Ed25519 logs) | Blue | Logs & Reports | Tile | — |
 | M59 | GPS-tagged logs | Blue | Logs & Reports | Detail element | element of the M58/M8 reports surface (design screen 16) |
@@ -1331,3 +1332,16 @@ bound (~10, one screen or one short swipe).
 sampling remains unrun (carried from Part 1). (c) The F-rows hold
 F-numbers until the matrix merge pass assigns real M-numbers;
 their homes carry over unchanged at that merge, skipping F37–F48.
+
+---
+
+## Addendum — Dec 24, 2026 (5:22 AM ET), POS detection row
+
+**M674 Register / POS Census** added above (Part 2, after M56):
+Blue → Premises & Doors, Tile, beside the M54 Door Census — the Blue
+census family home (the Camera Census's Red → Cameras home is the
+offensive mirror; M674 has no Red pair by Joshua's detection-only
+boundary). Count deltas against the reconciliation above, recorded as
+deltas until the next full reconciliation run: Blue 132 → **133**
+lines · Premises & Doors 6 lines / 2 Tiles → **7 / 3** · total lines
+687 → **688**. No existing line moved.
