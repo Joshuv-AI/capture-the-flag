@@ -14,6 +14,6 @@ g++ -O1 -g -std=gnu++17 -Wall -Wextra -Wno-unused-parameter \
     "$REPO/src/core/baseline.cpp" \
     "$REPO/src/core/feed_format.cpp" \
     "$REPO/src/features/led/led_service.cpp" \
-    $(ls "$REPO"/src/features/blue/*.cpp | grep -v blue_module) \
+    $(ls "$REPO"/src/features/blue/*.cpp | grep -v blue_module | grep -v pos_census_log) \
     -o "$OUT/test_blue"
 "$OUT/test_blue"

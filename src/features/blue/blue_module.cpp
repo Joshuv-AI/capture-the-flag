@@ -30,6 +30,7 @@
 #include "features/blue/baseline.h"
 #include "features/blue/csi.h"
 #include "features/blue/door_census.h"
+#include "features/blue/pos_census.h"
 #include "features/blue/echo_guard.h"
 #include "features/blue/grid_down.h"
 #include "features/blue/locate.h"
@@ -75,6 +76,8 @@ void fmt_attack(char *b, std::size_t n) { attack_summary(b, n); }
 void fmt_sweeps(char *b, std::size_t n) { sweeps_summary(b, n); }
 void fmt_spectrum(char *b, std::size_t n) { spectrum_summary(b, n, now_s()); }
 void fmt_echo(char *b, std::size_t n) { echo_summary(b, n); }
+PosCensusCollector g_pos_collector;
+void fmt_pos(char *b, std::size_t n) { pos_summary(b, n, g_pos_collector.records()); }
 void fmt_door(char *b, std::size_t n) {
     // M374 motion/snapshot row rides the Door hub screen.
     char head[160];
@@ -133,6 +136,7 @@ BlueScreen g_sweeps{nullptr, nullptr, fmt_sweeps, nullptr, nullptr};
 BlueScreen g_spectrum{nullptr, nullptr, fmt_spectrum, nullptr, nullptr};
 BlueScreen g_echo{nullptr, nullptr, fmt_echo, "replay_watch", "Replay Watch"};
 BlueScreen g_door{nullptr, nullptr, fmt_door, nullptr, nullptr};
+BlueScreen g_pos{nullptr, nullptr, fmt_pos, nullptr, nullptr};
 BlueScreen g_grid{nullptr, nullptr, fmt_grid, "outage", "Outage Sentinel"};
 BlueScreen g_outage{nullptr, nullptr, fmt_outage, nullptr, nullptr};
 BlueScreen g_replay{nullptr, nullptr, fmt_replay, nullptr, nullptr};
@@ -148,7 +152,7 @@ BlueScreen g_apinfo{nullptr, nullptr, fmt_apinfo, nullptr, nullptr};
 
 BlueScreen *all_screens[] = {&g_baseline, &g_csi, &g_sentry, &g_watchlist,
                              &g_locate,   &g_attack, &g_sweeps, &g_spectrum,
-                             &g_echo,     &g_door,  &g_grid,   &g_outage, &g_replay,
+                             &g_echo,     &g_door,  &g_pos,    &g_grid,   &g_outage, &g_replay,
                              &g_observe,  &g_ble_observe, &g_hunt, &g_pentest,
                              &g_drone,    &g_airtag, &g_wardrive, &g_recon, &g_apinfo};
 
@@ -287,6 +291,7 @@ void build_sweeps() { build_screen(g_sweeps, "Guided Sweeps"); }
 void build_spectrum() { build_screen(g_spectrum, "Spectrum"); }
 void build_echo() { build_screen(g_echo, "Echo Guard"); }
 void build_door() { build_screen(g_door, "Door Census"); }
+void build_pos() { build_screen(g_pos, "Register / POS Census"); }
 void build_grid() { build_screen(g_grid, "Grid-Down"); }
 void build_outage() { build_screen(g_outage, "Outage Sentinel"); }
 void build_replay() { build_screen(g_replay, "Replay Watch"); }
@@ -321,6 +326,7 @@ void go_sweeps_cb(lv_event_t *e) { go("sweeps", e); }
 void go_spectrum_cb(lv_event_t *e) { go("spectrum", e); }
 void go_echo_cb(lv_event_t *e) { go("echo_guard", e); }
 void go_door_cb(lv_event_t *e) { go("door_census", e); }
+void go_pos_cb(lv_event_t *e) { go("pos_census", e); }
 void go_grid_cb(lv_event_t *e) { go("grid_down", e); }
 void go_observe_cb(lv_event_t *e) { go("observe", e); }
 void go_ble_observe_cb(lv_event_t *e) { go("ble_observe", e); }
@@ -374,6 +380,7 @@ const FeatureTile kTiles[] = {
     {"Guided Sweeps", "working", go_sweeps_cb, false, FEATURE_GRID_BLUE, 90},
     {"Echo Guard", "working", go_echo_cb, false, FEATURE_GRID_BLUE, 100},
     {"Door Census", "working", go_door_cb, false, FEATURE_GRID_BLUE, 110},
+    {"Register / POS Census", "working", go_pos_cb, false, FEATURE_GRID_BLUE, 115},
     {"Grid-Down", "working", go_grid_cb, false, FEATURE_GRID_BLUE, 120},
     // Lane 2 residual tiles (Dec 23, 2026): Observe anchor (M118),
     // BLE Observe anchor (M135), Threat Watch detectors (M25/M26/
@@ -403,6 +410,7 @@ const ScreenDef kScreens[] = {
     {"spectrum", &g_spectrum.scr, build_spectrum},
     {"echo_guard", &g_echo.scr, build_echo},
     {"door_census", &g_door.scr, build_door},
+    {"pos_census", &g_pos.scr, build_pos},
     {"grid_down", &g_grid.scr, build_grid},
     {"outage", &g_outage.scr, build_outage},
     {"replay_watch", &g_replay.scr, build_replay},
