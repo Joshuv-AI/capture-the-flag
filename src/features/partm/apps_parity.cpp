@@ -110,6 +110,8 @@ bool base32_decode(const std::string &s, std::vector<uint8_t> &out) {
 
 // ---------------------------------------------------------------- M637
 uint32_t hotp(const uint8_t *secret, size_t n, uint64_t counter, int digits) {
+    if (digits < 1) digits = 1; // guard: mod would be 1 / digit loop meaningless
+    if (digits > 10) digits = 10; // guard: 10^digits overflows uint32_t past 10
     uint8_t msg[8];
     for (int i = 0; i < 8; ++i) msg[i] = (uint8_t)(counter >> (56 - 8 * i));
     uint8_t mac[20];
@@ -123,11 +125,13 @@ uint32_t hotp(const uint8_t *secret, size_t n, uint64_t counter, int digits) {
 }
 uint32_t totp_at(const uint8_t *secret, size_t n, uint64_t unix_time,
                  int period_s, int digits) {
+    if (period_s <= 0) period_s = 30; // guard: division by zero on a bad entry
     return hotp(secret, n, unix_time / (uint64_t)period_s, digits);
 }
 bool totp_parse_uri(const std::string &uri, TotpEntry &out, std::string &err) {
     const std::string pre = "otpauth://totp/";
     if (uri.rfind(pre, 0) != 0) { err = "not an otpauth totp uri"; return false; }
+    out = TotpEntry{}; // never inherit digits/period from a previous parse
     std::string rest = uri.substr(pre.size());
     size_t q = rest.find('?');
     std::string label = q == std::string::npos ? rest : rest.substr(0, q);
@@ -152,6 +156,8 @@ bool totp_parse_uri(const std::string &uri, TotpEntry &out, std::string &err) {
         err = "missing/invalid secret";
         return false;
     }
+    if (out.digits < 1 || out.digits > 10) { err = "digits out of range"; return false; }
+    if (out.period_s <= 0) { err = "period must be positive"; return false; }
     return true;
 }
 
@@ -268,7 +274,14 @@ std::vector<uint8_t> cbor_encode(const CborValue &v) {
     }
     return out;
 }
+bool cbor_decode_depth(const uint8_t *d, size_t n, CborValue &out, size_t &used,
+                       int depth);
 bool cbor_decode(const uint8_t *d, size_t n, CborValue &out, size_t &used) {
+    return cbor_decode_depth(d, n, out, used, 0);
+}
+bool cbor_decode_depth(const uint8_t *d, size_t n, CborValue &out, size_t &used,
+                       int depth) {
+    if (depth > 32) return false; // hostile nesting: bound the recursion
     if (n < 1) return false;
     size_t p = 0;
     uint8_t ib = d[p++];
@@ -313,7 +326,7 @@ bool cbor_decode(const uint8_t *d, size_t n, CborValue &out, size_t &used) {
             out.type = CborValue::kArray;
             for (uint64_t i = 0; i < val; ++i) {
                 CborValue item; size_t u2 = 0;
-                if (!cbor_decode(d + p, n - p, item, u2)) return false;
+                if (!cbor_decode_depth(d + p, n - p, item, u2, depth + 1)) return false;
                 p += u2;
                 out.items.push_back(item);
             }
@@ -323,17 +336,22 @@ bool cbor_decode(const uint8_t *d, size_t n, CborValue &out, size_t &used) {
             out.type = CborValue::kMap;
             for (uint64_t i = 0; i < val; ++i) {
                 CborValue k, v; size_t u2 = 0;
-                if (!cbor_decode(d + p, n - p, k, u2)) return false;
+                if (!cbor_decode_depth(d + p, n - p, k, u2, depth + 1)) return false;
                 p += u2;
-                if (!cbor_decode(d + p, n - p, v, u2)) return false;
+                if (!cbor_decode_depth(d + p, n - p, v, u2, depth + 1)) return false;
                 p += u2;
                 out.pairs.push_back({k, v});
             }
             break;
         }
         case 7:
-            out.type = CborValue::kBool;
-            out.b = (ai == 21);
+            // Only false/true are modeled. ai 25/26/27 are floats and
+            // ai 24 carries a simple value: accept only 20/21 there,
+            // reject the rest rather than silently decoding as false.
+            if (ai == 20 || (ai == 24 && val == 20)) { out.type = CborValue::kBool; out.b = false; }
+            else if (ai == 21 || (ai == 24 && val == 21)) { out.type = CborValue::kBool; out.b = true; }
+            else if (ai == 22 || (ai == 24 && val == 22)) { out.type = CborValue::kBool; out.b = false; } // null -> false-valued bool slot
+            else return false;
             break;
         default: return false;
     }
@@ -402,7 +420,7 @@ bool ResidentKeyStore::load(const std::string &text) {
         if (!eol) break;
         p = eol + 1;
     }
-    return !keys.empty();
+    return true; // an empty store is a valid store (save() of one is "")
 }
 
 // ---------------------------------------------------------------- M658
@@ -418,8 +436,10 @@ bool fat_parse_boot(const uint8_t *img, size_t n, FatImage &out) {
     if (out.total_sectors == 0)
         out.total_sectors = (uint32_t)img[32] | ((uint32_t)img[33] << 8) |
                             ((uint32_t)img[34] << 16) | ((uint32_t)img[35] << 24);
-    out.valid = out.bytes_per_sector >= 512 && out.sectors_per_cluster > 0 &&
-                out.root_entries > 0;
+    // FAT spec: bytes/sector is a power of two in [512, 4096].
+    bool bps_ok = out.bytes_per_sector >= 512 && out.bytes_per_sector <= 4096 &&
+                  (out.bytes_per_sector & (out.bytes_per_sector - 1)) == 0;
+    out.valid = bps_ok && out.sectors_per_cluster > 0 && out.root_entries > 0;
     return out.valid;
 }
 bool fat_list_root(const uint8_t *img, size_t n, const FatImage &fs,
@@ -457,7 +477,16 @@ bool fap_manifest_parse(const std::string &text, FapManifest &out, std::string &
     const char *p = text.c_str();
     auto get = [&](const char *key) -> std::string {
         std::string k = std::string(key) + "=";
-        size_t pos = text.find(k);
+        // Anchor to a line start: a bare find() would match "name="
+        // inside "fap_name=" and return the wrong field.
+        size_t pos = std::string::npos;
+        size_t from = 0;
+        while (from < text.size()) {
+            size_t cand = text.find(k, from);
+            if (cand == std::string::npos) break;
+            if (cand == 0 || text[cand - 1] == '\n') { pos = cand; break; }
+            from = cand + 1;
+        }
         if (pos == std::string::npos) return "";
         size_t start = pos + k.size();
         size_t end = text.find('\n', start);
@@ -795,6 +824,8 @@ std::string resistor_colors(double ohms, int tolerance_pct) {
     int d1 = (int)std::floor(v / 10);
     int d2 = (int)std::floor(v - d1 * 10 + 0.5);
     if (d2 == 10) { d2 = 0; ++d1; }
+    if (d1 == 10) { d1 = 1; d2 = 0; ++exp; } // 99.6 -> 100: renormalize, never index colors[10]
+    if (exp > 9 || exp < -2) return ""; // outside the 4-band color range
     std::string tol = tolerance_pct == 5 ? "gold" : tolerance_pct == 10 ? "silver" : "none";
     std::string mult = exp >= 0 ? kResColors[exp] : (exp == -1 ? "gold" : "silver");
     return std::string(kResColors[d1]) + " " + kResColors[d2] + " " + mult + " " + tol;
@@ -804,8 +835,15 @@ bool resistor_value(const std::vector<std::string> &colors, double &ohms,
     if (colors.size() < 3) return false;
     int d1 = res_color_idx(colors[0]);
     int d2 = res_color_idx(colors[1]);
+    // Multiplier may be a digit color, gold (x0.1) or silver (x0.01) —
+    // resistor_colors() emits those for sub-10-ohm values, so the
+    // parser must accept its own output.
     int mult = res_color_idx(colors[2]);
-    if (d1 < 0 || d2 < 0 || mult < 0) return false;
+    if (mult < 0) {
+        if (colors[2] == "gold") mult = -1;
+        else if (colors[2] == "silver") mult = -2;
+    }
+    if (d1 < 0 || d2 < 0 || mult < -2) return false;
     ohms = (d1 * 10 + d2) * std::pow(10.0, mult);
     tolerance_pct = 20;
     if (colors.size() >= 4) {
@@ -837,6 +875,7 @@ bool rtttl_parse(const std::string &song, std::vector<RtttlNote> &out,
         if (comma == std::string::npos) break;
         p = comma + 1;
     }
+    if (def_dur <= 0 || bpm <= 0) { err = "bad RTTTL defaults (d/b must be positive)"; return false; }
     std::string notes = song.substr(c2 + 1);
     p = 0;
     auto note_freq = [](char n, bool sharp, int oct) -> int {
@@ -871,6 +910,7 @@ bool rtttl_parse(const std::string &song, std::vector<RtttlNote> &out,
         if (i < tok.size() && tok[i] == '.') { dotted = true; ++i; }
         if (i < tok.size() && std::isdigit((unsigned char)tok[i])) oct = tok[i++] - '0';
         if (i < tok.size() && tok[i] == '.') dotted = true;
+        if (dur <= 0) { err = "note duration must be positive"; return false; }
         RtttlNote rn;
         rn.rest = (n == 'p');
         rn.freq_hz = rn.rest ? 0 : note_freq(n, sharp, oct);

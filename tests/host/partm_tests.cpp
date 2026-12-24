@@ -748,6 +748,125 @@ int main() {
         CHECK(ty2.load(ts) && ty2.count == 3);
     }
 
+    // -------------------------------------------- M635-M670 hardening (pm-tools lane)
+    {
+        // M637: RFC 4226 HOTP vectors + zero-period / digit guards.
+        const char *secret = "12345678901234567890";
+        CHECK(hotp((const uint8_t *)secret, 20, 0, 6) == 755224u);
+        CHECK(hotp((const uint8_t *)secret, 20, 9, 6) == 520489u);
+        CHECK(totp_at((const uint8_t *)secret, 20, 59, 0, 8) == 94287082u); // period 0 -> 30 s default, no div-by-zero
+        CHECK(hotp((const uint8_t *)secret, 20, 0, 0) == 4u);               // digits clamped to 1, no UB
+        TotpEntry e;
+        std::string err;
+        CHECK(!totp_parse_uri("otpauth://totp/x?secret=JBSWY3DPEHPK3PXP&digits=0", e, err));
+        CHECK(!totp_parse_uri("otpauth://totp/x?secret=JBSWY3DPEHPK3PXP&period=0", e, err));
+        CHECK(totp_parse_uri("otpauth://totp/x?secret=JBSWY3DPEHPK3PXP&period=60", e, err) && e.period_s == 60);
+        // M635: APDU edge cases.
+        U2fRequest rq;
+        CHECK(!u2f_parse({0x00, 0x01}, rq));                       // too short
+        CHECK(!u2f_parse({0x00, 0x09, 0, 0, 0, 0, 0}, rq));       // unknown INS
+        CHECK(!u2f_parse({0x00, 0x01, 0, 0, 0, 0, 9, 1, 2}, rq)); // len overruns payload
+        // M636: CBOR bool/null via ai-24, float rejection, depth cap.
+        CborValue cv;
+        size_t used = 0;
+        const uint8_t f32[] = {0xFA, 0x47, 0xC3, 0x50, 0x00};
+        CHECK(!cbor_decode(f32, sizeof f32, cv, used)); // float32 not modeled, not silently false
+        const uint8_t s_true[] = {0xF8, 0x15};
+        CHECK(cbor_decode(s_true, sizeof s_true, cv, used) && cv.type == CborValue::kBool && cv.b);
+        std::vector<uint8_t> bomb;
+        for (int i = 0; i < 64; ++i) bomb.push_back(0x81); // 64 nested 1-arrays
+        bomb.push_back(0x00);
+        CHECK(!cbor_decode(bomb.data(), bomb.size(), cv, used)); // depth-capped, no stack overflow
+        CborValue deep;
+        deep.type = CborValue::kArray;
+        CborValue leaf; leaf.type = CborValue::kUint; leaf.u = 7;
+        deep.items.push_back(leaf);
+        auto deep_enc = cbor_encode(deep);
+        CHECK(cbor_decode(deep_enc.data(), deep_enc.size(), cv, used) && cv.items[0].u == 7);
+        // M636: empty resident-key store round-trips.
+        ResidentKeyStore empty_store;
+        CHECK(empty_store.load(empty_store.save()));
+        CHECK(empty_store.find("none.example") == nullptr);
+        ResidentKey dup;
+        dup.rp_id = "a.example";
+        std::string aerr;
+        ResidentKeyStore store3;
+        CHECK(store3.add(dup, aerr));
+        ResidentKey bad;
+        CHECK(!store3.add(bad, aerr)); // empty rp id rejected
+        // M658: non-power-of-two bytes/sector rejected.
+        std::vector<uint8_t> img2(8192, 0);
+        img2[11] = 0x01; img2[12] = 0x02; // 513 bps
+        img2[13] = 1; img2[17] = 16; img2[510] = 0x55; img2[511] = 0xAA;
+        FatImage fs2;
+        CHECK(!fat_parse_boot(img2.data(), img2.size(), fs2));
+        // M659: line-anchored manifest keys (fap_name must not shadow name).
+        FapManifest fm2;
+        CHECK(fap_manifest_parse("appid=x\nfap_name=Wrong\nname=Right\napi_version=87.1\n", fm2, err));
+        CHECK(fm2.name == "Right");
+        CHECK(fap_check(fm2, 87, 0) == FapCompat::kApiTooNew); // minor 1 > 0
+        FapCatalog cat2;
+        CHECK(!cat2.install("ghost", err)); // not in catalog
+        CHECK(!cat2.remove("ghost"));
+        // M660: glob '?' + case-insensitive substring on the basename side.
+        auto hits2 = sd_search({"/a/File1.txt", "/a/File2.txt", "/a/other.bin"}, "*file?.txt");
+        CHECK(hits2.size() == 2);
+        CHECK(sd_search({"/A/B.TXT"}, "b.txt").size() == 1);
+        CHECK(sd_search({"/a/b"}, "").size() == 1); // empty query matches all (substring)
+        // M661: command builders.
+        CHECK(sim800_cmd_sms_send("+15551234") == "AT+CMGS=\"+15551234\"\r");
+        CHECK(sim800_cmd_ussd("*100#") == "AT+CUSD=1,\"*100#\",15\r");
+        Sim800State st2;
+        CHECK(sim800_parse_creg("+CREG: 0,5\r\n", st2) && st2.registered); // roaming counts as registered
+        CHECK(sim800_parse_creg("+CREG: 0,2\r\n", st2) && !st2.registered);
+        CHECK(!sim800_parse_csq("OK\r\n", st2));
+        // M663: short / bad-magic identify blocks.
+        ExpansionModule em2;
+        CHECK(!expansion_identify({'E', 'X'}, em2));
+        CHECK(!expansion_identify({'Z', 'Z', 1, 0x07}, em2));
+        CHECK(expansion_identify({'E', 'X', 9, 0x00}, em2) && em2.kind == "generic" && !em2.hdmi_out);
+        // M664: duty bounds.
+        CHECK(!pwm_plan(1000, 101).feasible);
+        CHECK(!pwm_plan(1000, -1).feasible);
+        CHECK(clockout_divider(0) == 0);
+        CHECK(pwm_plan(40000, 25).feasible);
+        // M665: Code 39 lower-case folds to upper; EAN-13 rejects short input.
+        std::string berr2;
+        CHECK(barcode_code39("ctf", berr2) == barcode_code39("CTF", berr2));
+        CHECK(barcode_ean13("123", berr2).empty());
+        CHECK(barcode_upca("0360002414a", berr2).empty());
+        // M666: currency snapshot + mass; resistor gold/silver round-trip.
+        double out2;
+        CHECK(convert_units("currency", 100, "USD", "EUR", out2) && approx(out2, 92.0, 0.01));
+        CHECK(convert_units("mass", 1, "lb", "g", out2) && approx(out2, 453.59237, 0.001));
+        CHECK(!convert_units("currency", 1, "USD", "BTC", out2));
+        double ohms2;
+        int tol2;
+        CHECK(resistor_colors(4.7, 5) == "yellow violet gold gold");
+        CHECK(resistor_value({"yellow", "violet", "gold", "gold"}, ohms2, tol2) && approx(ohms2, 4.7, 0.001));
+        CHECK(resistor_colors(996, 5) == "brown black red gold"); // 99.6 rounds to 100, no OOB
+        CHECK(resistor_value({"yellow", "violet", "silver"}, ohms2, tol2) && approx(ohms2, 0.47, 0.001));
+        // M667: bad defaults / zero duration rejected, dotted note lengthens.
+        std::vector<RtttlNote> nn;
+        CHECK(!rtttl_parse("X:d=4,o=5,b=0:c", nn, err));
+        CHECK(!rtttl_parse("X:d=4,o=5,b=120:0c", nn, err));
+        CHECK(rtttl_parse("X:d=4,o=5,b=120:4c.,8p", nn, err));
+        CHECK(nn.size() == 2 && nn[0].dur_ms == 750 && nn[1].rest);
+        CHECK(!wav_parse_header((const uint8_t *)"NOPE", 4).valid);
+        // M668: pager on empty text is one empty page; hex dump partial line pads.
+        TextPager tp2;
+        CHECK(tp2.page_count() == 1);
+        CHECK(hex_dump((const uint8_t *)"A", 1, 0x100).find("00000100") == 0);
+        // M669: warn/info patterns exist and differ from alert.
+        CHECK(vibro_pattern_for("warn").pulses_ms.size() == 3);
+        CHECK(vibro_pattern_for("info").pulses_ms.size() == 1);
+        // M670: load rejects garbage; dec floors at zero.
+        Tally ty3;
+        CHECK(!ty3.load("nonsense"));
+        ty3.dec();
+        CHECK(ty3.count == 0);
+    }
+
     std::printf("partm_tests: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail;
 }
