@@ -19,5 +19,7 @@ g++ -O1 -g -std=gnu++17 -Wall -Wextra -Wno-unused-parameter \
     "$REPO/src/features/blue/sentry_forward.cpp" \
     "$REPO/src/features/blue/sentry_packs.cpp" \
     "$REPO/src/features/blue/sentry_detect.cpp" \
+    "$REPO/src/features/blue/sentry_observe_record.cpp" \
+    "$REPO/src/features/blue/noise_floor.cpp" \
     -o "$OUT/test_sentry_layer"
 "$OUT/test_sentry_layer"

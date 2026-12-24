@@ -18,8 +18,10 @@ static int g_checks = 0, g_fails = 0;
 #include <string>
 #include <vector>
 
+#include "features/blue/noise_floor.h"
 #include "features/blue/notify.h"
 #include "features/blue/sentry.h"
+#include "features/blue/sentry_observe_record.h"
 #include "features/blue/sentry_detect.h"
 #include "features/blue/sentry_evidence.h"
 #include "features/blue/sentry_forward.h"
@@ -41,6 +43,13 @@ void reset_all() {
     sentry_reset();
     notify_reset();
     evidence_reset();
+    obsrec_reset();
+    obsrec_bind_sink(nullptr);
+    obsrec_set_card_present(false);
+    obsrec_set_credential_flow(false);
+    noise_floor_reset();
+    noise_floor_bind_sink(nullptr);
+    noise_floor_set_card_present(false);
     sentry_forward_reset();
     pairing_reset();
     probing_reset();
@@ -326,6 +335,140 @@ int main() {
     CHECK(door_poll_trigger(door_id, sizeof(door_id), door_s) &&
               std::strcmp(door_id, "front") == 0,
           "door: live trigger delivered (det 8)");
+
+    // ---------- observation records: labels, tiers, honesty ----------
+    reset_all();
+    ObsRecord orec{};
+    orec.now_s = 100;
+    std::snprintf(orec.peer_id, sizeof(orec.peer_id), "FF:DEV1");
+    orec.medium = EV_CH_BLE;
+    orec.rssi = -55;
+    orec.det_class = SDET_TRACKER;
+    orec.score = 1;
+    orec.outcome = OUT_UNLABELED;
+    obsrec_emit(orec);
+    CHECK(obsrec_ring_count() == 1, "obsrec: summary lands in the internal ring");
+    CHECK(!obsrec_full_logging() && obsrec_dropped_full() == 1,
+          "obsrec: cardless = full tier NOT logging, stated honestly");
+    CHECK(obsrec_label("FF:DEV1", OUT_FALSE_ALARM), "obsrec: outcome label attaches");
+    CHECK(obsrec_label_count(OUT_FALSE_ALARM) == 1, "obsrec: labels counted per outcome");
+    ObsRecord got{};
+    CHECK(obsrec_ring_at(0, got) && got.outcome == OUT_FALSE_ALARM,
+          "obsrec: label persists on the record");
+    // With card + sink bound, the full tier records.
+    static std::vector<ObsRecord> sd;
+    sd.clear();
+    obsrec_bind_sink([](const ObsRecord &r) { sd.push_back(r); return true; });
+    obsrec_set_card_present(true);
+    CHECK(obsrec_full_logging(), "obsrec: card+sink = full tier logging");
+    orec.has_coords = true; orec.lat = 28.5f; orec.lon = -81.3f;
+    obsrec_emit(orec);
+    CHECK(sd.size() == 1 && sd[0].has_coords, "obsrec: full record carries coords to SD tier");
+    CHECK(obsrec_ring_at(obsrec_ring_count() - 1, got) && !got.has_coords,
+          "obsrec: internal ring holds summaries only (coords stripped)");
+
+    // ---------- near-miss sampling + daily cap ----------
+    reset_all();
+    ObsRecord nm{};
+    nm.det_class = SDET_LINGERING;
+    for (int i = 0; i < 8; ++i) {
+        nm.now_s = 1000 + i;
+        std::snprintf(nm.peer_id, sizeof(nm.peer_id), "FF:NM%d", i);
+        obsrec_near_miss(nm);
+    }
+    CHECK(obsrec_near_miss_kept() == 2 && obsrec_near_miss_dropped() == 6,
+          "obsrec: near-misses sampled deterministically 1-in-4");
+    // Cap: 200 kept per day max (feed 1000 sampled-eligible records).
+    reset_all();
+    for (int i = 0; i < 1000; ++i) {
+        nm.now_s = 5000 + i;
+        std::snprintf(nm.peer_id, sizeof(nm.peer_id), "FF:C%d", i % 50);
+        obsrec_near_miss(nm);
+    }
+    CHECK(obsrec_near_miss_kept() == 200, "obsrec: near-miss daily cap is 200");
+
+    // ---------- unknown signatures -> pack pipeline ----------
+    reset_all();
+    ObsRecord un{};
+    un.now_s = 700;
+    std::snprintf(un.peer_id, sizeof(un.peer_id), "FF:MYSTERY");
+    un.det_class = SDET_TRACKER;
+    obsrec_unknown_sig(un);
+    CHECK(obsrec_unknown_count() == 1, "obsrec: unknown signature captured, not dropped");
+    ObsRecord uo{};
+    CHECK(obsrec_unknown_at(0, uo) && uo.obs_class == OBS_CLASS_UNKNOWN &&
+              uo.outcome == OUT_UNKNOWN_SIG,
+          "obsrec: unknown class kept with its outcome marker");
+
+    // ---------- linkage inferences carry confidence, never facts ----------
+    reset_all();
+    obsrec_link_inference("FF:DEV9", "seen-at-2-places", 70, 800);
+    char inf[24];
+    uint8_t conf = 0;
+    CHECK(obsrec_link_for("FF:DEV9", inf, sizeof(inf), conf) && conf == 70 &&
+              std::strcmp(inf, "seen-at-2-places") == 0,
+          "obsrec: inference stored WITH its confidence");
+    CHECK(obsrec_ring_at(0, got) && got.inference[0] == 0,
+          "obsrec: inference detail never enters the summary ring");
+
+    // ---------- credential-capture flows: no extra logging ----------
+    reset_all();
+    obsrec_set_credential_flow(true);
+    obsrec_emit(orec);
+    obsrec_near_miss(nm);
+    obsrec_unknown_sig(un);
+    CHECK(obsrec_ring_count() == 0 && obsrec_unknown_count() == 0 &&
+              obsrec_suppressed_credential() == 3,
+          "obsrec: credential flows record NOTHING (suppressed + counted)");
+    obsrec_set_credential_flow(false);
+
+    // Layer integration: an alert lands as an unlabeled record, and
+    // an unnamed tracker lands in the unknown-signature capture.
+    reset_all();
+    const uint32_t a5 = boot_and_settle();
+    slayer_observe(obs("FF:NEWTRACK", BK_TRACKER), nullptr, a5 + 10);
+    CHECK(obsrec_unknown_count() == 1, "layer: unnamed tracker captured as unknown signature");
+    watchlist_star("FF:STAR2");
+    slayer_observe(obs("FF:STAR2", BK_BLE), nullptr, a5 + 20);
+    bool saw_unlabeled = false;
+    for (std::size_t i = 0; i < obsrec_ring_count(); ++i) {
+        ObsRecord r{};
+        if (obsrec_ring_at(i, r) && std::strcmp(r.peer_id, "FF:STAR2") == 0 &&
+            r.outcome == OUT_UNLABELED && r.det_class == SDET_WATCHLIST) {
+            saw_unlabeled = true;
+        }
+    }
+    CHECK(saw_unlabeled, "layer: detections land as unlabeled observation records");
+
+    // ---------- M21 noise-floor history (Tier 2) ----------
+    reset_all();
+    NoiseSample ns{};
+    ns.channel = 6;
+    ns.busy_pct = 20;
+    for (int i = 0; i < 10; ++i) {
+        ns.now_s = 3600 + i * 60;
+        ns.noise_dbm = -95;
+        noise_floor_observe(ns);
+    }
+    CHECK(noise_floor_normal_dbm(6) == -95, "noise: per-channel normal from history");
+    CHECK(!noise_floor_full_logging() && noise_floor_dropped_full() == 10,
+          "noise: cardless = full history NOT logging, stated honestly");
+    NoiseHourSummary hs{};
+    CHECK(noise_floor_hour_at(0, hs) && hs.samples == 10 && hs.mean_dbm == -95,
+          "noise: internal tier keeps hourly summaries");
+    ns.now_s = 7200;
+    ns.noise_dbm = -70;  // floor jumps 25 dB: jam-pattern rise
+    ns.busy_pct = 97;
+    noise_floor_observe(ns);
+    CHECK(noise_floor_latest_rise_db(6) >= kJamRiseDb,
+          "noise: sudden floor rise measured against the channel's own normal");
+    static std::vector<NoiseSample> nsd;
+    nsd.clear();
+    noise_floor_bind_sink([](const NoiseSample &s) { nsd.push_back(s); return true; });
+    noise_floor_set_card_present(true);
+    CHECK(noise_floor_full_logging(), "noise: card+sink = full history logging");
+    noise_floor_observe(ns);
+    CHECK(nsd.size() == 1, "noise: full-resolution sample reaches the SD tier");
 
     // ---------- wipe hook ----------
     reset_all();

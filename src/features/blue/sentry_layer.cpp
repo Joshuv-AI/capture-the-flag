@@ -3,10 +3,12 @@
 #include <cstdio>
 #include <cstring>
 
+#include "noise_floor.h"
 #include "notify.h"
 #include "sentry.h"
 #include "sentry_detect.h"
 #include "sentry_forward.h"
+#include "sentry_observe_record.h"
 #include "sentry_packs.h"
 
 namespace {
@@ -44,6 +46,8 @@ struct Track {
     uint32_t first_s = 0, last_s = 0;
     uint16_t sightings = 0;
     bool linger_alerted = false;
+    bool near_miss_sent = false;   // sampled near-miss emitted once per device
+    bool unknown_sent = false;     // unknown-signature capture emitted once
     bool gone = false;  // baseline device absent past kTamperAbsentS
 };
 
@@ -131,6 +135,20 @@ uint32_t dispatch(uint8_t det_class, const char *subject, uint8_t channels,
     std::snprintf(body, sizeof(body), "%s", subject ? subject : "");
     notify_post(TIER_SENTRY, sentry_det_name(det_class), body, now_s);
     if (id != 0) sentry_forward_alert(b, g_place);
+    // Structured observation record (adopted Dec 24, 2026): every
+    // detection lands as a typed record with an outcome/label field
+    // (unlabeled until a user/professional labels it) — the
+    // improvement loop's raw material.
+    ObsRecord rec{};
+    rec.now_s = now_s;
+    std::snprintf(rec.peer_id, sizeof(rec.peer_id), "%s", subject ? subject : "");
+    rec.medium = channels;
+    rec.rssi = rssi;
+    rec.det_class = det_class;
+    rec.score = b.score;
+    rec.outcome = OUT_UNLABELED;
+    rec.obs_class = OBS_CLASS_KNOWN;
+    obsrec_emit(rec);
     return id;
 }
 
@@ -279,6 +297,39 @@ uint32_t slayer_observe(const BlueObs &obs, const char *ssid, uint32_t now_s) {
         return dispatch(SDET_FOLLOWER, obs.id, EV_CH_BLE, obs.rssi, nullptr, 0, now_s);
     }
 
+    // Near-miss + unknown-signature capture (adopted Dec 24, 2026):
+    // a non-baseline device building toward the lingering threshold
+    // is a sampled near-miss; a tracker-kind device no pack names is
+    // an unknown signature for the pack pipeline. Each once per
+    // device here; sampling/caps live in the record module.
+    if (t != nullptr && !g_anchor.contains(obs.id)) {
+        if (!t->near_miss_sent && t->sightings == 3) {
+            t->near_miss_sent = true;
+            ObsRecord nm{};
+            nm.now_s = now_s;
+            std::snprintf(nm.peer_id, sizeof(nm.peer_id), "%s", obs.id);
+            nm.medium = EV_CH_BLE;
+            nm.channel_no = obs.channel;
+            nm.rssi = obs.rssi;
+            nm.det_class = SDET_LINGERING;
+            nm.score = 1;
+            obsrec_near_miss(nm);
+        }
+        if (!t->unknown_sent && obs.kind == BK_TRACKER &&
+            sentry_packs_match(obs.id, nullptr, 0) == SPACK_NONE) {
+            t->unknown_sent = true;
+            ObsRecord un{};
+            un.now_s = now_s;
+            std::snprintf(un.peer_id, sizeof(un.peer_id), "%s", obs.id);
+            un.medium = EV_CH_BLE;
+            un.channel_no = obs.channel;
+            un.rssi = obs.rssi;
+            un.det_class = SDET_TRACKER;
+            un.score = 1;
+            obsrec_unknown_sig(un);
+        }
+    }
+
     // Definition packs: tracker fingerprints and verdicts classify
     // devices the baseline has never seen; evil-twin patterns match
     // on SSID. Pack hits are appearance-class for gating purposes.
@@ -399,6 +450,8 @@ void slayer_set_retention(uint32_t max_age_s, std::size_t max_bundles) {
 std::size_t slayer_wipe() {
     const std::size_t cleared = evidence_count() + sentry_log_count();
     evidence_wipe();
+    obsrec_wipe();
+    noise_floor_wipe();
     for (auto &p : g_places) p = SavedPlace{};
     g_anchor = IdSet{};
     g_track_count = 0;
