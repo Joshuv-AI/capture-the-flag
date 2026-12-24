@@ -17,6 +17,14 @@
 //                                 one archive member, standard format;
 //                                 safe=1 applies Safe Export redaction
 //   GET  /api/manifest?safe=1     hash manifest over the export set
+//   GET  /api/export/corpus       Corpus Export — a DISTINCT action,
+//                                 separate from Safe Export (adopted
+//                                 Dec 24, 2026, 4:36 AM ET): patterns,
+//                                 hashes and counts only; coordinates
+//                                 dropped, peer IDs SHA-256 hashed.
+//                                 Backed by Lane 1B's device-side
+//                                 corpus primitive; the default action
+//                                 refuses honestly (409) until bound
 //   GET  /api/archive?safe=1      single ZIP archive: logs.json,
 //                                 logs.csv, locations.kml (when any
 //                                 record has coordinates) and
@@ -26,6 +34,25 @@
 //   POST /api/verify              verify signed-log integrity
 //   GET  /api/packs               definition packs + state
 //   POST /api/packs/update        update definition packs
+//   GET  /api/tuning              knob catalog + values read back from
+//                                 the device store, profiles, per-feature
+//                                 upload capability (dash_tuning.h)
+//   POST /api/set                 {feature, knob, value} — one knob,
+//                                 verified by device read-back (200 only
+//                                 when the read-back matches)
+//   POST /api/profile/apply       {name} — full tune set; 200 only when
+//                                 every knob read back verified
+//   POST /api/revert              {feature} — that feature's knobs back
+//                                 to the recommended defaults, verified
+//   GET  /api/assets?feature=F    stored uploads for a feature
+//   POST /api/asset/upload        raw body; headers x-ctf-feature,
+//                                 x-ctf-name — validate, verified-write
+//   POST /api/asset/run           {feature, name} — M246 seam for .js;
+//                                 honest status for load/deploy files
+//   POST /api/asset/remove        {feature, name}
+//   GET  /api/asset/export?feature=F&name=N
+//                                 the stored file's bytes (share/import
+//                                 rides the same flow as upload)
 //   POST /api/wipe                wipe stored data; requires the
 //                                 press-and-hold proof header
 //                                 "x-ctf-hold-ms: 3000" (the UI's hold
@@ -77,6 +104,11 @@ public:
     virtual ActionResult verify_integrity() = 0;
     virtual ActionResult update_packs() = 0;
     virtual ActionResult wipe() = 0;
+    // Corpus Export (dash_corpus.h contract). On success `out_json`
+    // holds the corpus document. The device-side primitive is Lane
+    // 1B's; the default implementation refuses honestly until the
+    // primitive is bound in by device glue.
+    virtual ActionResult corpus_export(std::string &out_json) = 0;
     // Definition packs: name, version, state ("current"/"update").
     struct Pack {
         std::string name;
