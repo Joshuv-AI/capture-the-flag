@@ -38,8 +38,38 @@ namespace {
 using namespace ctf;
 
 lv_obj_t *scr_lf, *scr_nfc, *scr_sub, *scr_keys, *scr_apps;
-lv_obj_t *gate_labels[8];
-int gate_label_count = 0;
+// Every gated row registers here so the poll can re-run its gate
+// decision and un-gray it when an adapter is hot-plugged. kind2 is
+// used only when dual is set (M652 needs sub-GHz AND GPS): the row
+// is live only when both adapters are present, and the need-label
+// names the first missing one.
+struct GateRow {
+    lv_obj_t *lbl;
+    const char *name;
+    AdapterKind kind;
+    AdapterKind kind2;
+    bool dual;
+};
+GateRow gate_rows[24];
+int gate_row_count = 0;
+
+void refresh_gate_row(GateRow &r) {
+    GateView g = partm_gate(r.kind);
+    bool live = g.live;
+    const char *label = g.label;
+    if (r.dual) {
+        GateView g2 = partm_gate(r.kind2);
+        if (live && !g2.live) {
+            live = false;
+            label = g2.label;
+        }
+    }
+    std::string text = r.name;
+    if (!live) text += std::string(" (") + label + ")";
+    lv_label_set_text(r.lbl, text.c_str());
+    lv_obj_set_style_text_color(
+        r.lbl, lv_color_hex(live ? 0xE8ECF1 : 0x5A6472), 0);
+}
 
 void style_scr(lv_obj_t *scr) {
     lv_obj_set_style_bg_color(scr, lv_color_hex(0x10141B), 0);
@@ -71,13 +101,18 @@ lv_obj_t *add_label(lv_obj_t *scr, const char *text, int y) {
 }
 // A sub-feature row: always visible; grayed + need-label when its
 // adapter is missing (Adapter Detection & Gray-Out Rule).
-void add_gated_row(lv_obj_t *scr, const char *name, AdapterKind kind, int y) {
-    GateView g = partm_gate(kind);
-    std::string text = name;
-    if (!g.live) text += std::string(" (") + g.label + ")";
-    lv_obj_t *lbl = add_label(scr, text.c_str(), y);
-    if (!g.live) lv_obj_set_style_text_color(lbl, lv_color_hex(0x5A6472), 0);
-    if (gate_label_count < 8) gate_labels[gate_label_count++] = lbl;
+void add_gated_row(lv_obj_t *scr, const char *name, AdapterKind kind, int y,
+                   bool dual = false, AdapterKind kind2 = AdapterKind::kCount) {
+    lv_obj_t *lbl = add_label(scr, name, y);
+    if (gate_row_count < (int)(sizeof gate_rows / sizeof gate_rows[0])) {
+        GateRow &r = gate_rows[gate_row_count++];
+        r.lbl = lbl;
+        r.name = name;
+        r.kind = kind;
+        r.kind2 = kind2;
+        r.dual = dual;
+        refresh_gate_row(r);
+    }
 }
 void go_screen(const char *id) {
     lv_obj_t *s = feature_screen(id);
@@ -136,7 +171,10 @@ void build_sub() {
     add_gated_row(scr_sub, "M648 Weather Station (10 protocols)", AdapterKind::kSubGhz, 140);
     add_gated_row(scr_sub, "M649 Remote / M650 Playlist / M653 Counter / M654 Lab trio", AdapterKind::kSubGhz, 164);
     add_gated_row(scr_sub, "M651 Sub-GHz Chat", AdapterKind::kSubGhz, 204);
-    add_gated_row(scr_sub, "M652 Subdriving (GPS fields)", AdapterKind::kGps, 228);
+    // M652 hardware is CC1101 + GPS (PARITY-MATRIX): the row is live
+    // only when both are present; the label names the missing one.
+    add_gated_row(scr_sub, "M652 Subdriving (GPS fields)", AdapterKind::kSubGhz, 228,
+                  true, AdapterKind::kGps);
 }
 
 void build_keys() {
@@ -169,10 +207,10 @@ void build_apps() {
 }
 
 void partm_poll_cb(lv_timer_t *) {
-    // Re-run the gate decisions so a hot-plugged adapter un-grays
-    // its rows without a rebuild. Labels were created gray-or-live
-    // at build time; here we only refresh colors for present ones.
-    (void)gate_labels;
+    // Re-run every registered row's gate decision so a hot-plugged
+    // adapter un-grays its rows (and a removed one re-grays them)
+    // without a screen rebuild.
+    for (int i = 0; i < gate_row_count; ++i) refresh_gate_row(gate_rows[i]);
 }
 
 const FeatureTile kPartmTiles[] = {
