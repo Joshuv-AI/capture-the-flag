@@ -5,13 +5,22 @@ one handheld device, built by merging the best implementations from the
 existing open-source firmware ecosystem — and adding the things none of them
 have.
 
-> **Status: scaffold / spec phase.** This repository currently contains the
-> locked product spec and a compilable v0.1 firmware skeleton (boot splash,
-> Blue/Red home, app grids, a live WiFi scan feed, hold-to-confirm widget).
-> Most features below are planned, not built. Nothing in this README claims
-> a feature exists until it does. The working title is also not final —
-> "CTF" is the name of the whole genre, and a distinct project handle is
-> still to be chosen.
+> **Status: built — host/sim verified, bench verification owed.**
+> As of Dec 24, 2026 the full feature union is implemented in-tree:
+> 682 parity-matrix rows (M1–M682), each with exactly one navigation
+> home; 155 registered device screens; a web dashboard with tuning
+> profiles, script upload and paired-agent control; the always-on
+> Sentry layer; and signed logging/exports. The firmware builds with
+> PlatformIO (board #1, CYD 2432S028: RAM 35.3% / Flash 75.2% at the
+> Dec 24, 2026 final gate) and the full host test suites plus the
+> LVGL UI simulation pass green (see `docs/FEATURE-COMPLETENESS.md`
+> and `docs/COMPLETION-2026-12-23.md` for the per-row accounting).
+> What is NOT yet proven: physical-hardware (bench) behavior — real
+> touch/radio/SD behavior on the board — and the items the docs name
+> as planned, gated, reference-only or bench-owed; those are labeled
+> as such wherever a user can meet them, never presented as working.
+> The working title is also not final — "CTF" is the name of the
+> whole genre, and a distinct project handle is still to be chosen.
 
 ## Why this exists
 

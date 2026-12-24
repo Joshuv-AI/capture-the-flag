@@ -1462,3 +1462,72 @@ Thing-tiles still without a dedicated row: Cameras, Remotes
 (both sides — views over their shared engines, per the Home
 addendum), Registers control side, Locks & Doors control side,
 Garage detection side (view over M54, per this addendum).
+
+---
+
+## Addendum — PART M rows M635–M673 (Dec 24, 2026, lane/polish finalization)
+
+These 39 rows (the Flipper-parity merge, F1–F36/F49 → M635–M671, plus
+the Sentry pair M672–M673) carried their homes in their
+`PARITY-MATRIX.md` row text and in the shipped code
+(`src/features/partm/partm_module.cpp` tiles/screens,
+`src/features/blue/sentry_layer.*` for M672–M673) but had **no lines in
+this appendix** — found in the Dec 24, 2026 polish/finalization pass
+(grep: zero mentions of M635–M673 in this file before this addendum).
+The lines below are transcribed from the matrix rows and verified
+against the shipped tiles/screens (tile names/orders in
+`partm_module.cpp`: M646 "Freq Analyzer" Blue Tile, M649 "Sub-GHz
+Remote" Red Tile, M651 "Sub-GHz Chat" Tools Tile, M661 "SIM800 GSM"
+Tools Tile, M662 "Sentry Safe" Red Tile, M664 "Signal Generator" Tools
+Tile, M667 "Music Player" Tools Tile, M671 "LF RFID" Red Tile,
+M635/M636/M637 Tools Tiles on the apps screen, M638–M645/M655 rows on
+the NFC/LF hub screens, M658–M660/M663/M668/M669 rows on the files
+screen, M672/M673 Platform in the Sentry layer). No row is re-homed by
+this addendum; it records the homes already shipped. Entry points and
+tap depth unchanged.
+
+| ID | Feature | Side | Category | Home type | Parent / surfacing point |
+|---|---|---|---|---|---|
+| M635 | U2F security key (FIDO U2F over USB) | Tools | Apps & Utilities | Tile | — |
+| M636 | FIDO2 / CTAP2 authenticator | Tools | Apps & Utilities | Tile | — |
+| M637 | TOTP Authenticator (2FA vault) | Tools | Apps & Utilities | Tile | — |
+| M638 | NFC Detect Reader (reader nonce harvest) | Red | Keys & Locks | Flow-step | M318 |
+| M639 | MFKey on-device key recovery | Red | Keys & Locks | Flow-step | M318 |
+| M640 | Magic-card write suite (Gen1a / Gen2-CUID / Gen4) | Red | Keys & Locks | Flow-step | M318 |
+| M641 | PicoPass / iCLASS full app (loclass, block write, emulate) | Red | Keys & Locks | Flow-step | M318, via the M319 ST25R3916 backend |
+| M642 | Seader (iCLASS SE reader emulation) | Red | Keys & Locks | Flow-step | M318 |
+| M643 | LF RFID RAW waveform capture (`.raw` record / replay / convert) | Red | Keys & Locks | Flow-step | M671 LF RFID flow |
+| M644 | T5577 deep tool (block editor, password set/sniff/wipe) | Red | Keys & Locks | Flow-step | M671 LF RFID flow |
+| M645 | LF RFID Fuzzer | Red | Keys & Locks | Flow-step | M671 LF RFID flow |
+| M646 | Sub-GHz Frequency Analyzer (CC1101 bands) | Blue | Airwaves | Tile | — |
+| M647 | Sub-GHz Add Manually (protocol key creation) | Red | Sub-GHz & RF | Flow-step | M105 |
+| M648 | Sub-GHz Weather Station decoder | Blue | Airwaves | Flow-step | M118 Observe flow |
+| M649 | Sub-GHz Remote (5-slot `.sub` button remote) | Red | Sub-GHz & RF | Tile | — |
+| M650 | Sub-GHz Playlist (chained `.sub` playback) | Red | Sub-GHz & RF | Flow-step | M105 |
+| M651 | Sub-GHz Chat (CC1101 text chat) | Tools | Comms & Mesh | Tile | — |
+| M652 | Subdriving (GPS-tagged Sub-GHz wardriving) | Blue | Sentry & Missions | Flow-step | M86 Wardriving rig |
+| M653 | Rolling-code counter control (send with edited counter) | Red | Sub-GHz & RF | Flow-step | M105 |
+| M654 | Rolling-code lab trio (Nice O-Code recovery · Security+ PIN finder · Seed Capturer) | Red | Sub-GHz & RF | Flow-step | M105 |
+| M655 | iButton Fuzzer | Red | Keys & Locks | Flow-step | M256 |
+| M656 | 1-Wire sensor reader (Unitemp-class) | Tools | Apps & Utilities | Flow-step | M613 Tools bundle |
+| M657 | HID remote missing modes (Keynote clicker · TikTok controller · Mouse Clicker) | Tools | Bus & Bench | Flow-step | M103 HID family |
+| M658 | Disk-image mount (`.img` over mass storage) | Tools | Files & Data | Flow-step | M181 mass-storage surface |
+| M659 | Compiled app packages + on-device catalog (the `.fap` model) | Platform | Cross-cutting | Platform | cross-cutting (no tile; surfaces via M359 Native SD app system + M247 JS App Store) |
+| M660 | SD file search | Tools | Files & Data | Flow-step | M181 |
+| M661 | SIM800 GSM companion (calls / SMS / USSD / AT terminal) | Tools | Comms & Mesh | Tile | — |
+| M662 | Sentry Safe GPIO driver | Red | Keys & Locks | Tile | — |
+| M663 | Expansion-module ecosystem (Video Game Module class: HDMI out, IMU input, module apps) | Platform | Cross-cutting | Platform | cross-cutting (no tile) |
+| M664 | Signal Generator (GPIO PWM / clock out) | Tools | Bus & Bench | Tile | — |
+| M665 | Barcode generator — linear formats (Code 39/128, EAN-13, UPC-A) | Tools | Apps & Utilities | Flow-step | M249 QR Codes |
+| M666 | Multi Converter (units / currency / resistor codes) | Tools | Apps & Utilities | Flow-step | M613 Tools bundle |
+| M667 | RTTTL chiptune player + WAV player | Tools | Apps & Utilities | Tile | — |
+| M668 | Text viewer + hex editor | Tools | Files & Data | Flow-step | M181 |
+| M669 | Vibro notification channel | Platform | Cross-cutting | Platform | cross-cutting (no tile; surfaces on every alert surface) |
+| M670 | Tally counter | Tools | Apps & Utilities | Flow-step | M613 Tools bundle |
+| M671 | LF RFID add-manually + full 25-protocol checklist | Red | Keys & Locks | Tile | — (anchor tile of the LF RFID flow) |
+| M672 | BLE pairing-attempt detector | Platform | Cross-cutting | Platform | Sentry layer (no tile; alerts via the notification pop-up surface) |
+| M673 | Live door-sensor trigger alerts | Platform | Cross-cutting | Platform | Sentry layer (no tile; the trigger sub-feature shows grayed in Sentry status surfaces when no sensor is attached) |
+
+With this addendum every matrix row M1–M682 has at least one
+assignment line in this appendix (mechanically re-verified in the
+polish pass: matrix rows 682/682 present, M625–M682 all present here).

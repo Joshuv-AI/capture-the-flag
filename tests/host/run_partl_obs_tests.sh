@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Host tests for the Part L logging fold-in producers (partl_obs).
-# Lane 1B's observation_record + Lane 1's log_store are NOT vendored
-# into this branch: they are overlaid from the lane/observation-record
-# worktree's exact files at build time (Lane 6R's pattern). Point
-# OBS_OVERLAY at that worktree (default: the standard location).
+# The observation_record + log_store sources live IN-TREE at
+# src/features/platform/ (merged during consolidation); the overlay
+# seam remains so a sibling worktree's copies can still be tested by
+# pointing OBS_OVERLAY at that worktree's src/ directory.
+# Default: the in-tree src/ of this repo.
 set -euo pipefail
 cd "$(dirname "$0")"
 REPO=$(cd ../.. && pwd)
-OVERLAY="${OBS_OVERLAY:-$HOME/workspace/esp32-firmware-project/wt-obs-record/src}"
+OVERLAY="${OBS_OVERLAY:-$REPO/src}"
 test -f "$OVERLAY/features/platform/observation_record.h" || {
   echo "observation_record overlay missing at $OVERLAY" >&2; exit 1; }
 OUT="${TMPDIR:-/tmp}/ctf-partl-obs-tests"
