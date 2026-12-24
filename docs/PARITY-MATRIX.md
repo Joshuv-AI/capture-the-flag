@@ -142,7 +142,7 @@ the implementation is our own, built from the public feature description
 | # | Feature | Source project(s) | License / provenance | Disposition | Menu / screen home | Hardware gate | Status evidence |
 |---|---|---|---|---|---|---|---|
 | M57 | Definition Updates | Ours | Original | design-only (**zero UI designed — no Settings screen exists**) | none yet | none (Wi-Fi/USB delivery) | Audit #57; CURATED-FEATURES.md #10 |
-| M58 | Signed plain-language reporting (Ed25519 logs) | Ours (witness-chain pattern from RuView) | Original | design-only | Design screen 16 | none | Audit #58; CURATED-FEATURES.md #11 |
+| M58 | Signed plain-language reporting (Ed25519 logs) | Ours (witness-chain pattern from RuView) | Original | design-only | Design screen 16 | none | Audit #58; CURATED-FEATURES.md #11; Sentry professional requirement (Joshua, Dec 24, 2026): M58's signed logs make Sentry evidence bundles tamper-evident — see SPEC-LOCKED Sentry block, *Professional & community requirements* |
 | M59 | GPS-tagged logs | Ours | Original | design-only | Element of screen 16 | GPS adapter or phone pairing | Audit #59; SPEC-LOCKED.md original #5 |
 | M60 | Mesh sensing (Phase 2) | Ours; prior art: ESP32 Dual Band Wardriver Node/Core (M92), SquachMesh (M97) | Original | design-only (Phase 2, designed-in) | none yet | 3+ units | Audit #60; CURATED-FEATURES.md #12; cluster winner vs M92 + M97 (Joshua's no-duplicates rule, Dec 23, 2026); requirements inherited: an aggregator/core role for multi-node wardriving (from M92), SquachMesh-grade relay behavior and fleet-propagated OTA via Definition Updates (from M97) |
 | M61 | Car Mode (listen-only CAN) | Ours | Original | design-only | none yet | **CAN/TWAI transceiver module** | Audit #61; CURATED-FEATURES.md #13 |
