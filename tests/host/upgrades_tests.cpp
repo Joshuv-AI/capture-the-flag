@@ -151,6 +151,30 @@ int main() {
     uint16_t pulses[64]; for (int i = 0; i < 64; i++) pulses[i] = 400;
     RkeFingerprint r = rke_from_capture(pulses, 64, 433920000u); CK(r.ook && r.bit_us == 400 && r.freq_hz == 433920000u); }
 
+
+  // ---- Dec 24 fold-in: logging-for-improvement ----
+  { ObsStore st{}; ObsRecord r{}; std::strcpy(r.feature, "M93"); std::strcpy(r.peer_id, "fp-x"); r.unknown_class = true; r.rssi = -60;
+    obs_put(st, r); CK(st.count == 1 && st.dropped_full == 1); CK(std::strstr(obs_logging_label(st), "not logging") == obs_logging_label(st));
+    CK(std::strcmp(st.ring[0].outcome, "summary") == 0 && st.ring[0].unknown_class);  // unknown class kept in summary
+    st.sd_present = true; obs_put(st, r); CK(std::strstr(obs_logging_label(st), "SD full") != nullptr); }
+  { KarrCaptureLog log{}; RkeFingerprint fp = rke_from_capture((const uint16_t[]){400,400}, 2, 433920000u);
+    CK(karr_observe(log, "tesla-vcsec-phonekey", "ble", fp, 100) != nullptr && log.count == 0);
+    CK(karr_observe(log, "mystery-fob", "subghz", fp, 110) == nullptr && log.count == 1);  // unknown captured, not dropped
+    CK(std::strcmp(log.items[0].channel, "subghz") == 0);
+    CK(karr_observe(log, "mystery-ble", "ble", fp, 120) == nullptr && log.count == 2); }
+  { IdentitySeries a{}; std::strcpy(a.peer_id, "id-a"); IdentitySeries b{}; std::strcpy(b.peer_id, "id-b");
+    series_add(a, 1000, -50); series_add(b, 1030, -55); series_add(a, 1060, -52); series_add(b, 1090, -57);
+    InferredLink l = series_infer_link(a, b); CK(l.is_inference && l.confidence > 0.5f);
+    IdentitySeries old{}; series_add(old, 1000, -50); series_add(old, 1000 + kSeriesRetentionS + 10, -49); CK(old.count == 1); }  // retention prune
+  { BlindSpotFilter f{}; CK(blindspot_update(f, true, 100) == BlindSpot::AllClear);       // single hit not confirmed
+    CK(blindspot_update(f, true, 105) == BlindSpot::PoliceDetected);                        // confirmation
+    BlindSpotFilter f2{}; blindspot_update(f2, true, 100); CK(blindspot_update(f2, true, 200) == BlindSpot::AllClear); }  // stale window resets
+  { TowerSeries t{}; CellRecord c{}; c.cell_id = 777; c.pci = 5; c.signal_db = -80;
+    CK(tower_log_add(t, c, 1000)); c.signal_db = -70; CK(tower_log_add(t, c, 2000)); CK(tower_signal_trend(t) == 10); CK(t.best_signal == -70);
+    c.cell_id = 999; CK(!tower_log_add(t, c, 3000)); }
+  { Cn0History h{}; cn0_add(h, 7, 40, 1); cn0_add(h, 7, 42, 2); cn0_add(h, 7, 41, 3); CK(cn0_mean(h, 7) == 41); CK(!cn0_collapse(h, 7));
+    cn0_add(h, 7, 25, 4); CK(cn0_collapse(h, 7)); CK(cn0_mean(h, 9) == -1); }
+
   std::printf("upgrades_tests: %d checks, %d failures\n", checks, fails);
   return fails ? 1 : 0;
 }
