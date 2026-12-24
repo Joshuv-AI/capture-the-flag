@@ -17,6 +17,14 @@
 //                                 one archive member, standard format;
 //                                 safe=1 applies Safe Export redaction
 //   GET  /api/manifest?safe=1     hash manifest over the export set
+//   GET  /api/export/corpus       Corpus Export — a DISTINCT action,
+//                                 separate from Safe Export (adopted
+//                                 Dec 24, 2026, 4:36 AM ET): patterns,
+//                                 hashes and counts only; coordinates
+//                                 dropped, peer IDs SHA-256 hashed.
+//                                 Backed by Lane 1B's device-side
+//                                 corpus primitive; the default action
+//                                 refuses honestly (409) until bound
 //   GET  /api/archive?safe=1      single ZIP archive: logs.json,
 //                                 logs.csv, locations.kml (when any
 //                                 record has coordinates) and
@@ -77,6 +85,11 @@ public:
     virtual ActionResult verify_integrity() = 0;
     virtual ActionResult update_packs() = 0;
     virtual ActionResult wipe() = 0;
+    // Corpus Export (dash_corpus.h contract). On success `out_json`
+    // holds the corpus document. The device-side primitive is Lane
+    // 1B's; the default implementation refuses honestly until the
+    // primitive is bound in by device glue.
+    virtual ActionResult corpus_export(std::string &out_json) = 0;
     // Definition packs: name, version, state ("current"/"update").
     struct Pack {
         std::string name;

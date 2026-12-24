@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "features/dashboard/dash_api.h"
+#include "features/dashboard/dash_corpus.h"
 #include "features/dashboard/dash_export.h"
 #include "features/dashboard/dash_http.h"
 #include "features/dashboard/dash_logic.h"
@@ -353,6 +354,82 @@ static void test_http_wire() {
     CHECK(wire.size() >= 2 && wire.compare(wire.size() - 2, 2, "hi") == 0);
 }
 
+// Corpus Export: patterns/hashes/counts only — the contract is that
+// raw subjects, summaries, evidence and coordinates can never appear.
+static void test_corpus() {
+    std::vector<LogRecord> recs;
+    LogRecord a = rec(21, "sentry", RecType::kSentryAlert, "AA:BB:CC:DD:EE:FF",
+                      "tracker following you");
+    a.has_coords = true;
+    a.lat = 28.8;
+    a.lon = -81.3;
+    a.evidence = {"seg-0009"};
+    recs.push_back(a);
+    recs.push_back(rec(22, "sentry", RecType::kSentryAlert, "AA:BB:CC:DD:EE:FF",
+                       "tracker following you"));
+    recs.push_back(rec(23, "sentry", RecType::kSighting, "AA:BB:CC:DD:EE:FF",
+                       "seen again"));
+    recs.push_back(rec(24, "wardrive", RecType::kCapture, "CafeWiFi", "pass"));
+
+    std::vector<CorpusEntry> entries = corpus_build(recs);
+    CHECK(entries.size() == 3);  // (sentry,alert) x2, (sentry,sighting), (wardrive,capture)
+    char expect[65];
+    sha256_hex(reinterpret_cast<const uint8_t *>("AA:BB:CC:DD:EE:FF"), 17, expect);
+    const CorpusEntry *alert = nullptr;
+    for (const CorpusEntry &e : entries)
+        if (e.type == "sentry-alert") alert = &e;
+    CHECK(alert != nullptr);
+    CHECK(alert && alert->count == 2);
+    CHECK(alert && alert->subject_hash == expect);
+    CHECK(alert && alert->subject_hash.size() == 64);
+
+    std::string json = corpus_to_json(entries);
+    CHECK(json.find("\"kind\":\"corpus-export\"") != std::string::npos);
+    CHECK(json.find(expect) != std::string::npos);
+    // Nothing the contract forbids may appear anywhere in the document:
+    CHECK(json.find("AA:BB:CC:DD:EE:FF") == std::string::npos);  // raw peer id
+    CHECK(json.find("CafeWiFi") == std::string::npos);           // raw subject
+    CHECK(json.find("tracker following") == std::string::npos);  // summary
+    CHECK(json.find("seg-0009") == std::string::npos);           // evidence ref
+    CHECK(json.find("28.8") == std::string::npos);               // coordinates
+    CHECK(json.find("-81.3") == std::string::npos);
+    // Sorted by (feature, type, hash): sentry groups before wardrive.
+    CHECK(json.find("\"feature\":\"sentry\"") < json.find("\"feature\":\"wardrive\""));
+
+    // Router: the default action is the honest stub — 409, plain reason.
+    HttpResponse stub = dash_handle_request(req("GET", "/api/export/corpus"));
+    CHECK(stub.status == 409);
+    CHECK(stub.body.find("not available") != std::string::npos);
+
+    // Router with a bound action (what Lane 1B device glue will do):
+    // 200, and the served document obeys the same contract.
+    struct CorpusActions : DashActions {
+        UpdateStatus check_updates() override { return UpdateStatus{}; }
+        ActionResult apply_update(const std::string &) override {
+            return {false, "none"};
+        }
+        ActionResult verify_integrity() override { return {false, "none"}; }
+        ActionResult update_packs() override { return {false, "none"}; }
+        ActionResult wipe() override { return {false, "none"}; }
+        ActionResult corpus_export(std::string &out) override {
+            std::vector<LogRecord> all;
+            DashLogSource &src = dash_log_source();
+            src.read_newest(0, src.total(), all);
+            out = corpus_to_json(corpus_build(all));
+            return {true, "corpus built"};
+        }
+        std::vector<Pack> packs() override { return {}; }
+        OwnSet own_set() override { return OwnSet{}; }
+    };
+    CorpusActions ca;
+    dash_set_actions(&ca);
+    HttpResponse ok = dash_handle_request(req("GET", "/api/export/corpus"));
+    CHECK(ok.status == 200);
+    CHECK(ok.body.find("\"kind\":\"corpus-export\"") != std::string::npos);
+    CHECK(ok.body.find("NewNet") == std::string::npos);  // seeded raw subject
+    dash_set_actions(nullptr);
+}
+
 int main() {
     test_log_source();
     test_timeline_filter();
@@ -362,6 +439,7 @@ int main() {
     test_serializers();
     test_update_verify();
     test_router();
+    test_corpus();
     test_http_wire();
     if (g_fail == 0) printf("dashboard_tests: all passed\n");
     else printf("dashboard_tests: %d FAILURES\n", g_fail);

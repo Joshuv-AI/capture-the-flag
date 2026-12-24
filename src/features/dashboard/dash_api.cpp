@@ -132,6 +132,16 @@ public:
         // would break the honesty rule, so this refuses plainly.
         return {false, "Wipe is unavailable until the log store is connected."};
     }
+    ActionResult corpus_export(std::string &out_json) override {
+        // STUB until Lane 1B's device-side corpus primitive lands.
+        // The dashboard codes against the contract in dash_corpus.h;
+        // device glue overrides this with the primitive when it
+        // arrives. Emitting a corpus the device did not actually build
+        // would break the honesty rule, so this refuses plainly.
+        out_json.clear();
+        return {false, "Corpus export is not available on this device yet — "
+                       "it arrives with the on-device corpus builder."};
+    }
     std::vector<Pack> packs() override { return {}; }
     OwnSet own_set() override { return OwnSet{}; }
 };
@@ -266,6 +276,16 @@ static HttpResponse route_export(const HttpRequest &req) {
     return r;
 }
 
+static HttpResponse route_corpus(const HttpRequest &) {
+    std::string body;
+    ActionResult a = dash_actions().corpus_export(body);
+    if (!a.ok) return error_response(409, a.message.c_str());
+    HttpResponse r;
+    r.content_type = "application/json";
+    r.body = body;
+    return r;
+}
+
 static HttpResponse route_manifest(const HttpRequest &req) {
     bool safe = query_long(req, "safe", 0) != 0;
     std::vector<LogRecord> records = export_records(safe);
@@ -386,6 +406,7 @@ HttpResponse dash_handle_request(const HttpRequest &req) {
     if (req.method == "GET" && p == "/api/timeline") return route_timeline(req);
     if (req.method == "GET" && p == "/api/record") return route_record(req);
     if (req.method == "GET" && p == "/api/live") return route_live(req);
+    if (req.method == "GET" && p == "/api/export/corpus") return route_corpus(req);
     if (req.method == "GET" && p == "/api/export") return route_export(req);
     if (req.method == "GET" && p == "/api/manifest") return route_manifest(req);
     if (req.method == "GET" && p == "/api/archive") return route_archive(req);

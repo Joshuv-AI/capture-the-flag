@@ -292,6 +292,11 @@
             <div class="v">Everything, unredacted</div>
             <button class="mini" id="exp-full-btn">Export all</button>
           </div>
+          <div class="crow">
+            <div class="k">CORPUS EXPORT</div>
+            <div class="v">Patterns, hashes and counts only — coordinates dropped, peer IDs hashed. This is the definition-pack feedstock for the community, not a copy of your logs.</div>
+            <button class="mini" id="corpus-btn">Export corpus</button>
+          </div>
         </div>
       </div>
 
@@ -477,6 +482,31 @@ function runExport(safe, btn){
 $("exp-btn").addEventListener("click", function(){ runExport(true, this); });
 $("exp-full-btn").addEventListener("click", function(){
   var b = $("exp-btn"); runExport(false, b);
+});
+
+/* ---------- corpus export: distinct action, not a Safe Export variant ---------- */
+$("corpus-btn").addEventListener("click", function(){
+  var btn = this;
+  btn.disabled = true;
+  fetch("/api/export/corpus").then(function(r){
+    return r.json().then(function(j){ return { ok: r.ok, j: j }; });
+  }).then(function(res){
+    btn.disabled = false;
+    if (!res.ok) {
+      toast("CORPUS EXPORT", res.j.error || "Corpus export is not available on this device yet.");
+      return;
+    }
+    var blob = new Blob([JSON.stringify(res.j)], {type: "application/json"});
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "ctf-corpus.json";
+    a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+    toast("CORPUS EXPORT", "Corpus downloaded — patterns, hashes and counts only.");
+  }).catch(function(){
+    btn.disabled = false;
+    toast("CORPUS EXPORT", "The corpus export failed. Check the USB connection and try again.");
+  });
 });
 
 /* ---------- wipe: press-and-hold, fill drains on early release ---------- */
