@@ -996,6 +996,19 @@ const SearchEntry kSearchIndex[] = {
     {"Duress PIN", "Settings > Identity & Privacy", "duress"},
     {"Camera Census", "Red > Cameras", "red"},
     {"Dashboard", "Shell > Dashboard", "dashboard"},
+    // Home category (lane/home-nav-code, Dec 24, 2026; model on
+    // lane/nav-home-category @ 120624b): re-homed rows by our name;
+    // upstream-name aliases ride the same entries / thing targets.
+    {"Door Census", "Blue > Home > Locks & Doors (M54)", "home_blue_locks_doors"},
+    {"Door Posture", "Blue > Home > Locks & Doors (M55, flow-step of M54)", "home_blue_locks_doors"},
+    {"Threshold Lab", "Blue > Home > Locks & Doors (M56, flow-step of M54)", "home_blue_locks_doors"},
+    {"Lighting Census", "Blue > Home > Lights (M675, alias: Zigbee lighting)", "home_blue_lights"},
+    {"Register / POS Census", "Blue > Home > Registers (M674, alias: POS Census)", "home_blue_registers"},
+    {"Commercial Refrigeration Supervisor Census", "Blue > Home > Fridge (M679, alias: Danfoss AK-SM)", "home_blue_fridge"},
+    {"Refrigerator Control", "Red > Home > Fridge (M676, alias: Samsung OCF)", "home_red_fridge"},
+    {"Commercial Refrigeration Control", "Red > Home > Fridge (M678, alias: Modbus RTU)", "home_red_fridge"},
+    {"Lighting Control", "Red > Home > Lights (M677, alias: Philips Hue)", "home_red_lights"},
+    {"Home", "Blue > Home / Red > Home (8 thing tiles per side)", "home_blue"},
 };
 lv_obj_t *search_status;
 void search_result_cb(lv_event_t *e) {
