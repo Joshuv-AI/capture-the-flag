@@ -1113,6 +1113,182 @@ static void test_bugreport_route() {
     bad.body = "not-a-pack";
     HttpResponse br = dash_handle_request(bad);
     CHECK(br.status == 409);
+// DC-3 (G4) API: label stats ride alongside the sentry knob
+// declarations; absent when the corpus is empty.
+static ctf::ObservationRecord label_rec(const char *cls, const char *lab) {
+    ctf::ObservationRecord r;
+    r.ts = 1767225600;
+    r.source_feature = "sentry";
+    r.corpus = ctf::ObsCorpus::kSentryLabel;
+    r.classification = cls;
+    r.label = lab;
+    return r;
+}
+
+struct LabelActions : DashActions {
+    std::vector<ctf::ObservationRecord> corpus;
+    UpdateStatus check_updates() override { return UpdateStatus{}; }
+    ActionResult apply_update(const std::string &) override { return {false, "none"}; }
+    ActionResult verify_integrity() override { return {false, "none"}; }
+    ActionResult update_packs() override { return {false, "none"}; }
+    ActionResult wipe() override { return {false, "none"}; }
+    ActionResult corpus_export(std::string &out) override {
+        out.clear();
+        return {false, "none"};
+    }
+    std::vector<Pack> packs() override { return {}; }
+    OwnSet own_set() override { return OwnSet{}; }
+    std::vector<ctf::ObservationRecord> sentry_label_records() override {
+        return corpus;
+    }
+};
+
+static void test_label_stats_api() {
+    // Empty corpus (default actions): stats absent, not zero-filled.
+    HttpResponse t0 = dash_handle_request(req("GET", "/api/tuning"));
+    CHECK(t0.body.find("label_stats") == std::string::npos);
+
+    LabelActions la;
+    for (int i = 0; i < 8; ++i) la.corpus.push_back(label_rec("evil_twin", "confirmed"));
+    for (int i = 0; i < 3; ++i) la.corpus.push_back(label_rec("evil_twin", "false alarm"));
+    la.corpus.push_back(label_rec("tracker", "expected-device"));
+    la.corpus.push_back(label_rec("tracker", ""));
+    dash_set_actions(&la);
+    HttpResponse t1 = dash_handle_request(req("GET", "/api/tuning"));
+    CHECK(t1.body.find("\"label_stats\"") != std::string::npos);
+    CHECK(t1.body.find("\"confirmed\":8") != std::string::npos);
+    CHECK(t1.body.find("\"false_alarm\":3") != std::string::npos);
+    CHECK(t1.body.find("\"expected_device\":1") != std::string::npos);
+    CHECK(t1.body.find("\"unlabeled\":1") != std::string::npos);
+    CHECK(t1.body.find("\"window_days\":30") != std::string::npos);
+    CHECK(t1.body.find("\"false_alarm_rate\":0.250") != std::string::npos);
+    dash_set_actions(nullptr);
+    HttpResponse t2 = dash_handle_request(req("GET", "/api/tuning"));
+    CHECK(t2.body.find("label_stats") == std::string::npos);
+}
+
+// DC-4 (G7): per-candidate release notes, unverified notes never
+// rendered, last-applied persistence, 4 KB manifest cap.
+struct UpdateActions : DashActions {
+    UpdateStatus status;
+    bool apply_ok = true;
+    UpdateStatus check_updates() override { return status; }
+    ActionResult apply_update(const std::string &) override {
+        return {apply_ok, apply_ok ? "applied" : "nope"};
+    }
+    ActionResult verify_integrity() override { return {false, "none"}; }
+    ActionResult update_packs() override { return {false, "none"}; }
+    ActionResult wipe() override { return {false, "none"}; }
+    ActionResult corpus_export(std::string &out) override {
+        out.clear();
+        return {false, "none"};
+    }
+    std::vector<Pack> packs() override { return {}; }
+    OwnSet own_set() override { return OwnSet{}; }
+};
+
+static RawCandidate signed_candidate(const char *kind, const char *version,
+                                     const char *summary,
+                                     const std::string &release_notes,
+                                     const uint8_t seed[32], uint8_t pub[32],
+                                     const char *image) {
+    uint8_t digest[32];
+    ctf::sha256(reinterpret_cast<const uint8_t *>(image), std::strlen(image),
+                digest);
+    RawCandidate c;
+    c.kind = kind;
+    c.version = version;
+    c.notes = summary;
+    c.release_notes = release_notes;
+    c.image = reinterpret_cast<const uint8_t *>(image);
+    c.image_size = std::strlen(image);
+    ctf::ed25519_sign(seed, digest, sizeof(digest), c.signature);
+    c.has_signature = true;
+    (void)pub;
+    return c;
+}
+
+static uint32_t fixed_clock() { return 1767225600u; }
+
+static void test_release_notes() {
+    uint8_t seed[32] = {9};
+    uint8_t pub[32];
+    ctf::ed25519_pubkey(seed, pub);
+    std::vector<std::pair<std::string, std::string>> installed = {
+        {"firmware", "0.9.1"}, {"definitions", "1.0"}};
+    RawCandidate fw = signed_candidate(
+        "firmware", "0.9.4", "Firmware summary",
+        "Firmware line one\nFirmware line two", seed, pub, "fw-image");
+    RawCandidate defs = signed_candidate(
+        "definitions", "1.1", "Defs summary", "New evil-twin fingerprints",
+        seed, pub, "defs-image");
+    RawCandidate bad = signed_candidate("firmware", "0.9.9", "evil",
+                                        "UNVERIFIED NOTES MUST NOT SHOW",
+                                        seed, pub, "bad-image");
+    bad.has_signature = false;
+
+    UpdateStatus st = dash_evaluate_updates(installed, {fw, defs, bad}, pub);
+    CHECK(st.available.size() == 2);
+    CHECK(st.unverified_count == 1);
+    CHECK(st.available[0].release_notes == "Firmware line one\nFirmware line two");
+    CHECK(st.available[1].release_notes == "New evil-twin fingerprints");
+
+    // 4 KB cap: exactly 4096 accepted; 4097 rejected at intake, not
+    // truncated (candidate not offered at all).
+    RawCandidate at_cap = signed_candidate("firmware", "0.9.5", "cap",
+                                           std::string(4096, 'x'), seed, pub,
+                                           "cap-image");
+    RawCandidate over_cap = signed_candidate("firmware", "0.9.6", "over",
+                                             std::string(4097, 'x'), seed, pub,
+                                             "over-image");
+    CHECK(dash_manifest_notes_acceptable(std::string(4096, 'x')));
+    CHECK(!dash_manifest_notes_acceptable(std::string(4097, 'x')));
+    UpdateStatus cap_st = dash_evaluate_updates(installed, {at_cap, over_cap}, pub);
+    CHECK(cap_st.available.size() == 1);
+    CHECK(std::string(cap_st.available[0].version) == "0.9.5");
+    CHECK(cap_st.available[0].release_notes.size() == 4096);
+    CHECK(cap_st.unverified_count == 1);
+
+    // Router: notes shown per candidate pre-apply; the unverified
+    // candidate's notes never rendered; last-applied starts absent.
+    dash_clear_last_applied();
+    UpdateActions ua;
+    ua.status = st;
+    dash_set_actions(&ua);
+    HttpResponse u0 = dash_handle_request(req("GET", "/api/update"));
+    CHECK(u0.body.find("Firmware line one") != std::string::npos);
+    CHECK(u0.body.find("New evil-twin fingerprints") != std::string::npos);
+    CHECK(u0.body.find("UNVERIFIED NOTES MUST NOT SHOW") == std::string::npos);
+    CHECK(u0.body.find("\"last_applied\":null") != std::string::npos);
+    CHECK(dash_about_update_line().find("no update applied") != std::string::npos);
+
+    // Apply: the last-applied record is persisted with the candidate's
+    // own notes and the device-clock apply time.
+    dash_set_apply_clock(&fixed_clock, true);
+    HttpRequest ap = req("POST", "/api/update/apply");
+    ap.body = "{\"kind\":\"firmware\"}";
+    CHECK(dash_handle_request(ap).status == 200);
+    LastApplied la;
+    CHECK(dash_last_applied(la));
+    CHECK(la.kind == "firmware" && la.version == "0.9.4");
+    CHECK(la.notes == "Firmware line one\nFirmware line two");
+    CHECK(la.applied_at == 1767225600u && la.clock_synced);
+    CHECK(dash_about_update_line().find("0.9.4") != std::string::npos);
+    CHECK(dash_about_update_line().find("dashboard") != std::string::npos);
+
+    // Reload: serialize -> clear -> restore -> the panel still shows it.
+    std::string saved = dash_last_applied_json();
+    dash_clear_last_applied();
+    CHECK(!dash_last_applied(la));
+    CHECK(dash_last_applied_from_json(saved));
+    HttpResponse u1 = dash_handle_request(req("GET", "/api/update"));
+    CHECK(u1.body.find("\"last_applied\":{\"kind\":\"firmware\"") != std::string::npos);
+    CHECK(u1.body.find("\"version\":\"0.9.4\"") != std::string::npos);
+    CHECK(u1.body.find("Firmware line two") != std::string::npos);
+    CHECK(u1.body.find("\"applied_at\":1767225600") != std::string::npos);
+    dash_set_actions(nullptr);
+    dash_set_apply_clock(nullptr, false);
+    dash_clear_last_applied();
 }
 
 int main() {
@@ -1123,6 +1299,8 @@ int main() {
     test_redact();
     test_serializers();
     test_update_verify();
+    test_label_stats_api();
+    test_release_notes();
     test_router();
     test_corpus();
     test_bugreport_route();

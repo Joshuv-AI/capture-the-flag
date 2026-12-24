@@ -152,6 +152,7 @@
   .tun-fname { font-size:12px; font-weight:700; letter-spacing:.7px; color:#e8ecf1; text-transform:uppercase; }
   .tun-knob { display:flex; align-items:center; gap:8px; padding:6px 0; }
   .tun-knob .lbl { flex:1; font-size:12.5px; color:#c8d2e0; }
+  .tun-stats { font-size:11.5px; color:#8b94a3; margin-top:2px; }
   .tun-knob input[type=number] { width:76px; background:#151b25; border:1px solid #2c3646; border-radius:6px; color:#e8ecf1; padding:5px 7px; font-family:inherit; }
   .tun-knob .st { font-size:11.5px; min-width:86px; }
   .dropzone { border:1.5px dashed #3a465a; border-radius:8px; padding:12px; margin:8px 0; font-size:12.5px; color:#8b94a3; text-align:center; cursor:pointer; }
@@ -457,11 +458,28 @@ function loadUpdate(){
   getJSON("/api/update", function(u){
     var badge = $("upd-badge"), body = $("upd-body"), btn = $("upd-btn");
     updateKinds = u.available.map(function(c){ return c.kind; });
+    body.innerHTML = "";
     if (u.available.length) {
       var c0 = u.available[0];
       badge.textContent = (c0.kind === "firmware" ? "FIRMWARE " : "DEFINITIONS ") + c0.version + " AVAILABLE";
       badge.className = "badge";
-      body.textContent = c0.notes || "An update is available for this device.";
+      // DC-4 (G7): EVERY candidate's own release notes, pre-apply —
+      // not only the first candidate's one-line summary. Only
+      // verified candidates are in this list, so no unverified
+      // candidate's notes can render here.
+      u.available.forEach(function(c){
+        var head = document.createElement("div");
+        head.textContent = (c.kind === "firmware" ? "Firmware " : "Definitions ") +
+          c.version + (c.notes ? " — " + c.notes : "");
+        body.appendChild(head);
+        if (c.release_notes) {
+          var rn = document.createElement("div");
+          rn.className = "dim";
+          rn.style.whiteSpace = "pre-line";
+          rn.textContent = c.release_notes;
+          body.appendChild(rn);
+        }
+      });
       btn.disabled = false;
       btn.querySelector(".lbl").textContent = "Update now";
     } else {
@@ -472,8 +490,28 @@ function loadUpdate(){
       btn.disabled = false;
       btn.querySelector(".lbl").textContent = "Check again";
     }
+    if (u.last_applied) {
+      // DC-4: "Last updated" — version, apply date from the device
+      // clock, honest about whether that clock was synced.
+      var la = document.createElement("div");
+      la.className = "dim";
+      la.style.marginTop = "8px";
+      la.textContent = "Last updated: " + la_kind_label(u.last_applied.kind) + " " +
+        u.last_applied.version + " · " + fmtTime12(u.last_applied.applied_at) + " " +
+        new Date(u.last_applied.applied_at * 1000).toLocaleDateString("en-US") +
+        (u.last_applied.clock_synced ? "" : " (device clock not synced — date may be off)");
+      body.appendChild(la);
+      if (u.last_applied.notes) {
+        var ln = document.createElement("div");
+        ln.className = "dim";
+        ln.style.whiteSpace = "pre-line";
+        ln.textContent = u.last_applied.notes;
+        body.appendChild(ln);
+      }
+    }
   });
 }
+function la_kind_label(k){ return k === "firmware" ? "Firmware" : "Definitions"; }
 $("upd-btn").addEventListener("click", function(){
   var btn = this;
   if (!updateKinds.length) { loadUpdate(); return; }
@@ -799,6 +837,22 @@ function tunFeaturePanel(fname, slot){
     row.className = "tun-knob";
     var lbl = document.createElement("span");
     lbl.className = "lbl"; lbl.textContent = k.label + " (recommended " + k.recommended + ")";
+    if (k.label_stats) {
+      // DC-3 (G4): label stats directly under the knob's label,
+      // muted style, display-only. Rate only when the API carries
+      // one (>=10 labeled); otherwise the honest not-enough line.
+      var ls = k.label_stats;
+      var stLine = document.createElement("div");
+      stLine.className = "tun-stats";
+      var txt = ls.confirmed + " confirmed · " + ls.false_alarm + " false alarms · " +
+        ls.expected_device + " expected devices · labeled in the last " +
+        ls.window_days + " days · ";
+      txt += (ls.false_alarm_rate !== null && ls.false_alarm_rate !== undefined)
+        ? "false-alarm rate " + Math.round(ls.false_alarm_rate * 100) + "%"
+        : "not enough labels yet";
+      stLine.textContent = txt;
+      lbl.appendChild(stLine);
+    }
     var inp = document.createElement("input");
     inp.type = "number"; inp.min = k.min; inp.max = k.max; inp.value = k.current;
     inp.id = "knob-" + fname + "-" + k.name;

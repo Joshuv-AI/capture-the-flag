@@ -178,4 +178,50 @@ std::string observation_peer_hash(const std::string &peer_id);  // sha256 hex
 std::string build_corpus_export(const std::vector<ObservationRecord> &recs);
 std::string build_corpus_export(const ObservationStore &store);
 
+// ---- Sentry label stats (DC-3 / G4, Decisions Closeout Dec 24 2026) ----
+// Read-only aggregation over the SentryLabel corpus, computed on read —
+// no new stored state. A record's label category comes from its label
+// slot, the taxonomy of SPEC-LOCKED logging item 2 / brief FA-2:
+//   "confirmed"                          -> confirmed
+//   "false alarm" | "false_alarm" |
+//   "FALSE_ALARM" (agent-run form)       -> false alarm
+//   "expected-device" | "expected_device" |
+//   "expected"                           -> expected-device
+// with outcome fallbacks for records whose label slot uses the outcome
+// enum instead: kConfirmed -> confirmed, kRejected -> false alarm,
+// kBenign -> expected-device. Anything else is unlabeled — never
+// guessed. The detection class is the record's classification, or its
+// verbatim unknown_class when unclassified (unknowns are kept, never
+// dropped — same rule as the record layer itself).
+enum class SentryLabelKind : uint8_t {
+  kUnlabelled = 0, kConfirmed, kFalseAlarm, kExpectedDevice,
+};
+SentryLabelKind sentry_label_kind_of(const ObservationRecord &r);
+
+struct SentryLabelStats {
+  std::string det_class;  // "" = all classes aggregated
+  uint32_t confirmed = 0;
+  uint32_t false_alarm = 0;
+  uint32_t expected_device = 0;
+  uint32_t unlabeled = 0;
+  uint32_t window_days = 0;  // corpus retention window (kRetentionSentryLabel)
+  uint32_t labeled() const { return confirmed + false_alarm + expected_device; }
+  // False-alarm rate is shown ONLY at >= kLabelStatsMinLabeled labeled
+  // records; below that has_rate is false and the panel must show
+  // "not enough labels yet" — never an estimate.
+  bool has_rate = false;
+  uint32_t false_alarm_rate_milli = 0;  // false_alarm / labeled, 0..1000
+};
+constexpr uint32_t kLabelStatsMinLabeled = 10;
+// Per-class stats, class-name order; empty corpus -> empty vector
+// (stats are absent, never zero-filled).
+std::vector<SentryLabelStats> sentry_label_stats(
+    const std::vector<ObservationRecord> &recs);
+// One scope: det_class "" aggregates every class. Returns false when
+// the corpus holds no records in that scope (absent, not zero-filled).
+bool sentry_label_stats_for(const std::vector<ObservationRecord> &recs,
+                            const std::string &det_class,
+                            SentryLabelStats &out);
+std::vector<SentryLabelStats> sentry_label_stats(const ObservationStore &store);
+
 }  // namespace ctf

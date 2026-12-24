@@ -13,6 +13,7 @@
 #include "features/dashboard/dash_tuning.h"
 #include "features/dashboard/dash_bugreport.h"
 #include "features/dashboard/dash_packs.h"
+#include "features/dashboard/dash_update.h"
 
 namespace ctf {
 namespace dash {
@@ -397,6 +398,9 @@ static HttpResponse route_manifest(const HttpRequest &req) {
     return r;
 }
 
+static std::string body_field(const std::string &body, const char *key);
+static HttpResponse action_response(const ActionResult &a);
+
 static HttpResponse route_update(const HttpRequest &) {
     UpdateStatus s = dash_actions().check_updates();
     std::string out = "{\"available\":[";
@@ -411,14 +415,39 @@ static HttpResponse route_update(const HttpRequest &) {
         out += jstr(c.version);
         out += ",\"notes\":";
         out += jstr(c.notes);
+        // DC-4 (G7): EVERY verified candidate shows its own multi-line
+        // release notes pre-apply, not only candidate[0]'s summary.
+        // Unverified candidates never reach this list, so their notes
+        // are never rendered.
+        out += ",\"release_notes\":";
+        out += jstr(c.release_notes);
         out += ",\"size_bytes\":";
         out += std::to_string(c.size_bytes);
         out += "}";
     }
     out += "],\"unverified_count\":";
     out += std::to_string(s.unverified_count);
+    // DC-4: the persisted last-applied record ("Last updated" line).
+    out += ",\"last_applied\":";
+    out += dash_last_applied_json();
     out += "}";
     return json_response(200, out);
+}
+
+static HttpResponse route_update_apply(const HttpRequest &req) {
+    std::string kind = body_field(req.body, "kind");
+    // Capture the verified candidate BEFORE applying, so its own
+    // notes are what the last-applied record keeps.
+    UpdateStatus s = dash_actions().check_updates();
+    const UpdateCandidate *cand = nullptr;
+    for (const auto &c : s.available)
+        if (c.verified && kind == c.kind) cand = &c;
+    ActionResult a = dash_actions().apply_update(kind);
+    if (a.ok && cand) {
+        dash_record_applied(cand->kind, cand->version, cand->release_notes,
+                            dash_apply_now(), dash_apply_clock_synced());
+    }
+    return action_response(a);
 }
 
 static HttpResponse action_response(const ActionResult &a) {
@@ -709,7 +738,35 @@ static HttpResponse route_tuning(const HttpRequest &) {
         out += ",\"recommended\":" + std::to_string(kd[i].recommended);
         out += ",\"current\":" + std::to_string(cur);
         out += ",\"is_set\":" + std::string(was_set ? "true" : "false");
-        out += ",\"label\":" + jstr(kd[i].label) + "}";
+        out += ",\"label\":" + jstr(kd[i].label);
+        // DC-3 (G4): label stats alongside the knob declaration, for
+        // knobs that declare a label scope. Absent (not zero-filled)
+        // when the corpus holds no records in the knob's scope.
+        if (kd[i].label_class) {
+            SentryLabelStats ls;
+            if (sentry_label_stats_for(dash_actions().sentry_label_records(),
+                                       kd[i].label_class, ls)) {
+                out += ",\"label_stats\":{\"class\":" + jstr(ls.det_class);
+                out += ",\"confirmed\":" + std::to_string(ls.confirmed);
+                out += ",\"false_alarm\":" + std::to_string(ls.false_alarm);
+                out += ",\"expected_device\":" +
+                       std::to_string(ls.expected_device);
+                out += ",\"unlabeled\":" + std::to_string(ls.unlabeled);
+                out += ",\"labeled\":" + std::to_string(ls.labeled());
+                out += ",\"window_days\":" + std::to_string(ls.window_days);
+                out += ",\"false_alarm_rate\":";
+                if (ls.has_rate) {
+                    char rb[16];
+                    snprintf(rb, sizeof(rb), "%.3f",
+                             ls.false_alarm_rate_milli / 1000.0);
+                    out += rb;
+                } else {
+                    out += "null";  // panel shows "not enough labels yet"
+                }
+                out += "}";
+            }
+        }
+        out += "}";
     }
     out += "],\"profiles\":[";
     std::size_t np;
@@ -940,7 +997,7 @@ HttpResponse dash_handle_request(const HttpRequest &req) {
     if (req.method == "GET" && p == "/api/agent/screenshot/delta")
         return route_agent_screenshot_delta(req);
     if (req.method == "POST" && p == "/api/update/apply")
-        return action_response(dash_actions().apply_update(body_field(req.body, "kind")));
+        return route_update_apply(req);
     if (req.method == "POST" && p == "/api/verify")
         return action_response(dash_actions().verify_integrity());
     if (req.method == "POST" && p == "/api/packs/update")

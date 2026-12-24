@@ -77,6 +77,7 @@
 #include "features/dashboard/dash_logic.h"
 #include "features/dashboard/dash_log.h"
 #include "features/dashboard/dash_redact.h"
+#include "features/platform/observation_record.h"
 
 namespace ctf {
 namespace dash {
@@ -136,6 +137,14 @@ public:
     };
     virtual std::vector<Pack> packs() = 0;
     virtual OwnSet own_set() = 0;
+    // DC-3 (G4): the device's own Sentry-label corpus, for the tuning
+    // panel's display-only label stats. Default: no corpus bound, so
+    // stats are absent from /api/tuning — never zero-filled, never
+    // estimated. Device glue overrides with the ObservationStore's
+    // SentryLabel records.
+    virtual std::vector<ObservationRecord> sentry_label_records() {
+        return {};
+    }
 };
 
 DashActions &dash_actions();

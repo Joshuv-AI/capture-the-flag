@@ -49,6 +49,11 @@ struct KnobDecl {
     int32_t max_v;
     int32_t recommended;  // the shipped default; Revert restores this
     const char *label;    // specific plain-words label for the panel
+    // DC-3 (G4): label-stats scope for this knob. nullptr = no stats
+    // line; "" = stats over all Sentry detection classes; any other
+    // value = stats for that one detection class only. Display-only:
+    // stats never change a knob value.
+    const char *label_class = nullptr;
 };
 
 const KnobDecl *knob_decls(std::size_t &count);

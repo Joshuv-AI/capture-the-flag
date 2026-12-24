@@ -64,7 +64,13 @@ int version_compare(const char *a, const char *b);  // <0, 0, >0
 struct UpdateCandidate {
     char kind[16] = "";        // "firmware" | "definitions"
     char version[24] = "";     // candidate version
-    char notes[128] = "";      // plain-language summary from the pack
+    char notes[128] = "";      // one-line summary (badge / panel header)
+    // DC-4 (G7): multi-line release notes from the candidate's signed
+    // manifest, up to kReleaseNotesMaxBytes. Carried only on verified
+    // candidates — dash_evaluate_updates never copies notes from a
+    // candidate that failed verification, so unverified notes are
+    // never rendered as fact.
+    std::string release_notes;
     uint32_t size_bytes = 0;
     bool verified = false;     // set only after signature check passes
 };
