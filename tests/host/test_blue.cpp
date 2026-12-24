@@ -151,7 +151,8 @@ int main() {
     CHECK(!sentry_in_scan_window(60), "sentry: asleep mid-cycle (120 s wake / 10 s scan)");
     sentry_wake_now(61);
     CHECK(sentry_in_scan_window(65), "sentry: WAKE NOW forces a scan");
-    CHECK(sentry_battery_hours(2000) > 24, "sentry: battery estimate in hours");
+    // Battery-hours helper removed Dec 24, 2026: on-device battery
+    // math is a DECIDED non-feature (SPEC-LOCKED.md).
 
     watchlist_star("FP:STAR");
     trusted_add("FP:MINE");
