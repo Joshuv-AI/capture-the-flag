@@ -2,12 +2,26 @@
 
 #include <cstdio>
 #include <cstring>
+#include <new>
 
 namespace {
 constexpr std::size_t kMaxLoot = 32;
 EntPolicy g_policy{};
-EntLoot g_loot[kMaxLoot];
+// DRAM optimization (optimization lane, Dec 24 2026): the loot
+// store was 32 x 212 B = 6,784 B of static .data, held permanently
+// though it is only touched when an Evil Enterprise attempt runs.
+// It now follows the in-tree lazy pattern (probe corpus in
+// partl_obs): allocated on the first stored attempt, never freed
+// (attempts are the feature's session). If allocation fails the
+// attempt still runs and returns its outcome; the record is simply
+// not stored, and loot count/at/report honestly show what is held.
+EntLoot *g_loot = nullptr;
 std::size_t g_loot_n = 0;
+
+bool loot_store() {
+    if (g_loot == nullptr) g_loot = new (std::nothrow) EntLoot[kMaxLoot]();
+    return g_loot != nullptr;
+}
 
 bool supports(const EntClient &c, EapMethod m) { return (c.methods_mask >> m) & 1; }
 bool cleartext_method(EapMethod m) { return m == EAPM_TTLS_PAP || m == EAPM_GTC; }
@@ -64,15 +78,18 @@ EntOutcome ent_attempt(const EntClient &client) {
         // client that accepted the strong method is NOT re-steered.
         (void)g_policy.downgrade_steer;
     }
-    if (g_loot_n < kMaxLoot) g_loot[g_loot_n++] = rec;
+    if (g_loot_n < kMaxLoot && loot_store()) g_loot[g_loot_n++] = rec;
     return rec.outcome;
 }
 
-const EntLoot *ent_loot_at(std::size_t i) { return i < g_loot_n ? &g_loot[i] : nullptr; }
+const EntLoot *ent_loot_at(std::size_t i) {
+    return (g_loot != nullptr && i < g_loot_n) ? &g_loot[i] : nullptr;
+}
 std::size_t ent_loot_count() { return g_loot_n; }
 
 void ent_report(uint32_t &captured, uint32_t &resisted, uint32_t &never) {
     captured = resisted = never = 0;
+    if (g_loot == nullptr) return;
     for (std::size_t i = 0; i < g_loot_n; ++i) {
         switch (g_loot[i].outcome) {
             case ENT_CAPTURED_CHALLENGE:

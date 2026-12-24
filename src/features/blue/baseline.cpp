@@ -2,6 +2,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <new>
 
 // Lane 1's core/baseline.h declares three threshold constants with
 // the same names as this lane's baseline.h (different integer
@@ -82,7 +83,23 @@ struct Place {
     uint32_t cur_session;  // tracker session number of the active session
 };
 
-Place g_places[kMaxPlaces];
+// DRAM optimization (optimization lane, Dec 24 2026): the place
+// table is 4 x 2,284 B = 9,136 B of static BSS, yet places are
+// created on first use (baseline_begin_session) and every read path
+// already tolerates "no such place". Following the in-tree lazy
+// pattern (probe corpus in partl_obs, BaselineTracker store()
+// below), the table now lives on the heap, allocated at the first
+// place creation; read-only queries never allocate. If allocation
+// fails, creation honestly reports failure (begin_session returns
+// false) and queries report no place.
+Place *g_places = nullptr;
+
+Place *places(bool create) {
+    if (g_places == nullptr && create) {
+        g_places = new (std::nothrow) Place[kMaxPlaces]();
+    }
+    return g_places;
+}
 BaselineChange g_changes[kChangeCap];
 std::size_t g_change_head = 0, g_change_tail = 0;
 uint32_t g_session_no = 0;  // mirrors the tracker's session counter
@@ -125,11 +142,15 @@ void mark_day(uint32_t &lo, uint32_t &hi, uint16_t day) {
 }
 
 Place *find_place(const char *name, bool create) {
-    for (auto &p : g_places) {
+    Place *table = places(create);
+    if (table == nullptr) return nullptr;
+    for (std::size_t i = 0; i < kMaxPlaces; ++i) {
+        Place &p = table[i];
         if (p.used && std::strcmp(p.name, name) == 0) return &p;
     }
     if (!create) return nullptr;
-    for (auto &p : g_places) {
+    for (std::size_t i = 0; i < kMaxPlaces; ++i) {
+        Place &p = table[i];
         if (!p.used) {
             p = Place{};
             p.used = true;
@@ -142,7 +163,7 @@ Place *find_place(const char *name, bool create) {
 
 std::size_t place_index(const Place &p) {
     return static_cast<std::size_t>(&p - &g_places[0]);
-}
+}  // g_places is non-null here: p is a live entry of the table
 
 Entry *find_entry(Place &p, const char *id, bool create, uint8_t kind) {
     for (std::size_t i = 0; i < p.entry_count; ++i) {
@@ -170,9 +191,12 @@ void retire_entries(Place &p) {
 }  // namespace
 
 void baseline_reset_all() {
-    for (auto &p : g_places) {
-        if (p.used) retire_entries(p);
-        p = Place{};
+    if (g_places != nullptr) {
+        for (std::size_t i = 0; i < kMaxPlaces; ++i) {
+            Place &p = g_places[i];
+            if (p.used) retire_entries(p);
+            p = Place{};
+        }
     }
     g_change_head = g_change_tail = 0;
 }

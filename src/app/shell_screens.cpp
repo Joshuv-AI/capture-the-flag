@@ -20,6 +20,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <new>
 
 #include "app/first_run_screens.h"
 #include "app/ui.h"
@@ -36,14 +37,26 @@ namespace {
 
 // ---------------------------------------------------------------- state
 constexpr std::size_t kLogCap = 24;
-char g_session_log[kLogCap][80];
+// DRAM optimization (optimization lane, Dec 24 2026): the two log
+// rings were 24 x 80 B x 2 = 3,840 B of static BSS held from boot,
+// though entries only exist after the first logged event. Following
+// the in-tree lazy pattern (probe corpus in partl_obs), each ring is
+// heap-allocated at its first push and kept for the session; a
+// failed allocation drops the entry (count stays honest). Readers
+// only index a ring when its count is non-zero, which implies the
+// ring exists.
+char (*g_session_log)[80] = nullptr;
 std::size_t g_session_count = 0;
-char g_witness_log[kLogCap][80];
+char (*g_witness_log)[80] = nullptr;
 std::size_t g_witness_count = 0;
 bool g_overwatch = false;
 bool g_duress_wiped = false;
 
-void log_push(char (*ring)[80], std::size_t &count, const char *kind, const char *detail) {
+void log_push(char (*&ring)[80], std::size_t &count, const char *kind, const char *detail) {
+    if (ring == nullptr) {
+        ring = new (std::nothrow) char[kLogCap][80]();
+        if (ring == nullptr) return;  // no store: entry dropped, count honest
+    }
     char buf[80];
     std::snprintf(buf, sizeof(buf), "%s: %s", kind, detail);
     if (count == kLogCap) {
