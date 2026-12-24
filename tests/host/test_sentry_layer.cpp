@@ -505,6 +505,31 @@ int main() {
     noise_floor_observe(ns);
     CHECK(nsd.size() == 1, "noise: full-resolution sample reaches the SD tier");
 
+    // ---------- sentry_summary format (Testing lane F-T1 regression) ----------
+    // Pre-fix the format string had 6 conversions for 5 arguments (a
+    // stale "Est. watching: %u h (2000 mAh, est.)" clause left over from
+    // the removed battery-hours helper): sightings/watchlist values
+    // shifted by one and the final %u read a nonexistent vararg (UB).
+    // Battery/runtime estimates are DECIDED — NOT FEATURES (sentry.h),
+    // so the clause stays out and every number must land in its slot.
+    reset_all();
+    sentry_observe("SS:1", "home", 100);
+    sentry_observe("SS:2", "home", 101);
+    sentry_observe("SS:3", "home", 102);
+    watchlist_star("SS:STAR1");
+    watchlist_star("SS:STAR2");
+    {
+        char sbuf[256];
+        sentry_summary(sbuf, sizeof(sbuf));
+        CHECK(std::strstr(sbuf, "Sightings logged: 3\n") != nullptr,
+              "summary: sightings count in its own slot");
+        CHECK(std::strstr(sbuf, "Watchlist: 2 starred") != nullptr,
+              "summary: watchlist count in its own slot");
+        CHECK(std::strstr(sbuf, "Est. watching") == nullptr &&
+                  std::strstr(sbuf, "mAh") == nullptr,
+              "summary: no battery-hours estimate (not a feature)");
+    }
+
     // ---------- wipe hook ----------
     reset_all();
     boot_and_settle();

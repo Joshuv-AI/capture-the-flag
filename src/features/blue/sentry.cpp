@@ -158,8 +158,8 @@ bool sentry_log_at(std::size_t i, Sighting &out) {
 
 void sentry_summary(char *buf, std::size_t n) {
     std::snprintf(buf, n,
-                  "Sentry status: always on\nCurrently: %s\nWake every %us, scan %us\nEst. watching: %u h "
-                  "(2000 mAh, est.)\nSightings logged: %u\nWatchlist: %u starred",
+                  "Sentry status: always on\nCurrently: %s\nWake every %us, scan %us\n"
+                  "Sightings logged: %u\nWatchlist: %u starred",
                   sentry_in_scan_window(g_last_now) ? "scanning" : "sleeping",
                   kSentryWakeIntervalS, kSentryScanWindowS,
                   static_cast<unsigned>(g_log_count),
