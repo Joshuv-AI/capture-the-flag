@@ -211,3 +211,8 @@ itself and the FPV derived-LE latch; sub-GHz/BLE/LAN real effects for
 rows as built; LoRa radio half (Tools mesh rows); CAN transceiver
 listen (M61/M93); real-LAN printer discovery (M98); WebUI socket task
 over real Wi-Fi (M253); GPS fix source (M59/M86/M570 family).
+
+## Bookkeeping correction — G10 (Dec 24, 2026, four-additions consolidation pass)
+
+- **Matrix total is 673, not 671.** Lane 2 (Sentry) added rows **M672** (BLE pairing-attempt detector) and **M673** (live door-sensor trigger alerts), both BUILT on `lane/sentry-layer`; their full matrix row text lands with that lane's merge. Every Dec 24 statement of "671 rows" (including the Lane 9 scoreboard in `BUILD-LOG-2026-12-24.md`, corrected in the same pass) is superseded: **673 rows** is the total of record. The Dec 23 accounting in this doc (370 testable rows of the older scheme; 275/370) is a different denominator and is unchanged.
+- **NAVIGATION-ASSIGNMENTS M16** now carries the same always-on-layer annotation as NAVIGATION-MODEL (G10b, same pass).

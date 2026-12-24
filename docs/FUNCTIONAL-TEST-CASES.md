@@ -1195,3 +1195,27 @@ is kept as the record of what was decided, in the original order:
     left-to-right; end-state = fully resolved title + subtitle held
     at 1,200 ms, then auto-advance to mode-pick; any tap skips to
     the end-state.
+
+## Four locked additions + G3 transport — spec-level cases (Dec 24, 2026, 5:01–5:07 AM ET; Lane 9 follow-up list)
+
+Spec-level (SPEC) cases for the four locked connections (SPEC-LOCKED "Four locked connections"; briefs FA-1…FA-4) and the decided dashboard transport. They join the Lane 9 follow-up list in `BUILD-LOG-2026-12-24.md`.
+
+| ID | Case | Expected |
+|---|---|---|
+| FA-T1 | Verdict pack delivery | A signed `karr-verdicts` pack offered via the dashboard update flow applies atomically; KARR verdicts change to the pack's DB with no firmware change |
+| FA-T2 | Verdict pack signature gate | An unsigned / bad-signature verdict pack is NOT loaded; KARR keeps the last verified pack; the refusal is stated plainly |
+| FA-T3 | Verdict pack rollback | A failed apply leaves the previous verified pack in force (old DB or new DB, never a mix) |
+| FA-T4 | Contribution round trip | Corpus Export → reviewed verdict pack → update channel → a second device's KARR shows the new verdict; coordinates absent and peer IDs hashed in the exported corpus |
+| FA-T5 | Agent label write | A bench run whose scenario ground truth is an evil-twin AP produces a CONFIRMED SentryLabel carrying run_id + sequence_ref + checkpoint_ref |
+| FA-T6 | Agent label false alarm | A run with ground truth "no attack present" whose detector fires produces a FALSE_ALARM label with the same refs |
+| FA-T7 | Labels not sampled | Agent labels beyond the ~200/day near-miss volume are all written; the near-miss sampler's count/cap is unaffected by them |
+| FA-T8 | Run-outcome taxonomy | PASS / FAIL / CRASH / ASSERT_FAIL run outcomes are recorded distinctly and a label can be audited back to its checkpoint trace |
+| FA-T9 | Silent sync on connect | Dashboard connect sets the device clock from host time with no user action and no pop-up; a clock-sync marker record is written |
+| FA-T10 | Pre-sync honesty | Records written before sync keep their unsynced timestamps after sync (byte-identical); ordering across the sync point follows monotonic sequence numbers |
+| FA-T11 | Backward host time | A connect whose host time is earlier than the device clock writes a sync marker and rewrites NO records |
+| FA-T12 | Bug-report bundle contents | One press produces one archive with manifest + SHA-256 per file, redacted logs, state.json (versions, storage state, last reset reason), versions.txt, and screenshot |
+| FA-T13 | Bundle redaction inheritance | The bundle contains none of the user's own devices, networks, or location — same strip result as a Safe Export of the same data |
+| FA-T14 | Bundle distinctness | The bundle action is presented/named separately from Safe Export and from Corpus Export in the dashboard |
+| FA-T15 | Screenshot failure honesty | With the frame transfer forced to fail, the bundle still completes and the manifest names the screenshot as missing (no silent omission, no placeholder frame) |
+| FA-T16 | Dashboard Wi-Fi discovery (G3 decided) | The device screen shows a QR code and the plain local URL; scanning/typing from a same-network host opens the dashboard with zero install and no account |
+| FA-T17 | Multi-transport by board capability (G3 decided, corrected 5:08 AM ET) | Board #1 serves the dashboard over Wi-Fi and agent control/flashing still work over serial; a native-USB board target serves the dashboard over USB-gadget/NCM; both routes present in the tree, neither removed |
