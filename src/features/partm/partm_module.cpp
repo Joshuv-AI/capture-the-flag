@@ -38,8 +38,17 @@ namespace {
 using namespace ctf;
 
 lv_obj_t *scr_lf, *scr_nfc, *scr_sub, *scr_keys, *scr_apps;
-lv_obj_t *gate_labels[8];
-int gate_label_count = 0;
+// Every gated row across all Part M screens (LF 3 + NFC 3 + Sub-GHz 5
+// + Keys 2 + Apps 3 = 16 today); the poll re-runs partm_gate() per row
+// so a hot-plugged adapter un-grays its rows without a rebuild.
+struct GateRow {
+    lv_obj_t *lbl;
+    const char *name;
+    AdapterKind kind;
+    bool last_live;
+};
+GateRow gate_rows[24];
+int gate_row_count = 0;
 
 void style_scr(lv_obj_t *scr) {
     lv_obj_set_style_bg_color(scr, lv_color_hex(0x10141B), 0);
@@ -71,13 +80,32 @@ lv_obj_t *add_label(lv_obj_t *scr, const char *text, int y) {
 }
 // A sub-feature row: always visible; grayed + need-label when its
 // adapter is missing (Adapter Detection & Gray-Out Rule).
-void add_gated_row(lv_obj_t *scr, const char *name, AdapterKind kind, int y) {
-    GateView g = partm_gate(kind);
-    std::string text = name;
+void render_gate_row(GateRow &row) {
+    GateView g = partm_gate(row.kind);
+    std::string text = row.name;
     if (!g.live) text += std::string(" (") + g.label + ")";
-    lv_obj_t *lbl = add_label(scr, text.c_str(), y);
-    if (!g.live) lv_obj_set_style_text_color(lbl, lv_color_hex(0x5A6472), 0);
-    if (gate_label_count < 8) gate_labels[gate_label_count++] = lbl;
+    lv_label_set_text(row.lbl, text.c_str());
+    lv_obj_set_style_text_color(row.lbl,
+                                lv_color_hex(g.live ? 0xE8ECF1 : 0x5A6472), 0);
+    row.last_live = g.live;
+}
+void add_gated_row(lv_obj_t *scr, const char *name, AdapterKind kind, int y) {
+    lv_obj_t *lbl = add_label(scr, name, y);
+    if (gate_row_count < (int)CTF_ARRAY_LEN(gate_rows)) {
+        GateRow &row = gate_rows[gate_row_count++];
+        row.lbl = lbl;
+        row.name = name;
+        row.kind = kind;
+        render_gate_row(row);
+    } else {
+        // Registry full: fall back to the build-time gate rendering.
+        GateView g = partm_gate(kind);
+        if (!g.live) {
+            std::string text = std::string(name) + " (" + g.label + ")";
+            lv_label_set_text(lbl, text.c_str());
+            lv_obj_set_style_text_color(lbl, lv_color_hex(0x5A6472), 0);
+        }
+    }
 }
 void go_screen(const char *id) {
     lv_obj_t *s = feature_screen(id);
@@ -170,9 +198,12 @@ void build_apps() {
 
 void partm_poll_cb(lv_timer_t *) {
     // Re-run the gate decisions so a hot-plugged adapter un-grays
-    // its rows without a rebuild. Labels were created gray-or-live
-    // at build time; here we only refresh colors for present ones.
-    (void)gate_labels;
+    // its rows (and an unplugged one re-grays them) without a
+    // rebuild. Only rows whose live state flipped are re-rendered.
+    for (int i = 0; i < gate_row_count; ++i) {
+        GateRow &row = gate_rows[i];
+        if (partm_gate(row.kind).live != row.last_live) render_gate_row(row);
+    }
 }
 
 const FeatureTile kPartmTiles[] = {

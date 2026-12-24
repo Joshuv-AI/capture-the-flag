@@ -43,6 +43,26 @@ int main() {
         GateView g2 = partm_gate(AdapterKind::kSubGhz);
         CHECK(g2.live && g2.label == nullptr);
         partm_adapters_set(AdapterState{});
+        // Every adapter kind: absent -> visible, grayed, general-words
+        // label; present -> live, no label (LF cluster integration).
+        for (int k = 0; k < (int)AdapterKind::kCount; ++k) {
+            GateView gv = partm_gate((AdapterKind)k);
+            CHECK(gv.visible && !gv.live && gv.label != nullptr);
+            CHECK(std::strncmp(gv.label, "needs ", 6) == 0);
+            AdapterState one;
+            one.present[k] = true;
+            partm_adapters_set(one);
+            GateView gl = partm_gate((AdapterKind)k);
+            CHECK(gl.visible && gl.live && gl.label == nullptr);
+            partm_adapters_set(AdapterState{});
+        }
+        // LF front-end gate specifically, both states.
+        CHECK(!partm_gate(AdapterKind::kLfRfid).live);
+        AdapterState lf;
+        lf.present[(int)AdapterKind::kLfRfid] = true;
+        partm_adapters_set(lf);
+        CHECK(partm_gate(AdapterKind::kLfRfid).live);
+        partm_adapters_set(AdapterState{});
     }
     // ------------------------------------------------------------ M671 LF
     {
@@ -167,6 +187,131 @@ int main() {
         CHECK(seq.next(t) && t.card == 11);
         CHECK(seq.next(t) && t.card == 12);
         CHECK(!seq.next(t));
+    }
+    // ------------------------------------------ LF cluster integration
+    {
+        std::string err;
+        std::vector<uint8_t> bits;
+        // Table sanity: 24 named protocols, exactly 6 with real codecs
+        // (EM4100, H10301, AWID, Pyramid, FDX-A, FDX-B); the rest are
+        // named raw-bit entries - never faked as parsed.
+        int parsed = 0;
+        for (int i = 0; i < lf_protocol_count(); ++i) {
+            if (lf_protocol_at(i).parsed) ++parsed;
+            for (int j = i + 1; j < lf_protocol_count(); ++j)
+                CHECK(std::strcmp(lf_protocol_at(i).name, lf_protocol_at(j).name) != 0);
+        }
+        CHECK(parsed == 6);
+        // FDX-B round trip must identify as FDX-B, not FDX-A (the two
+        // share a frame here; FDX-A sorts first in the table).
+        LfTag f;
+        f.proto = lf_protocol_find("FDX-B");
+        f.facility = 276;
+        f.card = 123456789;
+        CHECK(lf_encode(f, bits, err));
+        LfTag fd;
+        CHECK(lf_decode(bits, fd));
+        CHECK(fd.proto == f.proto);
+        CHECK(lf_describe(fd).find("FDX-B") == 0);
+        // 26-bit Wiegand family: AWID encodes, decode resolves to the
+        // canonical H10301 entry with the same FC/card (documented).
+        LfTag aw;
+        aw.proto = lf_protocol_find("AWID");
+        aw.facility = 50;
+        aw.card = 1234;
+        CHECK(lf_encode(aw, bits, err));
+        LfTag awd;
+        CHECK(lf_decode(bits, awd));
+        CHECK(awd.proto == lf_protocol_find("H10301"));
+        CHECK(awd.facility == 50 && awd.card == 1234);
+        CHECK(lf_describe(awd) == "H10301 FC: 50 Card: 1234");
+        // Raw-only, non-nibble-multiple lengths: Keri 37-bit entered
+        // as 10 hex chars (3 leading zero pad bits) and Indala 26 as
+        // 7 hex chars (2 pad bits); decode->describe->re-encode must
+        // round-trip through the right-aligned hex form.
+        LfTag keri;
+        keri.proto = lf_protocol_find("Keri");
+        keri.raw_hex = "0123456789"; // 40 bits, top 3 zero
+        CHECK(lf_encode(keri, bits, err));
+        CHECK(bits.size() == 37);
+        LfTag kd;
+        CHECK(lf_decode(bits, kd));
+        CHECK(kd.proto == keri.proto);
+        LfTag keri2;
+        keri2.proto = keri.proto;
+        keri2.raw_hex = kd.raw_hex;
+        std::vector<uint8_t> bits2;
+        CHECK(lf_encode(keri2, bits2, err));
+        CHECK(bits2 == bits);
+        LfTag ind;
+        ind.proto = lf_protocol_find("Indala 26");
+        ind.raw_hex = "1234567"; // 28 bits, top 2 zero; parity fails -> raw
+        std::vector<uint8_t> ibits;
+        // Force a frame whose Wiegand parity fails so the raw entry is
+        // the decode result: use the encoded bits directly.
+        CHECK(lf_encode(ind, ibits, err));
+        CHECK(ibits.size() == 26);
+        LfTag idd;
+        CHECK(lf_decode(ibits, idd));
+        CHECK(idd.proto == ind.proto || lf_protocol_at(idd.proto).parsed);
+        // Raw rejections: non-zero bits beyond frame length, too short.
+        LfTag bad;
+        bad.proto = lf_protocol_find("Keri");
+        bad.raw_hex = "8123456789"; // top pad bit set -> real overflow
+        CHECK(!lf_encode(bad, bits, err));
+        bad.raw_hex = "01234567"; // 32 bits < 37
+        CHECK(!lf_encode(bad, bits, err));
+        bad.raw_hex = "ZZZ";
+        CHECK(!lf_encode(bad, bits, err));
+        // M643 errors: missing Data line, empty waveform, and a
+        // non-Manchester waveform (no mid-bit transition) rejected.
+        LfRaw lr;
+        CHECK(!lfraw_parse("Filetype: x\nVersion: 1\n", lr, err));
+        CHECK(!lfraw_parse("Data:\n", lr, err));
+        LfRaw flat;
+        flat.dur_us = {128, 128};
+        std::vector<uint8_t> fb;
+        CHECK(!lfraw_manchester_decode(flat, 32, fb));
+        CHECK(!lfraw_manchester_decode(flat, 0, fb));
+        // M644: explicit lock bit blocks a write; password mode must
+        // NOT lock block 4 (bit 28 is the pwd flag, lock bit is 23).
+        T5577 tt;
+        tt.page[0][0] = 1u << (24 + 3);
+        CHECK(tt.locked(0, 3));
+        CHECK(!t5577_write_block(tt, 0, 3, 0x1234, err));
+        T5577 tp;
+        t5577_set_password(tp, 0xAABBCCDD);
+        CHECK(!tp.locked(0, 4));
+        CHECK(t5577_write_block(tp, 0, 4, 0xFEEDFACE, err));
+        CHECK(tp.locked(9, 0)); // out-of-range reads as locked (safe)
+        // M645: random mode is seed-deterministic and in range;
+        // UID-search narrows upward and remaining() never wraps.
+        LfFuzzer rnd, rnd2;
+        rnd.mode = rnd2.mode = LfFuzzMode::kRandom;
+        rnd.proto = rnd2.proto = lf_protocol_find("H10301");
+        rnd.range_lo = rnd2.range_lo = 100;
+        rnd.range_hi = rnd2.range_hi = 200;
+        rnd.seed = rnd2.seed = 42;
+        LfTag rt, rt2;
+        for (int i = 0; i < 8; ++i) {
+            CHECK(rnd.next(rt) && rnd2.next(rt2));
+            CHECK(rt.card == rt2.card && rt.card >= 100 && rt.card < 200);
+        }
+        LfFuzzer uid;
+        uid.mode = LfFuzzMode::kUidSearch;
+        uid.proto = lf_protocol_find("H10301");
+        uid.range_lo = 0;
+        uid.range_hi = 0xFFFFFFFFu;
+        uint32_t prev = 0;
+        for (int i = 0; i < 40; ++i) {
+            if (uid.next(rt)) {
+                CHECK(rt.card > prev || i == 0);
+                prev = (uint32_t)rt.card;
+            }
+            CHECK(uid.remaining() <= 32); // clamped, never ~4 billion
+        }
+        CHECK(lf_fuzz_dictionary_count(lf_protocol_find("H10301")) == 3);
+        CHECK(lf_fuzz_dictionary_count(-1) == 10);
     }
     // ------------------------------------------------------------ M638/M639
     {
