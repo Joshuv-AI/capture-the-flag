@@ -9,6 +9,11 @@
 // Routes:
 //   GET  /                        dashboard page (embedded, gzipped)
 //   GET  /api/state               device state + headline counts
+//                                 (+ transport, dashboard_url and
+//                                 clock-sync state, Wave 2-A)
+//   POST /api/connect             silent clock-sync handshake (FA-3):
+//                                 {host_time_unix_ms} — sent by the
+//                                 page on load, no user action
 //   GET  /api/timeline            unified timeline (filters: feature,
 //                                 type, subject, skip, count)
 //   GET  /api/record?id=N         one record + its evidence bundle list

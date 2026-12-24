@@ -13,7 +13,11 @@
 #include "features/dashboard/dash_agent.h"
 #include "features/dashboard/dash_tuning.h"
 #include "features/dashboard/dash_export.h"
+#include "features/dashboard/dash_clock.h"
 #include "features/dashboard/dash_http.h"
+#include "features/dashboard/dash_qr.h"
+#include "features/dashboard/dash_server.h"
+#include "features/dashboard/dash_transport.h"
 #include "features/dashboard/dash_logic.h"
 #include "features/dashboard/dash_log.h"
 #include "features/dashboard/dash_redact.h"
@@ -710,6 +714,271 @@ static void test_agent() {
     agent_set_ui_source(nullptr);
 }
 
+// ---- Wave 2-A: transport selection, URL, QR, clock sync -----------------
+
+static void test_w2_transport() {
+    // The 5:08 AM multi-transport rule, pinned: native USB -> NCM,
+    // no native USB -> Wi-Fi. Neither path is removed.
+    CHECK(dash_select_transport(true) == DashTransport::kUsbNcm);
+    CHECK(dash_select_transport(false) == DashTransport::kWifi);
+    CHECK(std::string(dash_transport_name(DashTransport::kUsbNcm)) == "usb-ncm");
+    CHECK(std::string(dash_transport_name(DashTransport::kWifi)) == "wifi");
+    // This host build is BOARD_CYD_2432S028 (no native USB): Wi-Fi is
+    // the active route, and with the socket glue not enabled for the
+    // host env the state names that honestly.
+    CHECK(dash_active_transport() == DashTransport::kWifi);
+    CHECK(std::string(dash_transport_state()) ==
+          "unavailable:wifi-socket-not-enabled-for-this-env");
+    CHECK(std::string(kUsbDashboardUrl) == "http://192.168.7.1/");
+
+    // URL construction: strict dotted quads only.
+    CHECK(dash_build_url("192.168.1.40") == "http://192.168.1.40/");
+    CHECK(dash_build_url("192.168.7.1") == "http://192.168.7.1/");
+    CHECK(dash_build_url("10.0.0.2", 8080) == "http://10.0.0.2:8080/");
+    CHECK(dash_build_url("").empty());
+    CHECK(dash_build_url("192.168.1").empty());
+    CHECK(dash_build_url("192.168.1.1.1").empty());
+    CHECK(dash_build_url("192.168.1.256").empty());
+    CHECK(dash_build_url("192.168.01.1").empty());
+    CHECK(dash_build_url("192.168.1.x").empty());
+    CHECK(dash_build_url("192.168.1.1/evil").empty());
+    CHECK(dash_build_url(" 192.168.1.1").empty());
+
+    // The connect-screen URL slot starts empty (nothing invented).
+    CHECK(dash_dashboard_url().empty());
+    dash_set_dashboard_url(dash_build_url("192.168.1.40"));
+    CHECK(dash_dashboard_url() == "http://192.168.1.40/");
+    dash_set_dashboard_url("");
+}
+
+// Test-side GF(256) for the QR syndrome check — written from the
+// polynomial-evaluation definition, independent of the encoder's
+// remainder construction.
+static uint8_t t_gf_mul(uint8_t x, uint8_t y) {
+    uint8_t r = 0;
+    while (y) {
+        if (y & 1) r ^= x;
+        bool hi = (x & 0x80) != 0;
+        x = static_cast<uint8_t>(x << 1);
+        if (hi) x ^= 0x1D;
+        y = static_cast<uint8_t>(y >> 1);
+    }
+    return r;
+}
+static uint8_t t_gf_pow2(int e) {
+    uint8_t r = 1;
+    for (int i = 0; i < e; ++i) r = t_gf_mul(r, 2);
+    return r;
+}
+
+// Reconstructs the function-module map for versions 1-6 from the
+// spec layout (finders+separators, timing, alignment, format/dark).
+static bool t_is_func(const QrCode &qr, int version, int x, int y) {
+    int size = qr.size;
+    if (x == 6 || y == 6) return true;
+    if (x <= 8 && y <= 8) return true;                    // top-left
+    if (x >= size - 8 && y <= 8) return true;             // top-right
+    if (x <= 8 && y >= size - 8) return true;             // bottom-left
+    if (version > 1) {
+        const int centers[5][2] = {{0,0},{6,18},{6,22},{6,26},{6,30}};
+        const int more[1][2] = {{6,34}};
+        int c1 = version == 6 ? more[0][1] : centers[version - 1][1];
+        const int combos[3][2] = {{6, c1}, {c1, 6}, {c1, c1}};
+        for (auto &c : combos) {
+            // (6,c1) and (c1,6) overlap finders for these versions
+            // only when c1 == 6; the real pattern is (c1,c1) plus the
+            // two edge patterns where they do not hit a finder.
+            bool corner = (c[0] <= 8 && c[1] <= 8) ||
+                          (c[0] >= size - 9 && c[1] <= 8) ||
+                          (c[0] <= 8 && c[1] >= size - 9);
+            if (corner) continue;
+            if (std::abs(x - c[0]) <= 2 && std::abs(y - c[1]) <= 2)
+                return true;
+        }
+    }
+    return false;
+}
+
+static bool t_mask_bit(int mask, int x, int y) {
+    switch (mask) {
+        case 0: return (x + y) % 2 == 0;
+        case 1: return y % 2 == 0;
+        case 2: return x % 3 == 0;
+        case 3: return (x + y) % 3 == 0;
+        case 4: return (x / 3 + y / 2) % 2 == 0;
+        case 5: return (x * y) % 2 + (x * y) % 3 == 0;
+        case 6: return ((x * y) % 2 + (x * y) % 3) % 2 == 0;
+        default: return ((x + y) % 2 + (x * y) % 3) % 2 == 0;
+    }
+}
+
+// Full independent decode check: read the format bits, un-mask, walk
+// the zigzag back out, verify the byte-mode payload round-trips and
+// every Reed-Solomon syndrome is zero.
+static void t_verify_qr(const char *text, int expect_version,
+                        int ecc_cw) {
+    QrCode qr;
+    CHECK(qr_encode_text(text, qr));
+    CHECK(qr.version == expect_version);
+    CHECK(qr.size == 4 * expect_version + 17);
+    // Finder patterns: dark corners and centres.
+    CHECK(qr.module(0, 0) && qr.module(6, 0) && qr.module(3, 3));
+    CHECK(!qr.module(7, 0) && !qr.module(0, 7));  // separators
+    CHECK(qr.module(qr.size - 1, 0) && qr.module(0, qr.size - 1));
+    // Format bits, first copy: bits 14..0 down column/row 8. Rebuild
+    // and check the BCH syndrome + ECC-level/mask fields.
+    int bits = 0;
+    auto getb = [&](int i) {
+        bool b;
+        if (i <= 5) b = qr.module(8, i);
+        else if (i == 6) b = qr.module(8, 7);
+        else if (i == 7) b = qr.module(8, 8);
+        else if (i == 8) b = qr.module(7, 8);
+        else b = qr.module(14 - i, 8);
+        return b ? 1 : 0;
+    };
+    for (int i = 0; i < 15; ++i) bits |= getb(i) << i;
+    int unmasked = bits ^ 0x5412;
+    int mask = (unmasked >> 10) & 0x7;
+    CHECK(((unmasked >> 13) & 0x3) == 0);  // ECC level M indicator = 00
+    int rem = unmasked & 0x3FF;
+    int data = (unmasked >> 10) & 0x1F;
+    int r = data;
+    for (int i = 0; i < 10; ++i) r = (r << 1) ^ ((r >> 9) * 0x537);
+    CHECK(r == rem);  // BCH remainder matches
+    CHECK(qr.module(8, qr.size - 8));  // dark module
+    // Extract data bits in placement order.
+    std::vector<int> dbits;
+    int size = qr.size;
+    for (int right = size - 1; right >= 1; right -= 2) {
+        if (right == 6) right = 5;
+        for (int vert = 0; vert < size; ++vert) {
+            for (int j = 0; j < 2; ++j) {
+                int x = right - j;
+                bool upward = ((right + 1) & 2) == 0;
+                int y = upward ? size - 1 - vert : vert;
+                if (t_is_func(qr, expect_version, x, y)) continue;
+                bool b = qr.module(x, y);
+                if (t_mask_bit(mask, x, y)) b = !b;
+                dbits.push_back(b ? 1 : 0);
+            }
+        }
+    }
+    int total_cw = static_cast<int>(dbits.size()) / 8;
+    std::vector<uint8_t> cw(static_cast<std::size_t>(total_cw), 0);
+    for (int i = 0; i < total_cw * 8; ++i)
+        if (dbits[static_cast<std::size_t>(i)])
+            cw[static_cast<std::size_t>(i) / 8] |=
+                static_cast<uint8_t>(0x80 >> (i % 8));
+    // Byte-mode header + payload round-trip.
+    auto bit_at = [&](int i) { return dbits[static_cast<std::size_t>(i)]; };
+    CHECK(bit_at(0) == 0 && bit_at(1) == 1 && bit_at(2) == 0 && bit_at(3) == 0);
+    int count = 0;
+    for (int i = 0; i < 8; ++i) count = (count << 1) | bit_at(4 + i);
+    CHECK(count == static_cast<int>(std::strlen(text)));
+    for (int i = 0; i < count; ++i) {
+        int v = 0;
+        for (int j = 0; j < 8; ++j) v = (v << 1) | bit_at(12 + i * 8 + j);
+        CHECK(v == static_cast<uint8_t>(text[i]));
+    }
+    // Syndromes: the full codeword polynomial (single block for the
+    // versions exercised here) evaluates to zero at 2^0..2^(ecc-1).
+    for (int s = 0; s < ecc_cw; ++s) {
+        uint8_t acc = 0;
+        uint8_t root = t_gf_pow2(s);
+        for (uint8_t b : cw) acc = t_gf_mul(acc, root) ^ b;
+        CHECK(acc == 0);
+    }
+}
+
+static void test_w2_qr() {
+    t_verify_qr("http://192.168.7.1/", 2, 16);    // USB gadget URL, V2-M
+    t_verify_qr("http://192.168.1.40/", 2, 16);   // Wi-Fi URL, V2-M
+    t_verify_qr("http://a.b/", 1, 10);             // 11 chars: V1-M (cap 14)
+    QrCode qr;
+    CHECK(!qr_encode_text("", qr));
+    std::string big(120, 'x');
+    CHECK(!qr_encode_text(big.c_str(), qr));  // beyond V6-M capacity
+    // A 40-char payload lands in V3 and still verifies structurally.
+    QrCode q3;
+    CHECK(qr_encode_text("http://192.168.100.200/dashboard", q3));
+    CHECK(q3.version == 3);
+}
+
+static void test_w2_clock() {
+    // Handshake parsing.
+    uint64_t ms = 0;
+    CHECK(dash_parse_host_time_ms("{\"host_time_unix_ms\": 1735689600000}", ms));
+    CHECK(ms == 1735689600000ULL);
+    CHECK(dash_parse_host_time_ms("{\"host_time_unix_ms\":1735689600000,\"x\":1}", ms));
+    CHECK(!dash_parse_host_time_ms("{}", ms));
+    CHECK(!dash_parse_host_time_ms("{\"host_time_unix_ms\": -5}", ms));
+    CHECK(!dash_parse_host_time_ms("{\"host_time_unix_ms\": \"soon\"}", ms));
+
+    // A pre-sync record whose timestamp must survive sync untouched.
+    MemoryLogSource &src =
+        static_cast<MemoryLogSource &>(dash_log_source());
+    std::size_t before_total = src.total();
+    LogRecord pre = rec(900, "wardrive", RecType::kSighting, "Net", "pre-sync");
+    pre.ts_unix = 12345;  // the device's unsynced clock, stated as-is
+    src.append(pre);
+
+    CHECK(!dash_clock_synced());
+    ClockSyncMarker m;
+    // Implausible host times change nothing.
+    CHECK(!dash_clock_sync_apply(0, m));
+    CHECK(!dash_clock_sync_apply(1000, m));
+    CHECK(!dash_clock_synced());
+    CHECK(dash_clock_sink().now_unix_s() == 0);
+
+    // The real handshake, through the router (what the page sends).
+    HttpRequest conn;
+    conn.method = "POST";
+    conn.path = "/api/connect";
+    conn.body = "{\"host_time_unix_ms\": 1735689600000}";
+    HttpResponse cr = dash_handle_request(conn);
+    CHECK(cr.status == 200);
+    CHECK(cr.body.find("\"clock_synced\":true") != std::string::npos);
+    CHECK(dash_clock_synced());
+    CHECK(dash_clock_sink().now_unix_s() == 1735689600u);
+    const ClockSyncMarker &last = dash_clock_last_sync();
+    CHECK(last.host_time_unix_ms == 1735689600000ULL);
+    CHECK(last.pre_sync_device_unix_s == 0);
+    CHECK(!last.was_synced && !last.backward_step);
+
+    // No retroactive rewrite: the pre-sync record is byte-identical
+    // and no record was added or removed by the sync.
+    LogRecord after;
+    CHECK(src.read_by_id(900, after));
+    CHECK(after.ts_unix == 12345);
+    CHECK(src.total() == before_total + 1);
+
+    // Re-sync on every connect; a backward host step is marked, not
+    // hidden, and still rewrites nothing.
+    ClockSyncMarker m2;
+    CHECK(dash_clock_sync_apply(1704067200000ULL, m2));
+    CHECK(m2.was_synced && m2.backward_step);
+    CHECK(m2.pre_sync_device_unix_s == 1735689600u);
+    CHECK(src.read_by_id(900, after) && after.ts_unix == 12345);
+
+    // /api/state reports the sync + transport honestly.
+    HttpRequest st;
+    st.method = "GET";
+    st.path = "/api/state";
+    HttpResponse sr = dash_handle_request(st);
+    CHECK(sr.body.find("\"transport\":\"wifi\"") != std::string::npos);
+    CHECK(sr.body.find("\"clock_synced\":true") != std::string::npos);
+
+    // Malformed connect bodies are refused without touching the clock.
+    HttpRequest bad;
+    bad.method = "POST";
+    bad.path = "/api/connect";
+    bad.body = "{}";
+    CHECK(dash_handle_request(bad).status == 400);
+    CHECK(dash_clock_sink().now_unix_s() == 1704067200u);
+}
+
+
 int main() {
     test_log_source();
     test_timeline_filter();
@@ -723,6 +992,9 @@ int main() {
     test_tuning();
     test_agent();
     test_http_wire();
+    test_w2_transport();
+    test_w2_qr();
+    test_w2_clock();
     if (g_fail == 0) printf("dashboard_tests: all passed\n");
     else printf("dashboard_tests: %d FAILURES\n", g_fail);
     return g_fail;

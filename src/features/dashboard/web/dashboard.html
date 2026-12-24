@@ -384,9 +384,20 @@ function getJSON(url, cb){
 function postJSON(url, body, headers, cb){
   var opts = { method:"POST", headers: headers || {}, body: body || "" };
   fetch(url, opts).then(function(r){ return r.json(); }).then(cb).catch(function(){
-    toast("CONNECTION", "The device did not answer. Check the USB connection.");
+    toast("CONNECTION", "The device did not answer. Check the connection.");
   });
 }
+/* Silent clock sync (FA-3): on connect, offer the host clock once.
+   No user action, no UI, no error surface — plumbing. The device
+   records a sync marker; stored records are never rewritten. */
+(function(){
+  try {
+    fetch("/api/connect", { method:"POST",
+      headers: { "Content-Type":"application/json" },
+      body: JSON.stringify({ host_time_unix_ms: Date.now() })
+    }).catch(function(){});
+  } catch (e) { /* an unsynced clock is a state, not an error */ }
+})();
 /* counter odometer: rolls the displayed number toward the target */
 function odometer(el, target){
   var cur = parseInt(el.getAttribute("data-v") || "0", 10);
