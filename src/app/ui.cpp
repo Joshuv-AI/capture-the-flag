@@ -186,12 +186,18 @@ lv_obj_t *make_grid(lv_obj_t *scr) {
 }
 
 // ------------------------------------------------------------ boot splash
-// Real boot animation per FT-01 DECIDED (gap #17): title glyphs cycle
-// through random characters and resolve left-to-right into
-// "CAPTURE THE FLAG"; the resolved title + subtitle are held complete
-// at 1,200 ms, then the device advances to mode-pick with no input.
-// Any tap skips straight to the resolved end-state (then advances).
+// Boot animation per FT-01 DECIDED (gap #17), re-timed at Joshua's
+// direction Dec 24, 2026 (the 1,200 ms original was too fast to read
+// as a designed moment): title glyphs cycle through random characters
+// and resolve left-to-right into "CAPTURE THE FLAG" at one glyph per
+// 90 ms (~1.44 s); the subtitle fades in only once the title has fully
+// resolved; the completed splash then holds until the 2,600 ms
+// advance to mode-pick. All elements occupy their final positions
+// from the first frame — the reveal changes opacity only, nothing
+// moves. Any tap skips straight to the resolved end-state (then
+// advances after a short hold).
 lv_obj_t *splash_title;
+lv_obj_t *splash_sub;
 lv_obj_t *splash_bar;
 lv_timer_t *boot_anim_timer = nullptr;
 lv_timer_t *boot_done_timer = nullptr;
@@ -216,6 +222,12 @@ void boot_render() {
     buf[kBootTitleLen] = '\0';
     lv_label_set_text(splash_title, buf);
     lv_bar_set_value(splash_bar, boot_resolved * 100 / kBootTitleLen, LV_ANIM_OFF);
+    // Staged reveal: the subtitle appears only when the title has
+    // fully resolved — before that it holds its space invisibly.
+    if (splash_sub != nullptr) {
+        lv_obj_set_style_opa(splash_sub,
+                             boot_resolved >= kBootTitleLen ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+    }
 }
 
 void boot_finish() {
@@ -247,6 +259,17 @@ void build_splash() {
     style_screen(scr_splash);
     lv_obj_add_flag(scr_splash, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(scr_splash, splash_tap_cb, LV_EVENT_CLICKED, nullptr);
+    // Accent rule above the title — the one graphic element, in the
+    // same Blue accent the home screen and dashboard use.
+    lv_obj_t *rule = lv_obj_create(scr_splash);
+    lv_obj_set_size(rule, 36, 3);
+    lv_obj_set_style_bg_color(rule, C(kColBlue), 0);
+    lv_obj_set_style_bg_opa(rule, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(rule, 2, 0);
+    lv_obj_set_style_border_width(rule, 0, 0);
+    lv_obj_set_style_shadow_width(rule, 0, 0);
+    lv_obj_align(rule, LV_ALIGN_CENTER, 0, -62);
+
     splash_title = lv_label_create(scr_splash);
     lv_label_set_text(splash_title, kBootTitle);
     lv_obj_set_style_text_font(splash_title, &lv_font_montserrat_20, 0);
@@ -255,14 +278,16 @@ void build_splash() {
     lv_obj_set_style_text_color(splash_title, C(kColText), 0);
     lv_obj_align(splash_title, LV_ALIGN_CENTER, 0, -28);
 
-    lv_obj_t *sub = lv_label_create(scr_splash);
-    lv_label_set_text(sub, "working title - v0.1 scaffold");
-    lv_obj_set_style_text_color(sub, C(kColMuted), 0);
-    lv_obj_set_style_text_letter_space(sub, 1, 0);
-    lv_obj_align(sub, LV_ALIGN_CENTER, 0, 8);
+    splash_sub = lv_label_create(scr_splash);
+    lv_label_set_text(splash_sub, "FIELD SECURITY UNIT");
+    lv_obj_set_style_text_font(splash_sub, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(splash_sub, C(kColMuted), 0);
+    lv_obj_set_style_text_letter_space(splash_sub, 3, 0);
+    lv_obj_set_style_opa(splash_sub, LV_OPA_TRANSP, 0);
+    lv_obj_align(splash_sub, LV_ALIGN_CENTER, 0, 8);
 
     splash_bar = lv_bar_create(scr_splash);
-    lv_obj_set_size(splash_bar, 150, 6);
+    lv_obj_set_size(splash_bar, 180, 6);
     lv_obj_align(splash_bar, LV_ALIGN_CENTER, 0, 44);
     lv_bar_set_range(splash_bar, 0, 100);
     lv_bar_set_value(splash_bar, 0, LV_ANIM_OFF);
@@ -274,10 +299,11 @@ void build_splash() {
     lv_obj_set_style_radius(splash_bar, 3, LV_PART_INDICATOR);
 
     boot_render();
-    // Resolve one glyph per 60 ms tick: fully resolved by ~960 ms,
-    // held complete until the 1,200 ms advance (FT-01 end-state).
-    boot_anim_timer = lv_timer_create(boot_anim_cb, 60, nullptr);
-    boot_done_timer = lv_timer_create(boot_done_cb, 1200, nullptr);
+    // Resolve one glyph per 90 ms tick: fully resolved by ~1,440 ms,
+    // subtitle revealed at resolve, held complete until the 2,600 ms
+    // advance (Joshua's Dec 24, 2026 re-time of the FT-01 splash).
+    boot_anim_timer = lv_timer_create(boot_anim_cb, 90, nullptr);
+    boot_done_timer = lv_timer_create(boot_done_cb, 2600, nullptr);
     lv_timer_set_repeat_count(boot_done_timer, 1);
 }
 
