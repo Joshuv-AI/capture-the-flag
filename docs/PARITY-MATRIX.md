@@ -1438,3 +1438,113 @@ feature" means every *named* feature in the sources actually read —
 this matrix does not pretend otherwise.
 
 **Four locked additions — matrix notes (Dec 24, 2026, 5:01–5:02 AM ET, Joshua — adopted, locked).** (1) **M93/M57** — verdict DB rides the definition-pack pipe (notes on both rows above; brief FA-1). (2) **Sentry labels (M14/M20/M21/M17 classes; M672/M673 rows)** — agent-run bench testing is a label producer: ground-truth labels (confirmed / false alarm) written automatically by the agent-control layer, deliberate and NOT sampled under the ~200/day near-miss cap (brief FA-2). (3) **Dashboard / logging (no new row — platform behaviour)** — silent clock/time sync on dashboard connect; pre-sync timestamps keep the unsynced clock, records never rewritten, Lane 1 monotonic sequence numbers order records (brief FA-3). (4) **Dashboard / Safe Export family (no new row — platform behaviour)** — one-press Bug-Report Bundle (redacted logs + device state + screenshot) on the Safe Export redaction + archive/manifest machinery, distinct from Safe Export and from Corpus Export (brief FA-4). **G3 transport decision (Dec 24, 2026, 5:07–5:08 AM ET) — matrix note:** dashboard transport is MULTI-TRANSPORT by board capability — Wi-Fi serving on board #1, USB-gadget/NCM on native-USB boards (see M253 row); Lane 3's NCM glue stays, nothing is superseded or deleted. No new matrix rows are created by these four; they are connections between existing rows/systems, which is what they were adopted as.
+
+## Part Q - Dec 24, 2026 (~3:10 PM ET): ACTIVE engagement amendment (Joshua, chat)
+M674's DETECTION-ONLY boundary is AMENDED by Joshua (his boundary, his
+change): receipt printers, registers/POS, shelf-price labels, and gas
+pumps move from detect-only to the ACTIVE Red classes below. New rows;
+each is built on the same banner-grabber engine (Ban core, this lane).
+Payment-instrument facts of record: card-present data paths (EMV/
+magstripe readers, PIN pads) are regulated ground and are NOT touched
+by these rows; what these rows engage is the PERIPHERAL/CONTROL plane
+(printers, displays, shelf labels, forecourt controllers), which is
+documented public protocol territory.
+
+| # | Feature | Source | License / provenance | Disposition | Home | Gate | Evidence |
+|---|---|---|---|---|---|---|---|
+| M683 | ESC/POS + PJL printer control (receipt printers: print/reprint arbitrary jobs, cut, drawer kick, display pole text, config/status query via 9100/IJP/USB) | Public ESC/POS (Epson) + PJL (HP) protocol refs; POSEIDON inspiration | Public protocols - original build | adopted - original build (active) | Red - LAN & Network / Printers | Wi-Fi/Ethernet to inventoried-or-found printer | Public protocol documentation; extends M98/M674 |
+| M684 | Register/POS peripheral engagement (customer display poles, cash-drawer kick, terminal status/banner enumeration via POS console ports) | Public ESC/POS / OPOS conventions | Public - original build | adopted - original build (active) | Red - LAN & Network / Registers | LAN reach + M674 census data | Peripheral plane only; no payment-instrument reader access (PCI ground named on row) |
+| M685 | Electronic Shelf Label (ESL) engagement - price/tag value alteration on discovered ESL systems (segment price updates on attacker-inventoried ESL networks) | Public research (Nordic/SEG Talks lineage) + reverse-engineered pack formats | Research-grounded - original build | adopted - original build (active) | Red - LAN & Network / ESL | 2.4 GHz radio (nRF52/EFR32 backends per M224 class) | Grounding pass owed before build (ESL vendor protocols vary: Pricer/SES-imagotage/SoluM); Confidence Rule applies |
+| M686 | Forecourt/gas-pump controller engagement - dispenser status, price-set and presplit authorization on inventoried forecourt LAN/RS-485 bridges (Wayne/Gilbarco/Tokheim protocol family) | Industrial forecourt-controller docs (publicly documented protocol family) | Docs-grounded - original build | adopted - design-only pending grounding pass | Red - LAN & Network / Forecourt | W5500/ESM bridge + forecourt LAN segment | Grounding pass REQUIRED (vendor-locked variants; Confidence Rule); pump-side payment processors out of scope per M684 note |
+
+Row IDs M683-M686 continue from 682; total 686.
+
+AMENDMENT to Part Q (Joshua, Dec 24, 2026, 3:14 PM ET, chat): for gas
+pumps (M686) and registers (M684) there are NO LIMITS - \"we get
+everything we can.\" The restricted-scope framing on those two rows is
+SUPERSEDED: payment-plane, dispenser-side, and forecourt-controller
+surfaces are IN SCOPE wherever a credible technique exists. A
+research lane is ORDERED: sweep researcher papers, conference talks,
+conference archives, researcher blogs, forum/tracker intel and any
+grey-literature traces for POS/jackpotting/forecourt techniques;
+findings land in docs/POS-FORECOURT-RESEARCH.md with per-technique
+grounding grades. M685/M683 unchanged.
+
+## Part R - Dec 24, 2026 (~5:25 PM ET): On-device AI brain (Joshua, chat)
+Two rows adopted as named; platform family "AI Brain" (gated by board
+PSRAM/flash class; Capability Declaration pattern like the pack/verdict
+system - unfitted boards show the tiles grayed with a truthful
+"needs PSRAM board" note, never hidden):
+
+| # | Feature | Source | License | Disposition | Home | Gate | Notes |
+|---|---|---|---|---|---|---|---|
+| M687 | On-device LLM runtime + easy model install (llama.cpp-class GGUF runner for small models; user uploads any .gguf via dashboard/SD; model picker; tokens/sec honesty shown; board-class gate: PSRAM 8 MB+ / flash budget per model size) | llama.cpp (MIT) design + app-receiver precedent | MIT-derivative - original integration | adopted - design+platform-lane | Tools - AI Brain (gated) | PSRAM8+ boards | Model upload = dashboard drag-drop or SD file; picker lists models with size/RAM-fit warnings; "no restriction" = models run as-is, uncensored by us, user's model user's rules; runtime selection (llama.cpp port vs alternative) deliberately UNDECIDED until board-class bench tests - row records the decision point |
+| M688 | AssistiveTouch-style push-to-talk overlay + progress orb (floating draggable button over every screen when a model is detected: tap-hold = record, release = send; while the model thinks/responds the orb becomes the progress indicator - spin = inferring, fill = streaming; tap during inference = cancel) | Original design (Joshua spec: Apple AssistiveTouch analogy) | ours | adopted - design+platform-lane | Overlay (Platform) | Model detected + audio input present (I2S mic class) | Overlay must not steal focus: transparent hit-circle, drag persists position; renders on EVERY screen incl. feature screens; cancels cleanly |
+
+Related existing rows: M36 companion-app (parked) - unaffected; the
+orb handles in-device voice; dashboard remains the typed path.
+
+AMENDMENT to M687 (Joshua, Dec 24, 5:26 PM ET): the llama.cpp-class
+runtime SHIPS BUILT-IN with the firmware image for boards that can
+take it - the user never installs a runtime. UX contract: flash the
+firmware -> drop any .gguf onto SD or drag into dashboard -> pick it
+in the model picker -> talk. Kernel-ABI stays backend-neutral so a
+companion/host proxy remains available for boards below class (the
+bundled kernel is the DEFAULT, not the only route). Flash-budget
+math is the board-class gate: the runner reserves its partition
+share; fit warnings in the picker already warn per model size.
+
+AMENDMENT to Part R (Joshua, Dec 24, 5:34 PM ET): (1) DASHBOARD FIT
+ADVISOR - the dashboard queries the CONNECTED BOARD's live class
+(PSRAM/flash free/mic) over the pairing connection and displays the
+exact model-size envelope ("this board takes up to X MB Q4_K_M /
+ctx Y") BEFORE the user downloads anything; per-model upload cards
+pre-warn fit/overflow against the sensed envelope. Scope note: AI
+Brain is a BOARD-CLASS feature set for the bigger-board builds -
+standard CYD-class flashes never carry it and show nothing beyond
+the truthful grayed state; flashes are per-board tuned already.
+
+## Part S - Dec 24, 2026 (~6:00 PM ET): ULTIMATE roadmap (Joshua, chat)
+Six capabilities LOCKED. Continuity is the LAW: each extends an
+existing family (named below) so the system reads as ONE device, not
+a toolbox; majority rule tightened to 70% for new offensive rows.
+
+| # | Feature | Family it extends | Majority target | Grounding source | Grade |
+|---|---|---|---|---|---|
+| M689 | Rolling-code prediction + cracking (KeeLoq/PT2264-Class: capture, brute-classify, predict-next; own-inventory default, hold-to-confirm; pairs Echo Guard + Replay Lab) | Echo Guard / Replay Lab (M46/M52) | >70% of consumer gate/remote RF (KeeLoq + PT2264-class fixed/proto classes = majority of hobby/legacy remotes; Sommer/Came vibes documented) | KeeLoq algorithm is public (Microchip AN742-class docs + acidburn research: keeloq brute-force tools exist in Flipper unitemporal/open class) | [RESEARCH->pull] Flipper Xtreme keeloq application files + acidburn flipper zero tutorials lineage; buildable decrypt/encrypt cores in firmware |
+| M690 | BT pairing-exploit teeth (legacy-BT PIN sniff/crack (BT classic, majority of head units/car kits, pre-4.2 devices), BD_ADDR device profily, HID injection from paired position) | Bluetooth Attacks (M454/M495 family) | >70% pre-BLE-secure car head units / legacy BT gadgets (largest exploitable cohort) | BT classic pairing research; Crackandle lineage (public docs) | [RESEARCH->pull] |
+| M691 | Swarm/mesh ops (CTF-to-CTF over ESP-NOW: shared sitreps, census merges, distributed decoys; 'Watch Dogs gang' unlock) | Mesh Sensing (M60, Phase 2 = NOW) | all installed CTFs (any two can mesh; 2+ boosts) | esp-now mesh fundamental | [DOC-PUBLIC] ESP-NOW is public protocol; buildable now |
+| M692 | Mission framework (arrive>census>fingerprint>posture>report automation chains; agent-controlled or on-device) | Recon Missions (M169 family) + agent bridge | N/A (tie-together feature) | our own dash_agent + capture lane | [BUILD-NOW] |
+| M693 | Vehicle CAN analyze (own-vehicle CAN read/decode - speed/RPM/door/battery frames to structured timeline; pairs Car Mode M61) | Car Mode (M61) | >70% of post-2008 vehicles expose OBD-II CAN - MCP2515 5x adapter |SocketCAN/Wireshark OBD DBC baselines public | [DOC-PUBLIC->BUILD] |
+| M694 | Signal-pack ecosystem + preloaded starter packs (OUI/banner/RF-signal/bootstrap assets, pack gallery, SPACK-signed) | Pack pipe (M57/Definition packs) | N/A (the moat) | our own signing + M112 | [BUILD-NOW] |
+
+Locked as-a-system rule: each row above updates its FAMILY
+(screen families inherit the flow-steps), navigation inherits the
+ENTRY-POINT delta; no row ships as an orphan.
+
+## Part T - Dec 24, 2026 (~6:30 PM ET): Stationary auto-acquisition (Joshua, chat)
+New row; the dwell-gated automated Wi-Fi acquisition ladder.
+
+| # | Feature | Source | License | Disposition | Home | Gate | Notes |
+|---|---|---|---|---|---|---|---|
+| M695 | Stationary auto-acquire - dwell gate (significant stationary time feeds the trigger; moving = suspended, never hunts while walking/driving), target ranked by strongest RSSI, METHOD LADDER per security class (open join; WPS Pixie-class per public pixiewps research; PMKID capture -> Hashcat export per M91/M581; default-credential set per pack; Evil Portal catch per M101) with 2-3 tries per target then next-strongest fallback until joined/exhausted; credentials land in saved-networks (M168) and the dashboard/log upload goes live on success | Sentinel posture (M14/M30 stationary engine) + WPS/PMKID rows (M452/M91) + portals (M101) + saved networks (M168) | Public research lineage (pixiewps MIT; PMKID hashcat.md) | adopted - original build (core now, radio ladder bench-owed) | Platform - Acquisition Manager (Settings surface) | BOARD_HAS_WIFI inherent; WPS steps need WPS-enabled targets | Method ladder engine + dwell gate + ledger built this lane; per-method radio execution = device lane (existing bench-owed seam); multi-method concurrency per target = serial ladder (honors M28 hold-to-confirm for sendy steps) |
+
+Total: 695.
+
+AMENDMENT to M695 (Joshua, Dec 24, 6:34 PM ET): manual control tier on
+top of the auto-acquirer - (1) MANUAL PICK MODE: user browses the
+target list and selects any network explicitly (open auto-joins;
+locked prompts for password entry via keyboard/on-screen, or pulls a
+credential from saved-networks M168 / definition packs) - user intent
+overrides the dwell gate and the strength ranking (an explicit pick
+acts immediately, gated only by M28 hold-to-confirm); auto-pilot
+switch (Settings) decides whether the ladder may join OPEN networks
+without asking (default ON for join-only, OFF when capture steps
+would fire) and whether locked-network ladders need a per-network
+one-time confirm. (2) NORMAL-LIFE CONNECT: the device behaves like a
+regular gadget too - user-configured HOME network profile (SSID+
+key stored via the settings-store seam) reconnects automatically at
+boot/park, ordinary phone/app coexistence on the same board, and the
+companion dashboard traffic runs over it - the same way a phone
+manages known networks. Auto-ladder explicitly YIELDS to the home
+profile (home join wins over hunting).

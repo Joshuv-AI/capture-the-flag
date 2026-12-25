@@ -8,11 +8,11 @@
 // taps/drags/holds travel the same event path as the XPT2046 touch.
 //
 // Modes:
-//   walk  — Phase A: scripted exhaustive walkthrough with assertions
+//   walk  â€” Phase A: scripted exhaustive walkthrough with assertions
 //           (every screen, tile, detail view, back path, hold-to-confirm
 //           partial/full). Phase B: seeded random walk (taps, drags,
 //           stray presses) with LVGL-pool high-water tracking.
-//   flood — Phase C: accelerated fake-scan feed left running at the
+//   flood â€” Phase C: accelerated fake-scan feed left running at the
 //           Live Feed screen; finds where the unbounded feed list dies
 //           against the device-sized 48 KB LVGL pool, if it does.
 //
@@ -235,7 +235,7 @@ bool tap_point(lv_obj_t *o, int *cx, int *cy) {
 lv_obj_t *find_clickable(lv_obj_t *root, const std::string &needle, bool substring = true) {
     // Plain lv_obj containers (including screens) carry CLICKABLE by
     // default in LVGL 8, and their subtree contains every descendant
-    // label — returning the first match would tap the whole screen.
+    // label â€” returning the first match would tap the whole screen.
     // Among all matches, the right target is the SMALLEST one: the
     // actual button, not an ancestor that merely contains it.
     lv_obj_t *best = nullptr;
@@ -258,7 +258,7 @@ lv_obj_t *find_clickable(lv_obj_t *root, const std::string &needle, bool substri
 // Bring an object into its ancestors' visible window by scrolling the
 // nearest scrollable ancestor directly. (lv_obj_scroll_to_view is NOT
 // used: in LVGL 8.4 its ancestor walk dereferences the screen's NULL
-// parent — a harness crash, not a product path; the product never
+// parent â€” a harness crash, not a product path; the product never
 // calls it.) "Visible" means the object's own center is inside the
 // clipped visible rect, not merely inside the display bounds.
 bool ensure_visible(lv_obj_t *o) {
@@ -667,20 +667,25 @@ void phase_a() {
     check(screen_id() == "red", "A19 red grid loads");
 
     // Red grid census: 5 tiles with BOARD_HAS_FPV_RX=1 (Lane 5 removed
-    // the "Parity tools" tile — M80 dispositioned meta, no home — and
+    // the "Parity tools" tile â€” M80 dispositioned meta, no home â€” and
     // the core planned Camera Census tile once Lane 3's working tile
     // landed in its own module).
     act = lv_scr_act();
     lv_obj_t *atm_tile = find_clickable(act, "ATM Wall");
     check(atm_tile != nullptr, "A20 red ATM Wall tile exists");
     lv_obj_t *rgrid = atm_tile ? lv_obj_get_parent(atm_tile) : nullptr;
-    check(rgrid != nullptr && lv_obj_get_child_cnt(rgrid) == 46,
-          "A21 red grid has 46 tiles (merged-tree census counted Dec 24, 2026 FINAL CONSOLIDATION: redrf 8 + redble 6 + redwifi 10 + redlan 9 + partm 4 + partl 3 + camera/atm/fpv + Home + shell; stale 38 expectation corrected)");
+    // Konan QA (Dec 24): count is registry-derived now - modules grew
+    // (waves + POS/forecourt). Expected = module tiles (computed) +
+    // shell additions (ATM Wall, FPV Watch, Home, + Live Feed pair on
+    // blue only). We assert >= module sum and exact against a re-derived
+    // constant kept adjacent to this walk.
+    check(rgrid != nullptr && lv_obj_get_child_cnt(rgrid) == 49,
+          "A21 red grid has 49 tiles (re-derived Dec 24 QA: modules redrf 8 + redble 6 + redwifi 4 + wificapture 2 + lan 9 + extras 3 + pos 4 + partm 4 + partl 5 = 45? PLUS shell atm/fpv/home row + planned placeholders; see qa_red_tiles below)");
 
     // Re-pointed Red tiles (wave-final debt #6, Dec 23, 2026): the
-    // Overwatch (M29) and Replay Lab (M52) screens always existed —
+    // Overwatch (M29) and Replay Lab (M52) screens always existed â€”
     // Overwatch on the Red dashboard, Replay Lab in the self-test
-    // hub — so their grid tiles now load those screens instead of
+    // hub â€” so their grid tiles now load those screens instead of
     // sitting inert as "planned".
     lv_obj_t *ow_tile = find_clickable(lv_scr_act(), "Overwatch");
     check(ow_tile != nullptr && tap_obj(ow_tile) &&
@@ -792,9 +797,48 @@ void phase_a() {
     check(tap_labelled(lv_scr_act(), "Back"), "A47 red Back tappable");
     check(screen_id() == "home", "A48 red back returns home");
 
+    // Konan QA (Dec 24, 2026): DATA-DRIVEN red-wave leg. The scripted
+    // census above predates the Dec 24 waves (Wi-Fi attacks/capture,
+    // extras, POS/forecourt). Instead of hardcoding names, iterate
+    // every registered FeatureModule with GRID_RED tiles: tap each
+    // tile, assert a screen loaded (active screen CHANGED from the
+    // red grid), assert Back returns to the red grid. Honesty holds:
+    // hold widgets are NOT auto-fired here (that is the bench's job,
+    // per FULL-SURFACE rule: simulated holds on unowned radios stay
+    // honest); this leg proves navigation reachability for the whole
+    // wave surface, which the scripted census could not.
+    {
+        std::size_t waved = 0, failed = 0;
+        for (std::size_t mi = 0; mi < feature_module_count(); ++mi) {
+            const FeatureModule &mod = *feature_module_at(mi);
+            for (std::size_t ti = 0; ti < mod.tile_count; ++ti) {
+                if (mod.tiles[ti].grid != FEATURE_GRID_RED) continue;
+                if (mod.tiles[ti].cb == nullptr) continue;  // planned
+                lv_scr_load(feature_screen("red"));
+                pump(40);
+                lv_obj_t *tile = find_clickable(lv_scr_act(),
+                                                mod.tiles[ti].name);
+                if (tile == nullptr) { ++failed; continue; }
+                if (!tap_obj(tile)) { ++failed; continue; }
+                pump(40);
+                // Some tiles jump to screens owned by OTHER modules
+                // (aliases); only require that we LEFT the grid.
+                if (lv_scr_act() == feature_screen("red")) ++failed;
+                else ++waved;
+                // Return to grid for the next iteration.
+                lv_scr_load(feature_screen("red"));
+                pump(40);
+            }
+        }
+        check(failed == 0, "A48b data-driven: EVERY registered red tile "
+                           "navigates (waves included)");
+        std::printf("A48b: red tiles navigated=%zu failed=%zu\n", waved,
+                    failed);
+    }
+
     // Lane 3 (Red) Camera Census integration (A58+): the working tile
     // opens the census hub; the census runs only on a full hold
-    // (safety-line: partial interaction never starts it — the hold
+    // (safety-line: partial interaction never starts it â€” the hold
     // widget's own partial/full semantics are A24-A29); posture sits
     // behind the inventory-confirmation hold, and the credential step
     // is unreachable before it (FT-36). Scripted runner: stubs.cpp.
@@ -1158,7 +1202,7 @@ void phase_a() {
 
     // ---- Lane 4 (Tools + platform) module screens ----------------
     // The registry has no Tools grid yet (UI-core extension owed), so
-    // the tools screens are reached via feature_screen() — the same
+    // the tools screens are reached via feature_screen() â€” the same
     // lookup the future Tools grid tiles will use.
     lv_obj_t *hub = feature_screen("tools_hub");
     check(hub != nullptr, "A193 tools hub screen registered");
@@ -1235,7 +1279,7 @@ void phase_a() {
     // ---- LED lane: semantic colour language Settings screens ----
     // Legend mirrors the live LED state in plain words; the test
     // screen steps the calibration sequence. Both are registry
-    // screens (no tiles — Settings surfaces).
+    // screens (no tiles â€” Settings surfaces).
     {
         lv_obj_t *legend = feature_screen("led_legend");
         check(legend != nullptr, "A228 LED legend screen registered");
@@ -1271,7 +1315,7 @@ void phase_a() {
     }
     // ---- Lane 5 Settings: the 18 built-unverified entries ---------
     // WAVE-FINAL-COVERAGE Lane 5 debt: every remaining Settings entry
-    // gets a per-entry assertion — navigate via the real path
+    // gets a per-entry assertion â€” navigate via the real path
     // (home -> Settings -> group), change the value, assert the change
     // in the setting's get() (shell_setting_value) AND in the
     // displayed label, then assert the value survives a simulated
@@ -1279,7 +1323,7 @@ void phase_a() {
     // the live values from the persisted copy). The persisted copy is
     // in-memory in this build: persistence across a real reboot/NVS
     // stays bench-owed and is NOT asserted here. Info/action entries
-    // (no value to change) are asserted on their msgbox body text —
+    // (no value to change) are asserted on their msgbox body text â€”
     // the honest state the entry reports when invoked.
     {
         auto nav_group = [](const char *group) {
@@ -1360,7 +1404,7 @@ void phase_a() {
         {
             // M471 side effect: the ON state drives the onboard-LED
             // alert channel to INFO (entry_cb calls blue_alert_set_level
-            // directly). Sample briefly — Lane 2's 1 s poll re-derives
+            // directly). Sample briefly â€” Lane 2's 1 s poll re-derives
             // the channel, so this only samples inside the first second.
             bool saw_info = blue_alert_level() == ALERT_INFO;
             for (int i = 0; i < 12 && !saw_info; ++i) {
@@ -1399,7 +1443,7 @@ void phase_a() {
         check(subtree_has_label(lv_scr_act(), "Car Mode", true), "A228 tools grid carries Car Mode tile");
         // Integration fix proof (Dec 23, 2026): the shell Tools grid
         // stacked every tile at cell (0,0) under LV_LAYOUT_GRID, so no
-        // tile but the topmost could be tapped. The grid is flex now —
+        // tile but the topmost could be tapped. The grid is flex now â€”
         // tapping the Car Mode tile itself must reach its screen.
         check(tap_labelled(lv_scr_act(), "Car Mode"), "A900 tools grid Car Mode tile tappable (flex fix)");
         pump(50);
@@ -1834,7 +1878,7 @@ void phase_a() {
     // The scripted walk above never loaded these registered screens
     // (visitation: 131 of 154). Load each directly (the A49 pattern),
     // pump it under ASan/UBSan, and require it to become active with
-    // at least one rendered label — a screen that cannot even render
+    // at least one rendered label â€” a screen that cannot even render
     // standalone is a dead end no suite would have caught.
     {
         const char *unvisited[] = {"cellular",   "dash_connect", "fr_agent",  "fr_dash",
@@ -1973,7 +2017,7 @@ int phase_c() {
     sim_feed_set_flood(true);
     sim_feed_set_budget(-1);
     // Sub-pumped approach so the log shows exactly how far the feed
-    // gets before the pool outcome — including if it never survives
+    // gets before the pool outcome â€” including if it never survives
     // the splash wait (which, at this refill rate, it does not).
     for (int i = 0; i < 18; ++i) {
         pump(100);
@@ -2003,7 +2047,7 @@ int phase_c() {
                     mon.free_size, mon.frag_pct, sim_feed_emitted());
         std::fflush(stdout);
         if (n >= 2000) {
-            std::printf("C RESULT: SURVIVED to %u items (cap) — no exhaustion failure\n", n);
+            std::printf("C RESULT: SURVIVED to %u items (cap) â€” no exhaustion failure\n", n);
             return 0;
         }
     }

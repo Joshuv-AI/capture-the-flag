@@ -196,6 +196,16 @@ g++ -O1 -g -std=gnu++17 -Wall -Wextra -Wno-unused-parameter \
     "$REPO/src/features/red/redble_module.cpp" \
     "$REPO/src/features/red/wifi_frames.cpp" \
     "$REPO/src/features/red/wifi_attacks.cpp" \
+    "$REPO/src/features/red/escpos.cpp" \
+    "$REPO/src/features/red/atg.cpp" \
+    "$REPO/src/features/red/banner.cpp" \
+    "$REPO/src/features/red/redpos_module.cpp" \
+    "$REPO/src/features/red/esl_write.cpp" \
+    "$REPO/src/features/red/ctfcap.cpp" \
+    "$REPO/src/features/red/subghz_codec.cpp" \
+    "$REPO/src/features/acquire.cpp" \
+"$REPO/src/features/red/redwifi_capture_module.cpp" \
+"$REPO/src/features/red/redextras_module.cpp" \
     "$REPO/src/features/red/redwifi_module.cpp" \
     "$REPO/src/features/red/lan_attacks.cpp" \
     "$REPO/src/features/red/redlan_module.cpp" \

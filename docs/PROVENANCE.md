@@ -76,3 +76,38 @@ Rules (see CONTRIBUTING.md):
 | M635 U2F + M636 FIDO2/CTAP2 (`src/features/partm/apps_parity.cpp`) | Flipper Zero official firmware u2f (GPL-3.0, in pool); FIDO2 community authenticator app class (license check at build — CTAP2/CBOR are the public FIDO Alliance + RFC 8949 specs) | GPL-3.0 / spec | Reimplement (behavior + public specs) | Lane 5, Dec 24, 2026. Message layer, key-handle wrap/verify (HMAC-SHA256), CBOR codec, GetInfo, and resident-key store are built/host-tested. ECDSA signing is injectable platform crypto glue; with no signer the authenticator reports kSignerUnavailable rather than emitting a fake signature. USB transport bench-owed (CYD has no native USB; S3-class boards only). |
 | M637 TOTP + M658 FAT mount + M659 fap catalog + M660 SD search + M661 SIM800 + M663 expansion + M664 signal generator + M665 barcodes + M666 converter + M667 RTTTL/WAV + M668 text/hex + M669 vibro + M670 tally (`src/features/partm/apps_parity.cpp`) | akopachov/flipper-zero_authenticator (GPL-3.0); Momentum (GPL-3.0); catalog apps for M664-M670 (license check at build — behavior modeled); SHA-1/HMAC-SHA1 per RFC 3174/2104, TOTP per RFC 6238, Code 39 / EAN-13 / UPC-A per their public symbology specs, FAT12/16 per the Microsoft FAT spec, RTTTL/WAV per their public formats | GPL-3.0 / public specs | Reimplement (behavior + public formats) | Lane 5, Dec 24, 2026. TOTP verified against the RFC 6238 SHA-1 test vectors; EAN-13 against the 590123412345 -> 7 check-digit example. SIM800/vibro/expansion hardware halves adapter-gated and bench-owed. |
 | Dashboard QR encoder (`src/features/dashboard/dash_qr.cpp`) | Original work, this repo — NO pool source: sources/ searched Dec 24, 2026 for qrcode/qrencode/qrcodegen, only PNG icons named *_qr_* exist (Flipper tree), no encoder | AGPL-3.0 (this repo) | Original (from spec) | Wave 2-A, Dec 24, 2026. Byte mode, ECC level M, versions 1-6, written from the QR Code specification's public algorithm (ISO/IEC 18004): GF(256)/Reed-Solomon per the spec formulas, BCH(15,5) format information, spec penalty-rule mask selection. No existing encoder's code was copied. Host-verified independently: tests un-mask the matrix, walk the zigzag back out, check the payload round-trips and every Reed-Solomon syndrome is zero. |
+
+## Red Wi-Fi core + capture module (Konan lane, Dec 24, 2026)
+- src/features/red/wifi_attacks.{h,cpp}: deauth frame layout adapted
+  from risinek/esp32-wifi-penetration-tool wsl_bypasser (MIT); HCCAPX
+  v4 serializer mirrors risinek hccapx_serializer (MIT) field-for-
+  field. Beacon/probe/channel-switch/EAPOL/assoc/quiet builders are
+  behavioral implementations of the standard 802.11-2016 formats as
+  used by the matrix winners (ESP32Marauder MIT, Evil-M5Project MIT) -
+  behavior spec, never copied code. Complements (does not replace)
+  the parallel lane's wifi_frames builders (M104/M125) - consolidation
+  may fold duplicate builders together later.
+- src/features/red/redwifi_capture_module.cpp: consumes the parallel
+  wave's redwifi_adapter.h contract and implements it (WifiQueue,
+  availability, sim hooks) so both modules link as one unit.
+
+## ESC/POS + PJL printer/register-peripheral core (Konan lane, Dec 24, 2026)
+- src/features/red/escpos.{h,cpp}: builders per the public Epson
+  ESC/POS Reference and HP PJL Technical Reference (manual-derived,
+  not code-copied). PRET (GPL, github.com/RUB-NDS/PRET, canonical; cloned Dec 24, 48 files) cloned into
+  sources/ as the behavior cross-check for the PJL legs; its actual
+  Python is NOT vendored or translated - the PJL verbs here come from
+  the HP reference; any future verbatim pull from PRET keeps GPL
+  headers. Serves M683 (printer control) + M684 (register
+  peripherals, peripheral plane only).
+
+## Sub-GHz codec core (Konan lane, Dec 24, 2026, evening)
+- src/features/red/subghz_codec.{h,cpp}: .sub file format emission/
+  parse per Flipper's published SubGhzFileFormats.md (fetched from
+  flipperdevices/flipperzero-firmware dev documentation today -
+  header/preset/protocol field grammar + Ook presets verbatim-named).
+  Timing discriminators (Princeton/EV1527/CAME/Holtek/KeeLoq-PWM) are
+  behavioral implementations of the public protocol geometries.
+  Repeat-confirmation decode guard (candidate windows must agree
+  with a later frame) eliminates alignment-ghost false keys.
+  Serves M689 (rolling-code foundation) + M112 (.sub interop).

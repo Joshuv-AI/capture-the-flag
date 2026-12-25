@@ -16,14 +16,14 @@ static LGFX tft;
 // The optimization lane (Dec 24 2026) freed 19,752 B of static DRAM
 // by lazy-allocating the baseline place table, the Evil Enterprise
 // loot store and the shell log rings, leaving 20,308 B of headroom —
-// so the 20-line strips are restored, paid for entirely by that
+// Strips: back to 10 lines (Dec 24 late QA): the Dec-24 waves consumed the 8.8 KB margin, and the dram0_0_seg overflowed by 4,296 B at link; 10 lines frees 9.6 KB of DRAM, restoring >5 KB headroom. Fewer strips = more flush calls (24 vs 12 per redraw) on the SPI panel — same trade the optimizer weighed, now paid back for the bigger feature set.
 // freeing: post-restore headroom is 8,788 B, still far above the
 // 556 B pre-optimization margin. Trade-off, stated plainly: fewer
 // flush calls per full-screen redraw (12 strips instead of 30) on
 // the SPI panel; double buffering and the DMA flush path are
 // unchanged. This is the standard LVGL strip-height knob, not a
 // feature change.
-static constexpr uint32_t kBufLines = 20;
+static constexpr uint32_t kBufLines = 10;
 static lv_color_t buf1[BOARD_DISPLAY_WIDTH * kBufLines];
 static lv_color_t buf2[BOARD_DISPLAY_WIDTH * kBufLines];
 static lv_disp_draw_buf_t draw_buf;

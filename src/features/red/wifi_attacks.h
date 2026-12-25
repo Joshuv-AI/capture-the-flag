@@ -1,189 +1,270 @@
 #pragma once
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
+#include <array>
 
-// Red Wi-Fi Attacks + Capture — pure logic core (Lane 8, Dec 24, 2026).
-// LVGL-free and radio-free: frame builders, parsers, planners, stores
-// and exporters, host-tested in tests/host/wifi_attacks_logic.cpp.
-// Radio work lives behind redwifi_adapter.h; screens in
-// redwifi_module.cpp. Frame TX primitives for M104/M125 come from
-// wifi_frames.h (Lane 7 / lane/redwifi 6f4e6bc).
+// Red Wi-Fi Attacks — pure logic core (Konan lane, Dec 24, 2026).
+// LVGL-free and radio-free: every frame builder, plan, parser and
+// serializer in this file is host-testable
+// (tests/host/wifi_attacks_logic.cpp, run via
+// tests/host/run_wifi_tests.sh). The radio work lives behind
+// redwifi_adapter (redwifi_module.cpp / device task, bench-owed); the
+// screens live in redwifi_module.cpp.
 //
-// PROVENANCE (FEATURE-MODULE-INTERFACE §0, PARITY-MATRIX, PROVENANCE.md):
-// upstream winner sources are NOT vendored in this repo and are not in
-// the sources/ pool, so — exactly as the BLE wave recorded — these are
-// behavior reimplementations from the winners' published feature sets
-// and the public IEEE 802.11 / WPA / PCAP format specifications, never
-// copies of upstream code. Verbatim ports remain owed (PROVENANCE.md).
-// Winners per anchor:
-//   M81  Karma / Evil Twin     Evil-M5Project (MIT) + GhostESP M278
-//   M84  WEP/WPA3 attack set   Evil-M5Project (MIT); M207 DPWO (MIT),
-//        M273 GTK test, M452 WPS Auditor (Evil-M5Project, MIT)
-//   M101 Evil Portal           bigbrodude6119 Evil Portal / Marauder
-//   M104 Deauth                Marauder (MIT) via wifi_frames.h
-//   M125 Beacon Spam           ESP32Marauder (MIT) via wifi_frames.h
-//   M132 Channel Switch set    ESP32Marauder (MIT) — cluster winner
-//   M436 SkyJack               Evil-M5Project (MIT)
-//   M90  PCAP monitor          ESP32-DIV (MIT); M294 BLE cap (GhostESP),
-//        M279 per-frame metadata (GhostESP)
-//   M91  PMKID/handshake       risinek ESP32 WiFi Penetration Tool
-//        (MIT); M106 auto mode (M5Gotchi ref), M581 hashcat export
-//   M99  Wireshark-over-serial Minino (AGPL-3.0); M295 BLE stream
-// Blue pairs (CR-7) named on every screen: M20/M23 detection family.
+// PORT-FIRST / PROVENANCE (docs/FEATURE-MODULE-INTERFACE.md §0,
+// docs/PARITY-MATRIX.md; recorded in docs/PROVENANCE.md in the same
+// commit): the deauth frame layout and the HCCAPX serializer are
+// adapted from risinek/esp32-wifi-penetration-tool (MIT), components
+// wsl_bypasser + hccapx_serializer — functions restructured for this
+// repo's pure-logic/host-test pattern, upstream code NOT vendored.
+// Beacon/probe/channel-switch/EAPOL frame layouts follow the public
+// IEEE 802.11-2016 management-frame definitions as implemented by the
+// matrix winners (ESP32Marauder MIT for beacon spam / channel switch
+// clusters, Evil-M5Project MIT for Karma / WPS probing behavior).
+// No upstream source file is copied wholesale; behavior per matrix.
+//
+// Matrix rows served (docs/PARITY-MATRIX.md):
+//   M104 deauth (+M163/M164 targeting as data, M274 EAPOL logoff,
+//   M583 DoS family primities)
+//   M125 Beacon Spam (+M126 random mode, M127 Rick Roll pack,
+//   M128 probe flood, M129 AP clone, M158/M159/M161 SSID tooling)
+//   M81 Karma probe-response (+M278 auto-spawn data shape)
+//   M132 Channel Switch (+M130 Bad Message, M131 Assoc Sleep,
+//   M133 Quiet Time as modes)
+//   M91/M581 PMKID-handshake capture serialization -> HCCAPX v4
+//   (Hashcat mode 22000), M90 PCAP record helper for capture export
+//
+// Blue pair (CR-7): M20/M23 deauth & spam detection (Blue
+// attack.cpp), M285 WPS detection. Every screen built on this core
+// cross-links its Blue pair by name.
+//
+// Honesty rules carried from the Red BLE wave: builders refuse
+// invalid input rather than emit malformed frames (SSID <= 32 octets
+// per 802.11-2016 9.4.2.2, MAC addresses reject all-zero, reason
+// codes validated against the 802.11 table subset we implement).
+// All multi-byte protocol fields are written little-endian where the
+// spec says little-endian (HCCAPX) and big-endian on-air (802.11
+// frame control, durations, sequence numbers) exactly as on the wire.
 
 namespace redwifi {
 
-// ---------- shared types ----------
-struct ApInfo {
-    std::string ssid;
-    uint8_t bssid[6] = {};
+constexpr std::size_t kMaxSsidLen = 32;
+constexpr std::size_t kMaxFrameCap = 256;  // mgmt frame builder cap
+
+using MacAddr = std::array<uint8_t, 6>;
+
+inline bool mac_valid(const MacAddr &m) {
+    for (uint8_t b : m) if (b != 0) return true;
+    return false;
+}
+
+inline bool ssid_valid(const std::string &ssid) {
+    return !ssid.empty() && ssid.size() <= kMaxSsidLen;
+}
+
+// On-air helpers (big-endian fields per 802.11).
+void put_u16_be(std::vector<uint8_t> &out, uint16_t v);
+void put_u16_le(std::vector<uint8_t> &out, uint16_t v);
+void put_u32_le(std::vector<uint8_t> &out, uint32_t v);
+
+// ------------------------------------------------------- M104 deauth
+// 802.11-2016 9.4.1.7 Table 9-45 reason codes (subset used).
+enum class DeauthReason : uint16_t {
+    kUnspecified = 1,
+    kPrevAuthNotValid = 2,   // classic deauth reason (risinek default)
+    kDeauthLeaving = 3,
+    kDisassocLeaving = 8,    // used on disassociation frames
+    kClass3FromNonAssoc = 7,
+};
+
+// Frame control subtype constants (protocol, not invented).
+constexpr uint16_t kFcDeauth     = 0x00C0;
+constexpr uint16_t kFcDisassoc   = 0x00A0;
+constexpr uint16_t kFcBeacon     = 0x0080;
+constexpr uint16_t kFcProbeReq   = 0x0040;
+constexpr uint16_t kFcProbeResp  = 0x0050;
+constexpr uint16_t kFcAssocResp  = 0x0010;
+constexpr uint16_t kFcAction     = 0x00D0;
+
+// Build one deauth frame. dst = victim station MAC (or broadcast
+// ff:ff.. for the blanket variant), bssid = target AP.
+// Layout per wsl_bypasser (MIT): FC | dur | dst | src | bssid | seq |
+// reason(le). Returns empty vector on invalid input.
+std::vector<uint8_t> build_deauth(const MacAddr &bssid, const MacAddr &dst,
+                                  DeauthReason reason);
+// Disassociation twin (subtype a0, same addressing).
+std::vector<uint8_t> build_disassoc(const MacAddr &bssid, const MacAddr &dst,
+                                    DeauthReason reason);
+
+// Directed/broadcast deauth campaign plan as DATA (M583 shape): what
+// to send, how often, on which channel. No side effects here.
+struct DeauthPlan {
+    MacAddr bssid{};
+    MacAddr victim{};      // all-zero = broadcast only
     uint8_t channel = 1;
-    int8_t rssi = -90;
-    bool open = false;
-};
-struct ProbeObs {           // one observed probe request (M81/M278 input)
-    uint8_t station[6] = {};
-    std::string ssid;       // empty = wildcard probe
-};
-bool mac_eq(const uint8_t a[6], const uint8_t b[6]);
-std::string mac_str(const uint8_t m[6]);
-bool parse_mac(const std::string &s, uint8_t out[6]);
-
-// ---------- M81 Karma + M408 Evil Twin + M278 auto-spawn ----------
-// Karma decision: answer a probe with a beacon/probe-response for the
-// probed SSID. Wildcard probes are answered only in aggressive mode.
-bool karma_responds(const ProbeObs &p, bool aggressive);
-// Evil Twin plan (M408): clone target AP params; deauth-first is a
-// plan flag only (execution goes through the M104 hold flow).
-struct TwinPlan { ApInfo clone; bool deauth_first; uint8_t twin_channel; };
-TwinPlan evil_twin_plan(const ApInfo &target, bool deauth_first);
-// M278: auto-spawn a twin when >= threshold distinct stations probe
-// for the same non-open SSID.
-bool twin_auto_spawn(const std::vector<ProbeObs> &probes,
-                     const std::string &ssid, std::size_t threshold);
-
-// ---------- M84 attack set (+ M207, M273, M452) ----------
-// WPS PIN (M452): 8th digit is a checksum over the first 7.
-bool wps_pin_valid(const std::string &pin);
-std::string wps_pin_complete(const std::string &first7);  // "" if invalid
-// M207 default-credential candidates by vendor keyword (small built-in
-// table from DPWO's published data shape; own devices only).
-std::vector<std::string> default_creds_for(const std::string &vendor);
-// M84 verdicts from an AP's advertised security (parsed RSN/WPA info).
-struct SecInfo { bool wep=false, wpa=false, wpa2=false, wpa3=false,
-                 transition=false, wps=false, pmf=false; };
-std::vector<std::string> attack_surface(const SecInfo &s);  // row-tagged findings
-// M273 GTK rekey test plan: frames/timing as data.
-struct TimedStep { const char *what; uint32_t delay_ms; };
-std::vector<TimedStep> gtk_test_plan();
-
-// ---------- M101 Evil Portal (+ M191, M393–M399 requirements) ----------
-struct PortalConfig { std::string ssid; std::string password;  // M393/M394
-                      std::string templ; };                    // M166 select
-bool portal_config_valid(const PortalConfig &c, std::string &why);
-const std::vector<std::string> &portal_templates();
-struct CredStore {  // captured portal submissions (own test rig only)
-    std::vector<std::pair<std::string,std::string>> entries;
-    static constexpr std::size_t kCap = 32;
-    bool add(const std::string &user, const std::string &pass);
-    std::string dump() const;         // M398 check credentials
-    void clear() { entries.clear(); } // M399 delete all
+    uint16_t per_round = 10;     // frames per target per round
+    uint32_t round_interval_ms = 1000;
+    DeauthReason reason = DeauthReason::kPrevAuthNotValid;
 };
 
-// ---------- M104 flow steps (frames via wifi_frames.h) ----------
-// M274 EAPOL logoff frame (802.1X logoff, ethertype 0x888E body).
-std::vector<uint8_t> build_eapol_logoff(const uint8_t ap[6],
-                                        const uint8_t client[6]);
-// M583 DoS plan: named variants with rates as data (no side effects).
-struct DosVariant { const char *row; const char *name; uint32_t frames_per_sec; };
-const std::vector<DosVariant> &dos_variants();
-// M163/M164 target selection: indices of APs/stations matching a filter.
-std::vector<std::size_t> select_targets(std::size_t count,
-                                        const std::vector<bool> &checked);
+// Validate + expand one round of a plan into concrete frames.
+// Returned frames alternate broadcast/directed when victim set.
+std::vector<std::vector<uint8_t>> deauth_round_frames(const DeauthPlan &plan);
 
-// ---------- M125 flow steps (M128, M129, M158, M159, M161, M445) ----------
-struct SsidList {  // SSID list store with save/load serialization
-    std::vector<std::string> ssids;
-    static constexpr std::size_t kCap = 64;
-    bool add(const std::string &s);                    // M158
-    void generate(std::size_t n, uint32_t &rng);       // M159
-    std::string save() const;                          // M161
-    bool load(const std::string &text);                // M161
+// ----------------------------------------------------- M125 beacon spam
+// One SSID entry (M158 add / M161 save-load as text lines).
+struct ApEntry {
+    std::string ssid;
+    uint8_t channel = 1;
 };
-// M129 AP-clone spam: beacon SSIDs cloned from scanned APs (+ suffix).
-std::vector<std::string> clone_spam_ssids(const std::vector<ApInfo> &aps);
-// M128 probe flood: probe-request frame for an SSID (mgmt subtype 4).
-std::vector<uint8_t> build_probe_request(const uint8_t station[6],
-                                         const std::string &ssid);
 
-// ---------- M132 More Attacks (M130, M131, M133) ----------
-// CSA action frame (category 0, action 4) / CSA IE for beacons.
-std::vector<uint8_t> build_csa_action(const uint8_t ap[6],
-                                      const uint8_t dest[6],
-                                      uint8_t new_channel, uint8_t count);
-std::vector<uint8_t> build_beacon_csa(const ApInfo &ap, uint8_t new_channel,
-                                      uint8_t count);
-// M130 Bad Message: EAPOL-Key frame with a named corruption applied.
-enum class BadMsg { kBadMic, kBadReplay, kBadKeyInfo, kTruncated };
-std::vector<uint8_t> build_bad_eapol(BadMsg kind, const uint8_t ap[6],
-                                     const uint8_t client[6]);
-const char *bad_msg_name(BadMsg k);
-// M131 Association Sleep: TIM/PS-Poll manipulation plan as data.
-std::vector<TimedStep> assoc_sleep_plan();
-// M133 Quiet: 802.11h Quiet IE bytes (element 40) for a beacon.
-std::vector<uint8_t> quiet_ie(uint8_t count, uint8_t period,
-                              uint16_t duration, uint16_t offset);
+// Beacon frame: FC | dur | dst=bcast | src=bssid | bssid | seq |
+// timestamp(8) | interval(2) | cap(2) | IEs (SSID, DS param, supported
+// rates, DTIM). Truncates/refuses oversized SSIDs.
+std::vector<uint8_t> build_beacon(const MacAddr &bssid,
+                                  const std::string &ssid, uint8_t channel,
+                                  uint16_t beacon_interval_tu);
 
-// ---------- M436 SkyJack ----------
-// Identify a Wi-Fi drone from its AP/probe signature (Parrot/DJI OUI +
-// SSID patterns from the published SkyJack description).
-struct DroneHit { bool drone; const char *vendor; };
-DroneHit identify_drone(const ApInfo &ap);
-// Takeover plan as data: deauth the controller link, then connect.
-std::vector<TimedStep> skyjack_plan(const ApInfo &drone);
+// Probe-response builder (Karma M81): answers a client's probe for
+// `ssid` as if we were that AP. Same IE shape as beacon plus the
+// listened SSID echoed verbatim.
+std::vector<uint8_t> build_probe_response(const MacAddr &bssid,
+                                          const std::string &ssid,
+                                          uint8_t channel);
 
-// ---------- Capture: M90 PCAP (+ M279 metadata, M294 BLE) ----------
-struct FrameMeta {  // M279 per-frame capture metadata
-    int8_t rssi = 0; uint8_t channel = 0; uint32_t rate_mbps_x2 = 0;
-    bool has_vlan = false; uint16_t vlan = 0;
-    bool rts = false, cts = false, ack = false;
+// Probe-request flood builder (M128): advertised SSID may be empty
+// (wildcard broadcast probe) — that is the flood primitive.
+std::vector<uint8_t> build_probe_request(const MacAddr &client,
+                                         const std::string &ssid_wildcard_ok,
+                                         uint8_t channel);
+
+// SSID-list generation (M159): deterministic pseudo-random SSID
+// generator (seeded; same seed -> same list, host-testable).
+std::vector<std::string> generate_ssids(uint32_t seed, std::size_t count);
+
+// Themed pack (M127 requirement from the beacon-spam cluster): a
+// fixed novelty SSID list (Rick Roll themed per the matrix note).
+const std::vector<std::string> &rickroll_pack();
+
+// SSID list container with save/load (M161) as newline text.
+struct SsidList {
+    std::vector<ApEntry> entries;
+    bool add(const std::string &ssid, uint8_t channel);
+    bool remove(std::size_t index);
+    std::string serialize() const;               // one "ssid|channel" per line
+    static SsidList parse(const std::string &text);
+    std::size_t size() const { return entries.size(); }
 };
-FrameMeta meta_from_frame(const uint8_t *frame, std::size_t len,
-                          int8_t rssi, uint8_t channel);
-std::vector<uint8_t> pcap_global_header();  // LINKTYPE_IEEE802_11 (105)
-void pcap_append_record(std::vector<uint8_t> &out, uint32_t ts_sec,
-                        uint32_t ts_usec, const uint8_t *frame,
-                        std::size_t len);
-constexpr uint32_t kPcapBleLinktype = 256;  // LINKTYPE_BLUETOOTH_LE_LL_WITH_PHDR
 
-// ---------- Capture: M91 PMKID / handshake (+ M106, M581) ----------
-// Extract a PMKID from an RSN PMKID-list blob (16 bytes) if present.
-bool extract_pmkid(const uint8_t *rsn_ie_body, std::size_t len,
-                   uint8_t pmkid_out[16]);
-// 4-way handshake tracker: feed EAPOL-Key msg numbers (1..4).
-struct HandshakeTracker {
-    bool seen[5] = {};
-    void feed(int msg_no) { if (msg_no >= 1 && msg_no <= 4) seen[msg_no] = true; }
-    bool complete() const { return seen[1] && seen[2] && seen[3] && seen[4]; }
-    bool crackable() const { return (seen[1] && seen[2]) || (seen[2] && seen[3]); }
-    void reset() { for (auto &b : seen) b = false; }
+// Campaign plan: rotate beacons across the list (M125 list mode).
+struct BeaconPlan {
+    SsidList list;
+    bool randomize_order = false;   // M126 random-generation flavor
+    uint32_t seed = 1;
+    uint16_t beacon_interval_tu = 100;
 };
-// M106 auto mode: capture decision from scan state (data only).
-bool auto_capture_worth_it(const ApInfo &ap, bool has_clients);
-// M581 hashcat mode-22000 line: WPA*02*pmkid*mac_ap*mac_sta*essid_hex**
-std::string hashcat_22000_pmkid(const uint8_t pmkid[16], const uint8_t ap[6],
-                                const uint8_t sta[6], const std::string &essid);
-std::string hex_bytes(const uint8_t *p, std::size_t n);
 
-// ---------- Capture: M99 serial stream (+ M295) ----------
-// Chunk a pcap stream for the serial/Wireshark pipe; chunk 0 carries
-// the global header. BLE variant (M295) swaps linktype to 256.
-std::vector<std::vector<uint8_t>> serial_chunks(const std::vector<uint8_t> &pcap,
-                                                std::size_t chunk_size);
-std::vector<uint8_t> pcap_global_header_linktype(uint32_t linktype);
+// Expand one rotation pass into beacon frames in list order (or
+// seeded shuffled order when randomize_order).
+std::vector<std::vector<uint8_t>> beacon_pass_frames(const BeaconPlan &plan);
+
+// ------------------------------------------------- M132 more attacks
+// Channel-switch announcement (M132): Action frame w/ Spectrum
+// Management element telling clients to hop — disruptive but legal
+// management traffic on OUR network.
+std::vector<uint8_t> build_channel_switch(const MacAddr &bssid,
+                                          const MacAddr &dst,
+                                          uint8_t new_channel,
+                                          uint8_t countdown_tbtt);
+
+// M130 Bad Message: minimal EAPOL-Key frame with self-inconsistent
+// key-data lengths (descriptor body claims more than the frame
+// carries) — parser-abuse probe, sent sparingly.
+std::vector<uint8_t> build_eapol_bad_message(const MacAddr &bssid,
+                                             const MacAddr &sta);
+
+// M131 Assoc Sleep: association response granting a maximal listen
+// interval so the client dozes longer than it should.
+std::vector<uint8_t> build_assoc_sleep(const MacAddr &bssid,
+                                       const MacAddr &sta,
+                                       uint16_t listen_interval);
+
+// M133 Quiet Time: action frame carrying a Quiet IE (aggressive
+// quiet-period shaping, Marauder-modeled).
+std::vector<uint8_t> build_quiet_time(const MacAddr &bssid,
+                                      const MacAddr &dst,
+                                      uint8_t quiet_count,
+                                      uint16_t quiet_period_tu,
+                                      uint16_t quiet_duration_tu);
+
+// -------------------------------------------- M91/M581 HCCAPX export
+// HCCAPX v4 structure (hashcat.net wiki; serializer adapted from
+// risinek MIT, host-endian-safe here: written little-endian on
+// serialize()). Message pair semantics per wiki; message_pair 255 =
+// no complete pair yet (honest "nothing captured" sentinel).
+struct Hccapx {
+    uint32_t signature = 0x58504348;  // "HCPX"
+    uint32_t version = 4;
+    uint8_t message_pair = 255;
+    uint8_t essid_len = 0;
+    uint8_t essid[kMaxSsidLen] = {0};
+    uint8_t keyver = 2;
+    uint8_t ap_mac[6] = {0};
+    uint8_t nonce_ap[32] = {0};
+    uint8_t sta_mac[6] = {0};
+    uint8_t nonce_sta[32] = {0};
+    uint16_t eapol_len = 0;
+    uint8_t eapol[256] = {0};
+    uint8_t mic[16] = {0};
+
+    bool complete() const { return message_pair != 255; }
+};
+
+// Serialize to the on-disk 392+-byte HCCAPX v4 image (little-endian
+// integers, exactly as Hashcat expects).
+std::vector<uint8_t> hccapx_serialize(const Hccapx &h);
+
+// --- EAPOL capture plumbing fed by the (bench-owed) frame analyzer --
+// Minimal EAPOL-Key interest test: does this L2 frame body carry an
+// EAPOL-Key message we care about (ethertype 0x888e, type 3=key)?
+bool frame_is_eapol_key(const uint8_t *body, std::size_t len);
+
+// Identify handshake message role of an EAPOL-Key body: 1 = AP->STA
+// (ANonce present), 2 = STA->AP (SNonce + MIC). Uses the key-info
+// field bits (install/ack) per the 802.11 4-way dance: ack set =>
+// message 1, mic set + ack clear => message 2.
+// Returns 0 when undeterminable (caller skips the frame).
+unsigned eapol_handshake_role(const uint8_t *key_body, std::size_t len);
+
+// Record a parsed handshake half into the accumulator; once an M1 and
+// an M2 for the same AP/STA pair are seen, accumulator completes and
+// message_pair is set (M2E2 per wiki when both live-captured).
+struct HandshakeAccumulator {
+    bool have_m1 = false;
+    bool have_m2 = false;
+    Hccapx out{};
+
+    void begin(const std::string &essid);
+    // Feed the full 802.11 data frame BODY after the LLC/SNAP header
+    // is stripped by the analyzer; key_body points at the EAPOL
+    // structure itself.
+    void feed_message1(const uint8_t *key_body, std::size_t len,
+                       const MacAddr &ap, const MacAddr &sta);
+    void feed_message2(const uint8_t *key_body, std::size_t len,
+                       const MacAddr &ap, const MacAddr &sta);
+    const Hccapx *result() const { return out.complete() ? &out : nullptr; }
+};
+
+// ------------------------------------------- M90 PCAP record helper
+// One minimal pcap global header + per-record writer: capture export
+// reuses LogStore's bigger writers on device; this builds the classic
+// libpcap image in-memory for a handshake capture bundle (LINKTYPE
+// 105 = 802.11). Host-testable round trip.
+std::vector<uint8_t> pcap_global_header_80211();
+std::vector<uint8_t> pcap_record(const uint8_t *frame, std::size_t len,
+                                 uint32_t ts_sec, uint32_t ts_usec);
 
 }  // namespace redwifi

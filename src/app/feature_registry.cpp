@@ -35,6 +35,14 @@ lv_obj_t *feature_screen(const char *id) {
         for (std::size_t s = 0; s < mod.screen_count; ++s) {
             const ScreenDef &scr = mod.screens[s];
             if (scr.slot != nullptr && std::strcmp(scr.id, id) == 0) {
+                // LAZY BUILD (boot-QA Dec 24): screens with a build fn
+                // and an empty slot construct on FIRST ACCESS instead
+                // of all-at-once in ui_init - the eager prebuild
+                // exhausted internal heap (146K boot pool, 49-tile
+                // unions) and froze at device_detail.
+                if (scr.build != nullptr && *scr.slot == nullptr) {
+                    scr.build();
+                }
                 return *scr.slot;
             }
         }

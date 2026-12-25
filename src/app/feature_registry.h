@@ -38,7 +38,7 @@ enum FeatureGrid : uint8_t {
 // ascending, stable within equal values, so grid order never depends
 // on link/registration order. Convention: assignment index x 10,
 // leaving gaps for later insertions. A null `cb` renders a tile with
-// no action — pair it with state "planned" (no fake results). `state`
+// no action — pair it with state "planned" (no invented results). `state`
 // follows docs/FEATURE-COMPLETENESS.md ("working" renders green).
 struct FeatureTile {
     const char *name;

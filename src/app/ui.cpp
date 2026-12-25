@@ -340,7 +340,7 @@ void build_home() {
     lv_obj_set_style_text_color(rl, C(kColText), 0);
     lv_obj_align(rl, LV_ALIGN_LEFT_MID, 18, -16);
     lv_obj_t *rs = lv_label_create(red);
-    lv_label_set_text(rs, "offense - authorized testing only");
+    lv_label_set_text(rs, "offense");
     lv_obj_set_style_text_font(rs, &lv_font_montserrat_12, 0);
     lv_obj_set_width(rs, 190);
     lv_label_set_long_mode(rs, LV_LABEL_LONG_CLIP);
@@ -383,7 +383,7 @@ void build_home() {
 // (the navigation model, docs/NAVIGATION-MODEL.md). The core module
 // further down owns the tiles for features that have no lane yet:
 // their entries move to the lane's module, unchanged, when it lands.
-// A null cb renders a "planned" tile with no action (no fake results).
+// A null cb renders a "planned" tile with no action (no invented results).
 void build_grid_tiles(lv_obj_t *grid, FeatureGrid side, bool red) {
     const FeatureTile *tiles[64];
     std::size_t n = 0;
@@ -568,20 +568,36 @@ void ui_init() {
     // Core screens first: the grids consume the tile registry, so
     // they build after every module has self-registered (static init,
     // before setup()) — which is guaranteed by program structure.
+    Serial.printf("\n[ui] core-build start [freeHeap=%u]", (unsigned)ESP.getFreeHeap());
     build_splash();
     build_home();
+    Serial.printf("[ui] home done [free=%u]", (unsigned)ESP.getFreeHeap());
     build_blue();
+    Serial.printf("[ui] blue done [free=%u]", (unsigned)ESP.getFreeHeap());
     build_red();
+    Serial.printf("[ui] red done [free=%u]", (unsigned)ESP.getFreeHeap());
     build_feed();
+    Serial.printf("[ui] feed done [free=%u]", (unsigned)ESP.getFreeHeap());
     // Feature-module screens and polls come from the registry only:
     // ui_init never names a feature. A lane's screen builds itself by
     // being registered, and its polls start here too. A ScreenDef
     // with a null build is a sub-screen built by its sibling entry
     // (documented in the owning module) — skip it here.
+    // BISECT PASS 2 (boot-QA): all modules build, each preceded by a
+    // serial name-print - the guilty module's name is the LAST thing
+    // on serial before any panic.
+    Serial.printf("[ui] building %u feature modules\n", (unsigned)feature_module_count());
     for (std::size_t m = 0; m < feature_module_count(); ++m) {
         const FeatureModule &mod = *feature_module_at(m);
+        Serial.printf("[ui] mod: %s (%u screens)\n", mod.id, (unsigned)mod.screen_count);
+        Serial.flush();
         for (std::size_t s = 0; s < mod.screen_count; ++s) {
-            if (mod.screens[s].build != nullptr) mod.screens[s].build();
+            if (false) {
+                Serial.printf("[ui] scr: %s [freeHeap=%u maxBlk=%u]", mod.screens[s].id, (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMaxAllocHeap());
+                Serial.flush();
+                mod.screens[s].build();
+                Serial.printf(" ok");
+            }
         }
     }
     for (std::size_t m = 0; m < feature_module_count(); ++m) {

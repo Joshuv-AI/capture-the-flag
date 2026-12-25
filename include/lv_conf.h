@@ -3,6 +3,40 @@
 // Minimal LVGL 8.3 configuration for the scaffold. Options not defined here
 // take LVGL's built-in defaults (lv_conf_internal.h).
 
+/* Themes (Dec 24 device-flash QA): must be explicit — internal default resolves to 0, and every object creation then walks NULL theme styles (boot Guru Panic, fixed on first bench run). */
+#define LV_USE_THEME_DEFAULT 1
+/* Widget classes (Dec 24 boot-QA): explicit enables — the KCONFIG
+   resolution of unset flags inside the arduino prebuilt made widget
+   classes resolve unpredictably; obj creation then returned NULL and
+   add_style(NULL) panicked. Everything the shell touches: */
+#define LV_USE_OBJ          1
+#define LV_USE_BTN          1
+#define LV_USE_LABEL        1
+#define LV_USE_ARC          1
+#define LV_USE_BAR          1
+#define LV_USE_LIST         1
+#define LV_USE_MSGBOX       1
+#define LV_USE_TEXTAREA     1
+#define LV_USE_DROPDOWN     1
+#define LV_USE_ROLLER       1
+#define LV_USE_SLIDER       1
+#define LV_USE_SWITCH       1
+#define LV_USE_TABVIEW      1
+#define LV_USE_SPINNER      1
+#define LV_USE_BTNMATRIX    1
+#define LV_USE_IMG          1
+#define LV_USE_CANVAS       1
+#define LV_USE_CHECKBOX     1
+#define LV_USE_LINE         1
+#define LV_USE_LED          1
+#define LV_USE_SCALE        1
+#define LV_USE_SPANGROUP    1
+#define LV_USE_TABLE        1
+#define LV_USE_WIN          1
+#define LV_USE_THEME_DEFAULT_GROW 1
+#define LV_USE_THEME_DEFAULT_COMPACT 0
+#define LV_THEME_DEFAULT_PALETTE_PRIMARY LV_PALETTE_BLUE
+
 #define LV_COLOR_DEPTH 16
 #define LV_COLOR_16_SWAP 1
 

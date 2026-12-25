@@ -22,7 +22,7 @@
 // No touch controller on this board.
 
 // Capability flags — features gate on these, never on the board name.
-#define BOARD_HAS_TOUCH 0
+#define BOARD_HAS_TOUCH 1 // CST816S capacitive on I2C (factory demo ships CapacitiveTouch; was wrongly 0)
 #define BOARD_HAS_KEYBOARD 0
 #define BOARD_HAS_NATIVE_USB 1
 #define BOARD_HAS_PSRAM 1

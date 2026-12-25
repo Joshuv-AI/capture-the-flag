@@ -1531,3 +1531,42 @@ tap depth unchanged.
 With this addendum every matrix row M1–M682 has at least one
 assignment line in this appendix (mechanically re-verified in the
 polish pass: matrix rows 682/682 present, M625–M682 all present here).
+
+## Addendum - Konan lane, Dec 24, 2026 (~2:45 PM ET)
+Capture family homing (waves reconciled; see BUILD-LOG-2026-12-24,
+Konan lane entry):
+- M90 Packet Monitor -> RED tile `Packet Monitor`, order 260,
+  module `wificapture` (screen `wifi_pcap`).
+- M91 PMKID/handshake capture -> RED tile `Handshake Capture`,
+  order 270, module `wificapture` (screen `wifi_hs`); M581
+  HCCAPX export is its export flow-step behind the paired state.
+- Entry points 31 -> 33 (two Red tiles added).
+
+## Addendum 2 - Konan lane, Dec 24, 2026 (~3:00 PM ET): wave integration
+Wi-Fi Attacks restored + orphan engines homed (see BUILD-LOG):
+- M104 Wi-Fi Deauth -> RED tile, order 210 (redwifi module, screen
+  `wifi_deauth`); M125 Beacon Spam order 220; M81 Karma order 230
+  (Karma policy via M632 beacon_response); M132 More Attacks order 240.
+- M633 Enterprise Capture -> RED tile, order 280 (redextras module;
+  session logic only, EAP/RADIUS stack on the M626 node, stated).
+- M634 Ethernet Sweep -> RED tile, order 290 (adapter-gated).
+- LiDAR Map (LD19, part of the Part L sensor row family) -> RED tile,
+  order 300 (sensor-gated, honest empty bins).
+- M90/M91/M581 Capture homes unchanged (orders 260/270).
+- Entry points 33 -> 39 (six Red tiles added net: 4 attacks + 3 extras,
+  1 replaced by restoration).
+- Karma/Ethernet/LiDAR/Enterprise behaviors consumed from wave
+  engines; each screen states its Blue pair and gating honesty.
+
+## Addendum 3 - Konan lane, Dec 24, 2026 (~4:00 PM ET): POS/forecourt homes
+Part Q homes (module `posforecourt`):
+- M683 Printer Control -> RED tile, order 310 (screen `printctl`).
+- M684 Register Peripherals -> RED tile, order 320 (`regperiph`).
+- M686 Forecourt ATG -> RED tile, order 330 (`forecourt`); IFSF
+  dispenser/price-sign legs land after the grounding pass (ledger).
+- M35 upgrade leg -> RED tile `Banner Recon`, order 340
+  (`bannergrab`); M35's census core stays the feed.
+- Entry points 39 -> 43 (four Red tiles).
+
+
+## Correction (Konan lane, Dec 24, ~5:10 PM ET): redpos orders 310-340 collided with LAN's 310-390 (both waves picked the band). POS/Forecourt tiles re-slotted to orders 410/420/430/440 (Printer Control/Register Peripherals/Forecourt ATG/Banner Recon). Renderer sorts by order asc - with the collision, four tiles would have tied and LAN entries won by link order; now disjoint.

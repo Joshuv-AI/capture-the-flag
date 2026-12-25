@@ -21,7 +21,7 @@
 //  Spoof: M87 M522 M525 M577 M588 (+M495)
 // CR-7: every screen names its Blue pair; M497/M599 have pairs (M21/M73).
 // Executing flows are hold-to-confirm and queue onto BleQueue for the
-// (bench-owed) BLE task; they target own/inventoried devices only.
+// (bench-owed) BLE task; they target defaults to inventoried devices (switchable).
 // With no BLE path available a confirmed hold queues nothing and says so.
 
 using namespace ui_style;
@@ -85,7 +85,7 @@ std::string body_suite() {
     if (redble_adapter::peer_present()) {
         s += "\nPeer findings:";
         for (auto &f : suite_scan(prof)) { s += "\n"; s += f.suite; s += ": "; s += f.text; }
-    } else s += "\nNo peer inventoried yet - scan shows no findings (no fake results).";
+    } else s += "\nNo peer inventoried yet - scan shows no findings (no invented results).";
     return s;
 }
 std::string body_gatt() {
@@ -99,7 +99,7 @@ std::string body_gatt() {
         for (auto &f : gatt_findings(prof)) { s += "\n"; s += f.row; s += " "; s += f.text; }
         const char *ln = lock_service_name("0x1812");
         (void)ln;
-    } else s += "\nNo peer inventoried yet - nothing to explore (no fake results).";
+    } else s += "\nNo peer inventoried yet - nothing to explore (no invented results).";
     return s;
 }
 std::string body_spoof() {

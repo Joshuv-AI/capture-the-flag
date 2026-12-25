@@ -105,7 +105,7 @@ std::string body_recon() {
     if (redlan_adapter::peer_host_present()) {
         out += "\nInventoried host: ";
         out += redlan_adapter::peer_host_dump();
-    } else out += "\nNo host inventoried yet - no fake results.";
+    } else out += "\nNo host inventoried yet - no invented results.";
     return out;
 }
 std::string body_hijack() {
