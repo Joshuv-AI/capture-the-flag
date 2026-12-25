@@ -37,13 +37,47 @@ static void flush_cb(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *colo
     lv_disp_flush_ready(drv);
 }
 
+// Touch feel (Dec 24, 2026): the CYD's resistive panel is jittery —
+// raw XPT2046 points tremble by several pixels between reads, which
+// reads as sloppy, imprecise touch. A median-of-3 over the last
+// three pressed points kills the tremble: a one-frame spike can
+// never reach LVGL. The first two frames of a touch pass the newest
+// point straight through, so taps gain no lag; the median only
+// steadies holds and drags. History clears on release.
+static uint16_t touch_hist_x[3];
+static uint16_t touch_hist_y[3];
+static uint8_t touch_hist_n = 0;
+
+static uint16_t median3(uint16_t a, uint16_t b, uint16_t c) {
+    if (a > b) { const uint16_t t = a; a = b; b = t; }
+    if (b > c) { const uint16_t t = b; b = c; c = t; }
+    if (a > b) { const uint16_t t = a; a = b; b = t; }
+    return b;
+}
+
 static void touch_read_cb(lv_indev_drv_t *drv, lv_indev_data_t *data) {
     uint16_t x = 0, y = 0;
     const bool pressed = tft.getTouch(&x, &y);
     data->state = pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
     if (pressed) {
+        if (touch_hist_n < 3) {
+            touch_hist_x[touch_hist_n] = x;
+            touch_hist_y[touch_hist_n] = y;
+            ++touch_hist_n;
+        } else {
+            touch_hist_x[0] = touch_hist_x[1];
+            touch_hist_x[1] = touch_hist_x[2];
+            touch_hist_x[2] = x;
+            touch_hist_y[0] = touch_hist_y[1];
+            touch_hist_y[1] = touch_hist_y[2];
+            touch_hist_y[2] = y;
+            x = median3(touch_hist_x[0], touch_hist_x[1], touch_hist_x[2]);
+            y = median3(touch_hist_y[0], touch_hist_y[1], touch_hist_y[2]);
+        }
         data->point.x = x;
         data->point.y = y;
+    } else {
+        touch_hist_n = 0;
     }
     (void)drv;
 }
@@ -75,4 +109,12 @@ void hal_display_init() {
     indev_drv.type = LV_INDEV_TYPE_POINTER;
     indev_drv.read_cb = touch_read_cb;
     lv_indev_drv_register(&indev_drv);
+    // Poll touch every 15 ms instead of LVGL's 30 ms default — halves
+    // the input latency between a tap and the UI seeing it (Dec 24,
+    // 2026 touch-feel pass). The XPT2046 read is a few hundred
+    // microseconds of bit-banged SPI, so the extra polls are cheap.
+    // (In this LVGL version the read timer lives on the driver.)
+    if (indev_drv.read_timer != nullptr) {
+        lv_timer_set_period(indev_drv.read_timer, 15);
+    }
 }
