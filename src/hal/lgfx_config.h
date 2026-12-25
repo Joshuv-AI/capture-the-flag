@@ -56,15 +56,19 @@ public:
             cfg.offset_y = 0;
             cfg.offset_rotation = 0;
 #if BOARD_DISPLAY_CONTROLLER == BOARD_DISPLAY_CONTROLLER_ST7789
-            // ST7789 (two-USB revision): the panel needs colour
-            // inversion on — with it off (the ILI9341 setting) colours
-            // render inverted. Dummy read length is the ST7789 panel
-            // default in LovyanGFX. Offsets stay 0/0: this is the same
-            // native 240x320 portrait glass, only the controller differs.
+            // ST7789 (two-USB revision): inversion OFF — every proven
+            // config for this board agrees (LovyanGFX CYD sample:
+            // invert=false; witnessmenow CYD2USB User_Setup:
+            // TFT_INVERSION_OFF; ESPHome st7789v: invert_colors
+            // false). Inversion ON is what produced the washed-out,
+            // bright, low-contrast picture at the Dec 24 bench.
+            // Dummy read length is the ST7789 panel default in
+            // LovyanGFX. Offsets stay 0/0: this is the same native
+            // 240x320 portrait glass, only the controller differs.
             cfg.dummy_read_pixel = 16;
             cfg.dummy_read_bits = 1;
             cfg.readable = true;
-            cfg.invert = true;
+            cfg.invert = false;
 #else
             cfg.dummy_read_pixel = 8;
             cfg.dummy_read_bits = 1;
@@ -73,7 +77,9 @@ public:
 #endif
             cfg.rgb_order = false;
             cfg.dlen_16bit = false;
-            cfg.bus_shared = true;
+            // Display, touch and SD ride separate buses on this
+            // board — proven CYD configs set bus_shared=false.
+            cfg.bus_shared = false;
             _panel.config(cfg);
         }
         {
@@ -87,23 +93,32 @@ public:
         }
         {
             auto cfg = _touch.config();
-            cfg.x_min = 0;
-            cfg.x_max = BOARD_DISPLAY_WIDTH - 1;
-            cfg.y_min = 0;
-            cfg.y_max = BOARD_DISPLAY_HEIGHT - 1;
+            // Calibration endpoints are RAW XPT2046 ADC values, not
+            // screen pixels (LovyanGFX CYD sample: x 240..3800,
+            // y 3700..200 — Y deliberately reversed). The previous
+            // 0..239 / 0..319 pixel values put every real reading
+            // outside the declared range, so touches clipped away.
+            cfg.x_min = 240;
+            cfg.x_max = 3800;
+            cfg.y_min = 3700;
+            cfg.y_max = 200;
             cfg.pin_int = BOARD_TOUCH_IRQ;
-            // CYD touch rides SEPARATE GPIOs (25/32/39) that are NOT
-            // hardware-SPI-capable pins - bit-bang them (soft SPI).
-            // bus_shared=false: display SPI (HSPI pins) is a different
-            // bus entirely. (Dec 24 bench-QA: hw-spi cfg = dead touch.)
+            // CYD touch rides its own GPIOs (25/32/39/33), separate
+            // from the display bus. In LovyanGFX, spi_host = -1 is
+            // the software-SPI (bit-bang) mode the proven CYD sample
+            // uses for the XPT2046. Setting SPI2_HOST here (the Dec
+            // 24 attempt) attached touch to the DISPLAY's hardware
+            // SPI peripheral while both sides declared
+            // bus_shared=false — that is why touch stayed dead even
+            // after the "soft SPI" fix was written into the comment.
             cfg.bus_shared = false;
-            cfg.offset_rotation = 0;
-            cfg.freq = 600000;     // SW SPI: modest clock
+            cfg.offset_rotation = 2;   // ST7789 branch, per CYD sample
+            cfg.freq = 1000000;        // software-SPI clock (CYD sample)
             cfg.pin_sclk = BOARD_TOUCH_CLK;
             cfg.pin_mosi = BOARD_TOUCH_MOSI;
             cfg.pin_miso = BOARD_TOUCH_MISO;
             cfg.pin_cs = BOARD_TOUCH_CS;
-            cfg.spi_host = SPI2_HOST; // HW SPI via GPIO matrix (proven CYD configs)
+            cfg.spi_host = -1;         // software SPI — see note above
             _touch.config(cfg);
             _panel.setTouch(&_touch);
         }
